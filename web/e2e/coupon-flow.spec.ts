@@ -1,6 +1,10 @@
 import { expect, test } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import { grantFixedCoupon, registerMember, seed } from './support/seed';
+import {
+  grantFixedCoupon,
+  registerMember,
+  seedQueuedSchedule,
+} from './support/seed';
 import { attachJwtGuard } from './support/jwt-guard';
 
 const password = 'test-password-123';
@@ -9,7 +13,7 @@ test('결제 화면에서 쿠폰을 적용해 할인된 금액으로 결제한�
   browser,
   request,
 }) => {
-  const show = await seed(request);
+  const show = await seedQueuedSchedule(request, browser);
   const email = `coupon-buyer-${randomUUID()}@example.com`;
   const memberId = await registerMember(request, {
     email,

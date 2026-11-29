@@ -1,8 +1,9 @@
-import { expect, type APIRequestContext } from '@playwright/test';
+import { expect, type APIRequestContext, type Browser } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
+import { instantToSeoulLocal } from '../../src/lib/datetime';
 
 export async function seed(request: APIRequestContext) {
-  const gateway = process.env.E2E_GATEWAY_URL ?? 'http://localhost:18000';
+  const gateway = gatewayUrl();
   const unique = randomUUID();
   const organizer = {
     email: `organizer-${unique}@example.com`,
@@ -53,12 +54,58 @@ export async function seed(request: APIRequestContext) {
     },
     login.accessToken,
   );
+  // 회차 등록 이벤트가 좌석 스냅샷을 만든 뒤 대기열 API를 쓸 수 있다.
+  await expect
+    .poll(
+      async () => {
+        const response = await request.post(
+          `${gateway}/api/v1/queues/${schedule.id}/entries`,
+          { headers: { Authorization: `Bearer ${login.accessToken}` } },
+        );
+        return response.status();
+      },
+      { timeout: 30_000 },
+    )
+    .toBe(200);
   return {
     organizer,
     title,
     performanceId: performance.id,
     scheduleId: schedule.id,
   };
+}
+
+export async function seedQueuedSchedule(
+  request: APIRequestContext,
+  browser: Browser,
+) {
+  const show = await seed(request);
+  const { email, password } = adminCredentials();
+  const context = await browser.newContext();
+  try {
+    const page = await context.newPage();
+    await page.goto('/login');
+    await page.getByLabel('이메일').fill(email);
+    await page.getByLabel('비밀번호').fill(password);
+    await page.getByRole('button', { name: '로그인' }).click();
+    await expect(page).not.toHaveURL(/\/login/);
+    await page.goto(`/admin/performances/${show.performanceId}/schedules`);
+    const now = Date.now();
+    await page
+      .getByLabel('시작 시각')
+      .fill(instantToSeoulLocal(new Date(now - 60_000).toISOString()));
+    await page
+      .getByLabel('종료 시각')
+      .fill(instantToSeoulLocal(new Date(now + 3600_000).toISOString()));
+    await page.getByRole('button', { name: '기간 저장' }).click();
+    await expect(
+      page.getByText('대기열 적용 기간을 저장했어요.'),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: '기간 해제' })).toBeVisible();
+  } finally {
+    await context.close();
+  }
+  return show;
 }
 
 function gatewayUrl() {
@@ -77,10 +124,7 @@ export async function registerMember(
   return body.id as number;
 }
 
-export async function grantFixedCoupon(
-  request: APIRequestContext,
-  options: { name: string; discountValue: number; memberIds: number[] },
-) {
+function adminCredentials() {
   const email = process.env.E2E_ADMIN_EMAIL;
   const password = process.env.E2E_ADMIN_PASSWORD;
   if (!email || !password) {
@@ -88,6 +132,14 @@ export async function grantFixedCoupon(
       'E2E_ADMIN_EMAIL, E2E_ADMIN_PASSWORD 환경 변수가 필요합니다 (scripts/e2e/run.sh가 설정).',
     );
   }
+  return { email, password };
+}
+
+export async function grantFixedCoupon(
+  request: APIRequestContext,
+  options: { name: string; discountValue: number; memberIds: number[] },
+) {
+  const { email, password } = adminCredentials();
   const base = `${gatewayUrl()}/api/v1`;
   const tokenResponse = await request.post(`${base}/auth/tokens`, {
     data: { email, password },

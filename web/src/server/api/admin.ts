@@ -1,4 +1,5 @@
 import 'server-only';
+import { ApiError } from '@/lib/problem';
 import { gateway } from './gateway-client';
 import {
   zAdminBookingDetailResponse,
@@ -23,6 +24,9 @@ import type {
   ChangeRoleRequest,
 } from './generated/core/types.gen';
 import { zAdminByBookingIdResponse } from './generated/payment/zod.gen';
+
+import type { QueueWindow } from './generated/realtime/types.gen';
+import { zQueueWindow } from './generated/realtime/zod.gen';
 
 export const roleSchema = zChangeRoleRequest.shape.role;
 export {
@@ -183,6 +187,49 @@ export function cancelPerformance(id: number, reason: string) {
     body: { reason },
     bodySchema: zCancelPerformanceRequest,
     schema: zPerformanceCancellationResponse,
+    auth: 'required',
+  });
+}
+
+function queueWindowPath(scheduleId: number) {
+  return `/api/v1/admin/queues/${scheduleId}/window`;
+}
+
+export async function getQueueWindow(scheduleId: number) {
+  try {
+    return await gateway.call({
+      path: queueWindowPath(scheduleId),
+      schema: zQueueWindow,
+      auth: 'required',
+      timeoutMs: 2000,
+    });
+  } catch (error) {
+    if (
+      error instanceof ApiError &&
+      error.status === 404 &&
+      error.code === 'QUEUE_WINDOW_NOT_FOUND'
+    )
+      return null;
+    throw error;
+  }
+}
+
+export function putQueueWindow(scheduleId: number, window: QueueWindow) {
+  return gateway.call({
+    method: 'PUT',
+    path: queueWindowPath(scheduleId),
+    body: window,
+    bodySchema: zQueueWindow,
+    schema: zQueueWindow,
+    auth: 'required',
+  });
+}
+
+export function deleteQueueWindow(scheduleId: number) {
+  return gateway.call({
+    method: 'DELETE',
+    path: queueWindowPath(scheduleId),
+    schema: null,
     auth: 'required',
   });
 }

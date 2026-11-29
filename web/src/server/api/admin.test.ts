@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  deleteQueueWindow,
+  getQueueWindow,
+  putQueueWindow,
   adminMemberPageSchema,
   auditLogPageSchema,
   cancelPerformance,
@@ -152,6 +155,55 @@ describe('관리자 API 호출', () => {
     vi.spyOn(gateway, 'call').mockImplementation(client.call);
     return fetch;
   }
+
+  it('대기열 적용 기간을 조회·설정·해제한다', async () => {
+    const fetch = stubGateway();
+    const window = { startsAt: date, endsAt: '2026-01-02T00:00:00Z' };
+    fetch
+      .mockResolvedValueOnce(Response.json(window))
+      .mockResolvedValueOnce(Response.json(window))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+
+    await expect(getQueueWindow(9)).resolves.toEqual(window);
+    await expect(putQueueWindow(9, window)).resolves.toEqual(window);
+    await deleteQueueWindow(9);
+
+    expect(
+      fetch.mock.calls.map(([url, init]) => [
+        new URL(String(url)).pathname,
+        init?.method,
+        init?.body,
+      ]),
+    ).toEqual([
+      ['/api/v1/admin/queues/9/window', 'GET', undefined],
+      ['/api/v1/admin/queues/9/window', 'PUT', JSON.stringify(window)],
+      ['/api/v1/admin/queues/9/window', 'DELETE', undefined],
+    ]);
+    for (const [, init] of fetch.mock.calls) {
+      expect(new Headers(init?.headers).get('Authorization')).toBe(
+        'Bearer test-token',
+      );
+      expect(init?.cache).toBe('no-store');
+    }
+  });
+
+  it('기간이 없다는 404만 빈 기간으로 처리한다', async () => {
+    const fetch = stubGateway();
+    const problem = (status: number, code: string) =>
+      Response.json({ status, code }, { status });
+    fetch
+      .mockResolvedValueOnce(problem(404, 'QUEUE_WINDOW_NOT_FOUND'))
+      .mockResolvedValueOnce(problem(404, 'SCHEDULE_NOT_FOUND'))
+      .mockResolvedValueOnce(problem(403, 'FORBIDDEN'));
+
+    await expect(getQueueWindow(9)).resolves.toBeNull();
+    await expect(getQueueWindow(9)).rejects.toMatchObject({
+      code: 'SCHEDULE_NOT_FOUND',
+    });
+    await expect(getQueueWindow(9)).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+    });
+  });
 
   it('공연·예매 목록의 필터와 커서를 요청에 전달하고 목록을 파싱한다', async () => {
     const fetch = stubGateway();

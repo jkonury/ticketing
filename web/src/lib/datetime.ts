@@ -21,14 +21,18 @@ export function formatSeoulParts(value: string) {
     time: `${hour < 12 ? '오전' : '오후'} ${hour % 12 || 12}:${part('minute')}`,
   };
 }
+export function instantToSeoulLocal(value: string) {
+  return new Date(new Date(value).getTime() + 9 * 3600000)
+    .toISOString()
+    .slice(0, 16);
+}
+
 export function seoulLocalToInstant(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value))
     throw new Error('INVALID_DATETIME');
   const date = new Date(`${value}:00+09:00`);
   if (Number.isNaN(date.getTime())) throw new Error('INVALID_DATETIME');
-  const local = new Date(date.getTime() + 9 * 3600000)
-    .toISOString()
-    .slice(0, 16);
+  const local = instantToSeoulLocal(date.toISOString());
   if (local !== value) throw new Error('INVALID_DATETIME');
   return date.toISOString();
 }

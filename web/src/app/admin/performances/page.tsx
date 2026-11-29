@@ -51,6 +51,12 @@ function PerformanceActions({ performance }: { performance: Performance }) {
   }
   return (
     <div className="flex flex-wrap gap-2">
+      <Link
+        href={`/admin/performances/${performance.id}/schedules`}
+        className={buttonClassName({ variant: 'secondary' })}
+      >
+        회차·대기열
+      </Link>
       <SuspensionForm
         key={performance.status}
         id={performance.id}

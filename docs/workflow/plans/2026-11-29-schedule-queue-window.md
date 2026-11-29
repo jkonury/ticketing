@@ -209,7 +209,7 @@ approved_at: 2026-11-29T23:47:24+09:00
 
 ### T7. 관리자 회차·대기열 페이지와 Playwright seed
 
-- [ ] 완료
+- [x] 완료
 - Blocked by: T1, T2, T6
 - 변경 범위와 제약:
   - `server/api/admin.ts`에 기간 조회·설정·삭제 함수를 추가한다(realtime 생성 스키마 사용).

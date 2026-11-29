@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import { registerMember, seed } from './support/seed';
+import { registerMember, seed, seedQueuedSchedule } from './support/seed';
 
 const password = 'test-password-123';
 const viewports = [
@@ -40,8 +40,8 @@ for (const viewport of viewports) {
       }
     });
 
-    test('로그인 화면에 위반이 없다', async ({ page, request }) => {
-      const show = await seed(request);
+    test('로그인 화면에 위반이 없다', async ({ browser, page, request }) => {
+      const show = await seedQueuedSchedule(request, browser);
       const email = `a11y-${randomUUID()}@example.com`;
       await registerMember(request, { email, password, name: 'E2E 접근성' });
       await page.goto('/login');
