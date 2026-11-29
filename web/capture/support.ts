@@ -117,7 +117,9 @@ export async function capture(
     return {
       width: root.clientWidth,
       scrollWidth: root.scrollWidth,
-      headings: document.querySelectorAll('h1').length,
+      // Next.js는 이동한 뒤에도 이전 화면을 DOM에 숨겨 둔다.
+      headings: Array.from(document.querySelectorAll('h1')).filter(visible)
+        .length,
       brokenImages: Array.from(document.images)
         .filter((img) => img.complete && !img.naturalWidth)
         .map((img) => img.src),
