@@ -10,7 +10,7 @@ import {
   useState,
   type KeyboardEvent,
 } from 'react';
-import { Button, buttonClassName } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
 import { cx } from '@/lib/cx';
 import type { Seat, SeatStatus } from './booking-shared';
 
@@ -103,14 +103,17 @@ type SeatNavigation = {
 function revealSeat(button: HTMLButtonElement) {
   const viewport = button.closest<HTMLElement>('[data-seat-viewport]');
   const label = button.parentElement?.previousElementSibling;
-  const header = viewport?.previousElementSibling;
+  const header = viewport?.parentElement?.previousElementSibling;
   if (!viewport || !label || !header) return;
 
   const seat = button.getBoundingClientRect();
   if (seat.width === 0) return;
   const focusSpace = 5;
   const left = label.getBoundingClientRect().right + 4;
-  const right = viewport.getBoundingClientRect().right - focusSpace;
+  const remaining =
+    viewport.scrollWidth - viewport.clientWidth - viewport.scrollLeft;
+  const right =
+    viewport.getBoundingClientRect().right - (remaining > 1 ? 24 : focusSpace);
   const top = Math.max(65, header.getBoundingClientRect().bottom) + focusSpace;
   const bottom =
     window.innerHeight -
@@ -153,7 +156,12 @@ export function SeatGrid({ seats, ...state }: { seats: Seat[] } & SeatState) {
   }, [seats]);
   const refs = useRef(new Map<number, HTMLButtonElement>());
   const tabStop = useRef<HTMLButtonElement | null>(null);
-  const firstId = lines[0]?.[0]?.seatId;
+  const pendingFocus = useRef<number | null>(null);
+  const [section, setSection] = useState<string>();
+  const tabId = useId();
+  const active =
+    sections.find((layout) => layout.section === section) ?? sections[0];
+  const firstId = active?.rows[0]?.seats[0]?.seatId;
 
   const focusSeat = useCallback((element: HTMLButtonElement) => {
     if (element === tabStop.current) return;
@@ -170,6 +178,14 @@ export function SeatGrid({ seats, ...state }: { seats: Seat[] } & SeatState) {
     [],
   );
   useLayoutEffect(() => {
+    const pending = pendingFocus.current;
+    pendingFocus.current = null;
+    const target = pending === null ? undefined : refs.current.get(pending);
+    if (target) {
+      target.focus({ preventScroll: true });
+      revealSeat(target);
+      return;
+    }
     const first = firstId === undefined ? undefined : refs.current.get(firstId);
     if (tabStop.current?.isConnected) {
       tabStop.current.tabIndex = 0;
@@ -196,15 +212,45 @@ export function SeatGrid({ seats, ...state }: { seats: Seat[] } & SeatState) {
         const target = lines[lineIndex + (action === 'up' ? -1 : 1)];
         next = target?.[Math.min(column, target.length - 1)];
       }
-      const button =
-        next && next.seatId !== id ? refs.current.get(next.seatId) : undefined;
+      if (!next || next.seatId === id) return;
+      const button = refs.current.get(next.seatId);
       if (button) {
         button.focus({ preventScroll: true });
         revealSeat(button);
+      } else {
+        pendingFocus.current = next.seatId;
+        setSection(next.section);
       }
     },
     [lines, positions],
   );
+
+  function moveTab(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    const count = sections.length;
+    let next: number;
+    switch (event.key) {
+      case 'ArrowLeft':
+        next = (index + count - 1) % count;
+        break;
+      case 'ArrowRight':
+        next = (index + 1) % count;
+        break;
+      case 'Home':
+        next = 0;
+        break;
+      case 'End':
+        next = count - 1;
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    const tabs =
+      event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>(
+        '[role="tab"]',
+      );
+    tabs?.[next]?.focus();
+  }
 
   return (
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
@@ -214,57 +260,54 @@ export function SeatGrid({ seats, ...state }: { seats: Seat[] } & SeatState) {
       >
         무대
       </div>
-      {sections.length > 1 && (
-        <nav
-          aria-label="좌석 구역 개요"
-          className="rounded-card border border-brand-line bg-brand-soft/50 p-3"
+      {sections.length > 0 && (
+        <div
+          role="tablist"
+          aria-label="좌석 구역"
+          className="grid grid-cols-2 gap-2 rounded-card border border-brand-line bg-brand-soft/50 p-2 sm:grid-cols-[repeat(auto-fit,minmax(6.5rem,1fr))]"
         >
-          <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {sections.map(({ section, rows }) => {
-              const firstSeat = rows[0]?.seats[0];
-              return (
-                <li key={section}>
-                  <button
-                    type="button"
-                    className={cx(
-                      buttonClassName({
-                        variant: 'secondary',
-                        fullWidth: true,
-                      }),
-                      'px-2 text-caption wrap-anywhere',
-                    )}
-                    onClick={() => {
-                      const button =
-                        firstSeat && refs.current.get(firstSeat.seatId);
-                      button?.focus({ preventScroll: true });
-                      if (button) revealSeat(button);
-                    }}
-                  >
-                    {section}구역
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </nav>
+          {sections.map((layout, index) => {
+            const selected = active === layout;
+            return (
+              <Button
+                key={layout.section}
+                id={`${tabId}-tab-${index}`}
+                role="tab"
+                variant={selected ? 'primary' : 'secondary'}
+                aria-selected={selected}
+                aria-controls={`${tabId}-panel-${index}`}
+                tabIndex={selected ? 0 : -1}
+                className="min-w-11 px-2 text-caption wrap-anywhere"
+                onFocus={() => setSection(layout.section)}
+                onClick={() => setSection(layout.section)}
+                onKeyDown={(event) => moveTab(event, index)}
+              >
+                {layout.section}구역
+              </Button>
+            );
+          })}
+        </div>
       )}
-      <div
-        role="group"
-        aria-label="좌석 배치"
-        className="grid grid-cols-[minmax(0,1fr)] gap-3"
-      >
-        {sections.map((layout) => (
-          <SeatSection
-            key={layout.section}
-            layout={layout}
-            firstId={firstId}
-            registerSeat={registerSeat}
-            focusSeat={focusSeat}
-            moveSeat={moveSeat}
-            {...state}
-          />
-        ))}
-      </div>
+      {sections.map((layout, index) => (
+        <div
+          key={layout.section}
+          id={`${tabId}-panel-${index}`}
+          role="tabpanel"
+          aria-labelledby={`${tabId}-tab-${index}`}
+          hidden={active !== layout}
+        >
+          {active === layout && (
+            <SeatSection
+              layout={layout}
+              firstId={firstId}
+              registerSeat={registerSeat}
+              focusSeat={focusSeat}
+              moveSeat={moveSeat}
+              {...state}
+            />
+          )}
+        </div>
+      ))}
       <ul className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-caption text-fg-muted">
         <Legend name="선택 가능" status="AVAILABLE" />
         <Legend name="내 선택" status="AVAILABLE" selected />
@@ -280,12 +323,8 @@ function SeatSection({
   ...props
 }: { layout: SeatSectionLayout } & SeatState & SeatNavigation) {
   const { section, rows } = layout;
-  const [zoomed, setZoomed] = useState(true);
   const [tip, setTip] = useState<Seat | null>(null);
-  const viewportId = useId();
-  const header = useRef<HTMLDivElement>(null);
-  const viewport = useRef<HTMLDivElement>(null);
-  const visibleRow = useRef<{ element: HTMLElement; top: number } | null>(null);
+  const [scroll, setScroll] = useState<'none' | 'more' | 'end'>('none');
   const grades = useMemo(
     () => [
       ...new Map(
@@ -297,31 +336,22 @@ function SeatSection({
     [rows],
   );
 
-  function toggleZoom() {
-    const edge = header.current?.getBoundingClientRect().bottom;
-    if (
-      edge !== undefined &&
-      viewport.current &&
-      viewport.current.getBoundingClientRect().top < edge
-    ) {
-      const row = [
-        ...viewport.current.querySelectorAll<HTMLElement>('[data-seat-row]'),
-      ].find((element) => element.getBoundingClientRect().bottom > edge);
-      if (row)
-        visibleRow.current = {
-          element: row,
-          top: row.getBoundingClientRect().top,
-        };
-    }
-    setZoomed((value) => !value);
-  }
-
-  useLayoutEffect(() => {
-    const anchor = visibleRow.current;
-    if (!anchor) return;
-    visibleRow.current = null;
-    window.scrollBy(0, anchor.element.getBoundingClientRect().top - anchor.top);
-  }, [zoomed]);
+  const measureScroll = useCallback((element: HTMLDivElement) => {
+    const maxScroll = element.scrollWidth - element.clientWidth;
+    if (maxScroll <= 1) setScroll('none');
+    else setScroll(element.scrollLeft < maxScroll - 1 ? 'more' : 'end');
+  }, []);
+  const observeScroll = useCallback(
+    (element: HTMLDivElement | null) => {
+      if (!element || typeof ResizeObserver === 'undefined') return;
+      const observer = new ResizeObserver(() => measureScroll(element));
+      observer.observe(element);
+      if (element.firstElementChild)
+        observer.observe(element.firstElementChild);
+      return () => observer.disconnect();
+    },
+    [measureScroll],
+  );
 
   return (
     <div
@@ -329,35 +359,34 @@ function SeatSection({
       aria-label={`${section}구역`}
       className="min-w-0 rounded-control border border-line px-3 pb-3"
     >
-      <div
-        ref={header}
-        className="sticky top-[57px] z-20 -mx-3 rounded-t-control border-b border-line bg-surface px-3 py-2 md:top-[65px]"
-      >
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-body font-semibold text-fg">{section}구역</span>
-          <Button
-            variant="secondary"
-            aria-label={`${section}구역 ${zoomed ? '전체 보기' : '확대'}`}
-            aria-controls={viewportId}
-            onClick={toggleZoom}
-          >
-            {zoomed ? '전체 보기' : '확대'}
-          </Button>
-        </div>
+      <div className="sticky top-[57px] z-20 -mx-3 rounded-t-control border-b border-line bg-surface px-3 py-2 md:top-[65px]">
+        <p className="text-body font-semibold text-fg">{section}구역</p>
         <p className="text-caption text-fg-muted">
           {grades.map(([grade, price]) => `${grade} ${won(price)}`).join(' · ')}
         </p>
+        {scroll !== 'none' && (
+          <p className="text-caption text-fg-muted">좌우로 밀어 보세요.</p>
+        )}
         <p role="status" className="min-h-5 text-caption font-semibold text-fg">
           {tip && seatTip(tip)}
         </p>
       </div>
-      <div
-        ref={viewport}
-        id={viewportId}
-        data-seat-viewport
-        className="-mx-1.5 mt-1 overflow-x-auto scroll-pl-12 p-1.5"
-      >
-        <SeatRows rows={rows} zoomed={zoomed} onTip={setTip} {...props} />
+      <div className="relative -mx-1.5 mt-1">
+        <div
+          ref={observeScroll}
+          data-seat-viewport
+          data-more-seats={scroll === 'more'}
+          className="overflow-x-auto scroll-pr-6 scroll-pl-12 p-1.5"
+          onScroll={(event) => measureScroll(event.currentTarget)}
+        >
+          <SeatRows rows={rows} onTip={setTip} {...props} />
+        </div>
+        {scroll === 'more' && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 right-0 z-10 w-6 bg-linear-to-l from-surface to-transparent"
+          />
+        )}
       </div>
     </div>
   );
@@ -365,7 +394,6 @@ function SeatSection({
 
 const SeatRows = memo(function SeatRows({
   rows,
-  zoomed,
   onTip,
   statuses,
   selected,
@@ -378,22 +406,15 @@ const SeatRows = memo(function SeatRows({
   moveSeat,
 }: {
   rows: SeatRow[];
-  zoomed: boolean;
   onTip: (seat: Seat) => void;
 } & SeatState &
   SeatNavigation) {
   const columnCount = Math.max(...rows.map((row) => row.seats.length));
   return (
-    <div
-      className={cx(
-        'grid grid-cols-[max-content_minmax(0,1fr)] items-center gap-x-1',
-        zoomed && 'w-max min-w-full',
-      )}
-    >
+    <div className="grid w-max min-w-full grid-cols-[max-content_minmax(0,1fr)] items-center gap-x-1">
       {rows.map(({ row, seats }) => (
         <div
           key={row}
-          data-seat-row
           className="col-span-2 grid grid-cols-subgrid items-center"
         >
           <span
@@ -403,12 +424,9 @@ const SeatRows = memo(function SeatRows({
             {row}열
           </span>
           <div
-            className={cx(
-              'grid pb-1',
-              zoomed ? 'gap-1' : 'gap-px sm:gap-0.5 lg:gap-1',
-            )}
+            className="grid gap-1 pb-1"
             style={{
-              gridTemplateColumns: `repeat(${columnCount}, ${zoomed ? '2.75rem' : 'minmax(0.25rem, 2rem)'})`,
+              gridTemplateColumns: `repeat(${columnCount}, 2.75rem)`,
             }}
           >
             {seats.map((seat) => {

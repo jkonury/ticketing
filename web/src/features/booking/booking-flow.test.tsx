@@ -90,13 +90,13 @@ describe('예매 흐름', () => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
-  async function openSeats() {
-    render(<BookingFlow schedule={schedule} seats={seats} />);
+  async function openSeats(layout = seats) {
+    render(<BookingFlow schedule={schedule} seats={layout} />);
     await screen.findByText('좌석 선택');
     act(() =>
       stream.handlers.snapshot(
         {
-          seats: seats.map((seat) => ({
+          seats: layout.map((seat) => ({
             seatId: seat.seatId,
             status: 'AVAILABLE',
           })),
@@ -147,6 +147,24 @@ describe('예매 흐름', () => {
       }),
     ).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByRole('alert')).toHaveTextContent('다른 사용자');
+  });
+  it('구역을 바꿔도 선택한 좌석과 합계를 유지한다', async () => {
+    await openSeats([
+      ...seats,
+      { ...seats[0], seatId: 6, section: 'B', grade: 'VIP', price: 20000 },
+    ]);
+    const firstSeat = { name: /A구역 3열 1번.*선택 가능/ };
+    fireEvent.click(screen.getByRole('button', firstSeat));
+    fireEvent.click(screen.getByRole('tab', { name: 'B구역' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: /B구역 3열 1번.*선택 가능/ }),
+    );
+    expect(screen.getByText('30,000원')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'A구역' }));
+    expect(screen.getByRole('button', firstSeat)).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
   });
   it('결제 중 버튼을 비활성화하고 확정 결과를 표시한다', async () => {
     vi.mocked(fetch).mockImplementation((path) => {

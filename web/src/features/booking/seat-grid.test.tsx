@@ -109,16 +109,41 @@ describe('좌석 그리드', () => {
     expect(tenth).toHaveFocus();
   });
 
-  it('모든 구역은 확대 모드로 시작하고 구역별로 전체 보기를 전환한다', () => {
+  it('구역 탭과 연결된 좌석 배치 하나만 표시한다', () => {
     setup([], vi.fn(), [...seats, { ...seats[0], seatId: 30, section: 'E' }]);
-    fireEvent.click(screen.getByRole('button', { name: 'E구역 전체 보기' }));
-    expect(
-      screen.getByRole('button', { name: 'A구역 전체 보기' }),
-    ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'E구역 확대' }));
-    expect(
-      screen.getByRole('button', { name: 'E구역 전체 보기' }),
-    ).toBeInTheDocument();
+    const first = screen.getByRole('tab', { name: 'A구역', selected: true });
+    const second = screen.getByRole('tab', { name: 'E구역', selected: false });
+    expect(screen.getAllByRole('tabpanel')).toHaveLength(1);
+    expect(screen.getByRole('tabpanel', { name: 'A구역' }).id).toBe(
+      first.getAttribute('aria-controls'),
+    );
+    fireEvent.click(second);
+    expect(second).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getAllByRole('tabpanel')).toHaveLength(1);
+    expect(seat(/E구역 1열 1번/).tabIndex).toBe(0);
+    expect(screen.queryByRole('button', { name: /A구역 1열 1번/ })).toBeNull();
+  });
+
+  it('탭의 좌우 방향키와 좌석의 상하 방향키가 구역을 전환한다', () => {
+    setup([], vi.fn(), [...seats, { ...seats[0], seatId: 30, section: 'E' }]);
+    const first = screen.getByRole('tab', { name: 'A구역' });
+    const second = screen.getByRole('tab', { name: 'E구역' });
+    act(() => first.focus());
+    fireEvent.keyDown(first, { key: 'ArrowRight' });
+    expect(second).toHaveFocus();
+    expect(second).toHaveAttribute('aria-selected', 'true');
+    fireEvent.keyDown(second, { key: 'Home' });
+    expect(first).toHaveFocus();
+    const lastRow = seat(/A구역 2열 2번/);
+    act(() => lastRow.focus());
+    fireEvent.keyDown(lastRow, { key: 'ArrowDown' });
+    const next = seat(/E구역 1열 1번/);
+    expect(next).toHaveFocus();
+    expect(next.tabIndex).toBe(0);
+    expect(second).toHaveAttribute('aria-selected', 'true');
+    fireEvent.keyDown(next, { key: 'ArrowUp' });
+    expect(seat(/A구역 2열 1번/)).toHaveFocus();
+    expect(first).toHaveAttribute('aria-selected', 'true');
   });
 
   it('포커스하면 툴팁 문구를 보여 주고 선택 가능한 좌석만 토글한다', () => {
