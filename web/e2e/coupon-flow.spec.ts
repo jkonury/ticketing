@@ -41,6 +41,7 @@ test('결제 화면에서 쿠폰을 적용해 할인된 금액으로 결제한�
       .getByRole('button', { name: /A구역 1열 1번, A석 .*, 선택 가능/ })
       .click();
     await page.getByRole('button', { name: '예매하기' }).click();
+    await expect(page).toHaveURL(/\/bookings\/\d+\/payment$/);
     await expect(
       page.getByRole('heading', { name: '결제', exact: true }),
     ).toBeVisible();
@@ -51,6 +52,9 @@ test('결제 화면에서 쿠폰을 적용해 할인된 금액으로 결제한�
     await expect(page.getByText('쿠폰 적용됨: -3,000원')).toBeVisible({
       timeout: 30_000,
     });
+    await expect(page.getByTestId('payable-amount')).toHaveText('7,000원');
+    await page.reload();
+    await expect(page.getByText('쿠폰 적용됨: -3,000원')).toBeVisible();
     await expect(page.getByTestId('payable-amount')).toHaveText('7,000원');
 
     await page.getByRole('button', { name: '결제하기' }).click();

@@ -59,7 +59,7 @@ AI 개발 워크플로 작업은 별도 트랙 [workflow/roadmap.md](./workflow/
 - [x] 관리자 예매 강제 취소와 공연 취소 Saga ([실행 계획](./workflow/plans/2026-11-28-admin-cancel-saga.md), [ADR 0054](./adr/0054-admin-force-cancel-and-performance-cancel.md))
 - [x] 개발·CI 포스터 저장소 RustFS 전환 ([실행 계획](./workflow/plans/2026-11-28-poster-storage-rustfs.md), [ADR 0053](./adr/0053-poster-storage-rustfs.md))
 - [ ] CI 실행 시간 단축과 변경 경로별 실행. 워크플로 구현 완료, 머지 후 재측정 대기 ([실행 계획](./workflow/plans/2026-11-29-ci-speedup.md))
-- [ ] 결제 재개. 결제 화면을 떠난 예매 대기를 마이페이지에서 남은 선점 시간 안에 결제 ([실행 계획](./workflow/plans/2026-11-29-payment-resume.md))
+- [x] 결제 재개. 결제 화면을 떠난 예매 대기를 마이페이지에서 남은 선점 시간 안에 결제 ([실행 계획](./workflow/plans/2026-11-29-payment-resume.md))
 
 ## 단계와 무관한 후속 항목
 

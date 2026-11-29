@@ -74,7 +74,7 @@ approved_at: 2026-11-29T23:50:09+09:00
 
 ### T4. 웹 E2E 갱신
 
-- [ ] 완료
+- [x] 완료
 - Blocked by: T3
 - 변경 범위와 제약: `web/e2e/booking-flow.spec.ts`, `coupon-flow.spec.ts`를 새 결제 화면 URL에 맞춘다. "결제 화면을 떠났다가 마이페이지에서 결제를 재개해 확정"하는 시나리오 1개를 추가한다.
 - 테스트 경계와 선례: 브라우저 E2E. 기존 `booking-flow.spec.ts`.
