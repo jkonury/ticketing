@@ -66,10 +66,11 @@ approved_at: 2026-11-29T13:23:51+09:00
 
 ### T3. compose 앱 오버레이와 스모크
 
-- [ ] 완료
+- [x] 완료
 - Blocked by: T1, T2
 - 변경 범위와 제약: `compose.apps.yaml`에 상시 앱 7개를 `image: ticketing/<모듈>:local`(`pull_policy: never`)로 둔다. 같은 파일에 Batch 3종을 `profiles: ["batch"]`로 두어 `docker compose run --rm`으로만 실행한다. 컨테이너 안 접속은 환경 변수로 덮어쓴다: `POSTGRES_HOST=postgres`와 `TICKETING_POSTGRES_PORT=5432`, `REDIS_HOST=redis`와 `TICKETING_REDIS_PORT=6379`, `KAFKA_HOST=kafka`와 `TICKETING_KAFKA_PORT=29092`(내부 리스너). Gateway의 `CORE_URI`·`REALTIME_URI`·`PAYMENT_URI`·`SETTLEMENT_URI`, payment의 `FAKE_PG_BASE_URL`, fake-pg의 `FAKE_PG_WEBHOOK_URL`·`FAKE_PG_WEBHOOK_SECRET`, core의 포스터 저장소 접속, web의 `GATEWAY_URL`·`REDIS_URL`도 서비스 이름으로 맞춘다. 비밀 값은 `.env`에서 읽는다(`env_file` 또는 변수 치환, 이미지에 넣지 않는다). 각 서비스는 `/actuator/health/readiness`(web은 T2에서 확인한 경로)로 healthcheck를 두고 `depends_on: condition: service_healthy`로 기동 순서를 건다. `scripts/image/smoke.sh`는 `.env` 존재를 확인한 뒤 빌드된 이미지로 `up -d --wait`, Gateway를 거친 공개 조회 API 응답 확인, Batch 3종을 일회성으로 실행해 종료 코드 0과 각 DB `batch.batch_job_execution`의 `COMPLETED` 확인, `down`까지 한다. 실패하면 앱 로그를 출력하고 비정상 종료한다. 기존 스택과 포트가 충돌하지 않도록 `COMPOSE_PROJECT_NAME`을 따로 쓰고 호스트 포트는 필요한 것(Gateway, web)만 기본 포트와 다르게 연다.
 - 테스트 경계와 선례: Compose 스택의 HTTP 경계(Gateway)와 Batch 종료 코드·DB 기록이 경계다. 선례는 `scripts/e2e/run.sh`의 기동·확인 방식과 `docs/runbook.md`의 Batch 실행 절차다. 전체 E2E는 돌리지 않는다.
+- 구현 기록: 오버레이는 인프라의 호스트 포트를 제거하고 Gateway와 web만 각각 28000, 23000에 공개한다. 스모크는 매번 별도 프로젝트와 브리지에서 실행하고 종료 시 해당 프로젝트의 임시 볼륨을 정리한다.
 - AC:
 
   ```bash

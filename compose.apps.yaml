@@ -1,0 +1,200 @@
+# compose.yaml과 함께 사용한다. 호스트에서 접근할 앱 포트만 공개한다.
+name: ticketing-apps
+
+x-postgres: &postgres
+  POSTGRES_HOST: postgres
+  TICKETING_POSTGRES_PORT: "5432"
+
+x-redis: &redis
+  REDIS_HOST: redis
+  TICKETING_REDIS_PORT: "6379"
+
+x-kafka: &kafka
+  KAFKA_HOST: kafka
+  TICKETING_KAFKA_PORT: "29092"
+
+x-core-environment: &core-environment
+  <<: [*postgres, *redis, *kafka]
+  TICKETING_POSTGRES_DB: ${TICKETING_POSTGRES_DB:-ticketing}
+  TICKETING_POSTGRES_USER: ${TICKETING_POSTGRES_USER:-ticketing}
+  TICKETING_POSTGRES_PASSWORD: ${TICKETING_POSTGRES_PASSWORD:-}
+  TICKETING_JWT_SECRET: ${TICKETING_JWT_SECRET:-}
+  TICKETING_POSTER_ENDPOINT: http://object-storage:9000
+  TICKETING_POSTER_UPLOAD_ENDPOINT: ${TICKETING_POSTER_UPLOAD_ENDPOINT:-http://127.0.0.1:19010}
+  TICKETING_POSTER_PUBLIC_BASE_URL: ${TICKETING_POSTER_PUBLIC_BASE_URL:-http://127.0.0.1:19010/${TICKETING_POSTER_BUCKET:-ticketing-posters}}
+  TICKETING_POSTER_BUCKET: ${TICKETING_POSTER_BUCKET:-ticketing-posters}
+  TICKETING_OBJECT_STORAGE_ACCESS_KEY: ${TICKETING_OBJECT_STORAGE_ACCESS_KEY:-ticketing-local}
+  TICKETING_OBJECT_STORAGE_SECRET_KEY: ${TICKETING_OBJECT_STORAGE_SECRET_KEY:-ticketing-local-dev}
+
+x-payment-environment: &payment-environment
+  <<: [*postgres, *kafka]
+  TICKETING_PAYMENT_POSTGRES_DB: ${TICKETING_PAYMENT_POSTGRES_DB:-payment_db}
+  TICKETING_PAYMENT_POSTGRES_USER: ${TICKETING_PAYMENT_POSTGRES_USER:-payment}
+  TICKETING_PAYMENT_POSTGRES_PASSWORD: ${TICKETING_PAYMENT_POSTGRES_PASSWORD:-}
+  TICKETING_JWT_SECRET: ${TICKETING_JWT_SECRET:-}
+  FAKE_PG_BASE_URL: http://fake-pg:18090
+  FAKE_PG_WEBHOOK_SECRET: ${FAKE_PG_WEBHOOK_SECRET:-}
+
+x-settlement-environment: &settlement-environment
+  <<: [*postgres, *kafka]
+  TICKETING_SETTLEMENT_POSTGRES_DB: ${TICKETING_SETTLEMENT_POSTGRES_DB:-settlement_db}
+  TICKETING_SETTLEMENT_POSTGRES_USER: ${TICKETING_SETTLEMENT_POSTGRES_USER:-settlement}
+  TICKETING_SETTLEMENT_POSTGRES_PASSWORD: ${TICKETING_SETTLEMENT_POSTGRES_PASSWORD:-}
+  TICKETING_JWT_SECRET: ${TICKETING_JWT_SECRET:-}
+
+x-app: &app
+  pull_policy: never
+
+x-healthcheck: &healthcheck
+  interval: 5s
+  timeout: 4s
+  start_period: 30s
+  retries: 18
+
+x-healthy: &healthy
+  condition: service_healthy
+
+x-batch: &batch
+  <<: *app
+  profiles: ["batch"]
+
+services:
+  postgres:
+    ports: !reset []
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+  redis:
+    ports: !reset []
+  kafka:
+    ports: !reset []
+  object-storage:
+    ports: !reset []
+
+  core:
+    <<: *app
+    image: ticketing/core:local
+    environment: *core-environment
+    depends_on:
+      postgres: *healthy
+      redis: *healthy
+      kafka: *healthy
+      object-storage-init:
+        condition: service_completed_successfully
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:18080/actuator/health/readiness"]
+
+  payment:
+    <<: *app
+    image: ticketing/payment:local
+    environment: *payment-environment
+    depends_on:
+      postgres: *healthy
+      kafka: *healthy
+      fake-pg: *healthy
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:18085/actuator/health/readiness"]
+
+  settlement:
+    <<: *app
+    image: ticketing/settlement:local
+    environment: *settlement-environment
+    depends_on:
+      postgres: *healthy
+      kafka: *healthy
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:18086/actuator/health/readiness"]
+
+  realtime:
+    <<: *app
+    image: ticketing/realtime:local
+    environment:
+      <<: *redis
+      MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED: "true"
+    depends_on:
+      redis: *healthy
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:18081/actuator/health/readiness"]
+
+  gateway:
+    <<: *app
+    image: ticketing/gateway:local
+    environment:
+      <<: *redis
+      CORE_URI: http://core:18080
+      REALTIME_URI: http://realtime:18081
+      PAYMENT_URI: http://payment:18085
+      SETTLEMENT_URI: http://settlement:18086
+      TICKETING_JWT_SECRET: ${TICKETING_JWT_SECRET:-}
+      TICKETING_INGRESS_PROOF: ${TICKETING_INGRESS_PROOF:-}
+      TICKETING_GATEWAY_CORS_ALLOWED_ORIGINS: http://localhost:${TICKETING_IMAGE_WEB_PORT:-23000}
+    ports:
+      - "127.0.0.1:${TICKETING_IMAGE_GATEWAY_PORT:-28000}:18000"
+    depends_on:
+      core: *healthy
+      payment: *healthy
+      settlement: *healthy
+      realtime: *healthy
+      redis: *healthy
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:18000/actuator/health/readiness"]
+
+  fake-pg:
+    <<: *app
+    image: ticketing/fake-pg:local
+    environment:
+      MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED: "true"
+      FAKE_PG_WEBHOOK_URL: http://payment:18085/api/v1/payments/webhooks/fake-pg
+      FAKE_PG_WEBHOOK_SECRET: ${FAKE_PG_WEBHOOK_SECRET:-}
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:18090/actuator/health/readiness"]
+
+  web:
+    <<: *app
+    image: ticketing/web:local
+    environment:
+      GATEWAY_URL: http://gateway:18000
+      GATEWAY_PUBLIC_URL: http://localhost:${TICKETING_IMAGE_GATEWAY_PORT:-28000}
+      REDIS_URL: redis://redis:6379
+      WEB_ORIGIN: http://localhost:${TICKETING_IMAGE_WEB_PORT:-23000}
+      TICKETING_INGRESS_PROOF: ${TICKETING_INGRESS_PROOF:-}
+      SESSION_COOKIE_SECURE: "false"
+    ports:
+      - "127.0.0.1:${TICKETING_IMAGE_WEB_PORT:-23000}:13000"
+    depends_on:
+      gateway: *healthy
+      redis: *healthy
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:13000/').then(response => process.exit(response.status === 200 ? 0 : 1)).catch(() => process.exit(1))"]
+
+  core-batch:
+    <<: *batch
+    image: ticketing/core-batch:local
+    environment: *core-environment
+    depends_on:
+      core: *healthy
+
+  payment-batch:
+    <<: *batch
+    image: ticketing/payment-batch:local
+    environment: *payment-environment
+    depends_on:
+      payment: *healthy
+
+  settlement-batch:
+    <<: *batch
+    image: ticketing/settlement-batch:local
+    environment: *settlement-environment
+    depends_on:
+      settlement: *healthy
+
+networks:
+  default:
+    driver_opts:
+      com.docker.network.bridge.name: ${TICKETING_IMAGE_BRIDGE_NAME:-br-tkt-apps}
