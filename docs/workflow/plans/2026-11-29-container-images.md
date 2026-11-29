@@ -7,7 +7,7 @@ approved_at: 2026-11-29T13:23:51+09:00
 
 ## 목표와 근거
 
-로드맵 [M6 본작업](../../roadmap.md#본-작업)의 "컨테이너 이미지 빌드" 항목이고, [M6 계획](../../plans/m6-msa.md)의 6단계(모듈별 Dockerfile, 이미지 빌드)다. 7단계 k8s 매니페스트가 이 이미지를 쓴다. 결정은 새 ADR 0056으로 남긴다(T5).
+로드맵 [M6 본작업](../../roadmap.md#본-작업)의 "컨테이너 이미지 빌드" 항목이고, [M6 계획](../../plans/m6-msa.md)의 6단계(앱별 이미지 빌드)다. 7단계 k8s 매니페스트가 이 이미지를 쓴다. 결정은 [ADR 0056](../../adr/0056-container-images-per-module.md)에 기록한다.
 
 끝났을 때 관찰할 결과:
 
@@ -60,7 +60,7 @@ approved_at: 2026-11-29T13:23:51+09:00
   ./scripts/agent/test/web-check.sh --build
   ./scripts/image/build.sh web
   docker run -d --rm --name ticketing-web-t2 -p 127.0.0.1:13999:13000 -e WEB_ORIGIN=http://localhost:13999 ticketing/web:local
-  curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:13999/   # 기대: 200 (Gateway 없이 뜨는 첫 화면). 200이 아니면 구현 시 응답 코드를 확인하고 계획의 기대값을 사용자와 정한다
+  curl -fsS --retry 10 --retry-all-errors --retry-delay 1 -o /dev/null -w '%{http_code}\n' http://127.0.0.1:13999/   # 기대: 200 (Gateway 없이 뜨는 첫 화면)
   docker rm -f ticketing-web-t2
   ```
 
@@ -96,7 +96,7 @@ approved_at: 2026-11-29T13:23:51+09:00
 
 ### T5. 문서와 ADR
 
-- [ ] 완료
+- [x] 완료
 - Blocked by: T3, T4
 - 변경 범위와 제약: [ADR 템플릿](../../templates/adr.md)으로 `0056-container-images-per-module.md`를 쓰고 `docs/adr/README.md` 목록에 추가한다. ADR에는 검토한 대안(모듈별 Dockerfile 복제, Buildpacks `bootBuildImage`, Jib), 하나의 파라미터화 Dockerfile을 고른 이유, 호스트 빌드 jar 사용, 푸시 보류를 쓴다. `docs/architecture.md`에 이미지 구성과 Compose 오버레이를 반영하고, `docs/runbook.md`에 이미지 빌드·스모크·Batch 일회성 실행 절차를 추가한다. `docs/plans/m6-msa.md`의 "Dockerfile이 없다" 문구와 6단계를 현재 사실로 고치고 6단계를 완료로 표시한다. `docs/roadmap.md`의 "컨테이너 이미지 빌드"를 체크하고 이 계획을 링크한다. 설계와 달라진 점이 있으면 계획 본문도 고친다.
 - 테스트 경계와 선례: 문서 검사(링크, 형식)가 경계다. 선례는 [ADR 0055](../../adr/0055-operational-alerting-and-async-flow-observability.md)와 같은 계열 계획의 문서 task다.

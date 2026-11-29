@@ -121,6 +121,12 @@ payment 앱 ──▶ 가짜 PG 서버 (결제 요청) / 가짜 PG ──▶ pay
 
 M6 4단계에서 정산 앱을 분리했다. 기존 환경은 점검 창에 판매·환불 사본과 일별 정산 결과를 `settlement_db`로 옮긴다. 전환 전 정산 배치 실행 이력과 옛 정산 스키마는 core DB에 보관한다. [ADR 0051](./adr/0051-settlement-database-cutover.md), [정산 이전 런북](./runbook.md#10-정산-db-이전-core-db-settlement-스키마--settlement_db)
 
+### 컨테이너 이미지
+
+JVM 앱과 Batch는 [공통 Dockerfile](../docker/jvm.Dockerfile)에서 호스트 또는 CI가 빌드한 모듈별 `bootJar`를 레이어로 나눠 JRE 25 이미지에 복사한다. web은 [별도 Dockerfile](../docker/web.Dockerfile)에서 Next.js standalone 출력과 정적 파일을 Node 24 이미지에 담는다. [이미지 빌드 스크립트](../scripts/image/build.sh)는 배포 단위별로 `ticketing/<모듈>:local` 이미지를 만든다. [ADR 0056](./adr/0056-container-images-per-module.md)
+
+[앱 오버레이](../compose.apps.yaml)를 [기본 인프라 구성](../compose.yaml)과 함께 사용하면 서비스 이름으로 앱과 인프라를 연결하고, readiness를 확인하며 기동한다. Gateway와 web은 호스트의 루프백에서 접근할 수 있고 Batch는 필요할 때 일회성 컨테이너로 실행한다. 연결 정보와 비밀 값은 실행 시 환경 변수로 주입한다. [기동 절차](./runbook.md#22-컨테이너-이미지로-기동)
+
 ## 4. 코어 모듈 (Modulith)
 
 Spring Modulith는 메인 클래스 패키지의 직계 하위 패키지를 모듈로 인식한다. 따라서 `io.github.ticketing.<모듈명>` 구조가 곧 모듈 경계다.
