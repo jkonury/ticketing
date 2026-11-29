@@ -29,6 +29,8 @@
 
 저장소 지도와 최초 실행은 [온보딩](docs/onboarding.md), 기동·운영 절차는 [런북](docs/runbook.md)을 본다.
 
+- Codex에서 개발 앱을 띄울 때는 `./scripts/dev/run.sh`로 필요한 앱을 기동하고, 종료할 때는 같은 작업 트리에서 `./scripts/dev/run.sh --stop`을 실행한다.
+
 ## 6. 테스트와 검사
 
 - 완료 전에 저장소 루트에서 `./scripts/agent/test/verify-changed.sh`를 실행한다. JVM 변경의 최종 테스트는 `./scripts/agent/test/run-tests.sh`를 필터 없이 실행한다. jOOQ 코드 생성과 Testcontainers에는 Docker가 필요하다.
