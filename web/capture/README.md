@@ -28,7 +28,7 @@ CAPTURE_BASE_URL=http://localhost:13300 CAPTURE_QUEUE=1 pnpm capture
 
 ## CI
 
-PR의 `.github/workflows/web-e2e.yml`은 웹 E2E와 캡처를 별도 스택에서 실행한다. 이미지와 측정 결과는 실행 페이지의 `ui-capture` artifact에 올라간다.
+PR의 `.github/workflows/ci.yml`에 있는 `web E2E + 화면 캡처` 잡은 웹 E2E와 캡처를 별도 스택에서 실행한다. 이미지와 측정 결과는 실행 페이지의 `ui-capture` artifact에 올라간다.
 
 ## 시각 회귀 비교와 기준 이미지
 

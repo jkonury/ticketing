@@ -4,3 +4,5 @@ include_fragments = "anchor-only"
 no_progress = true
 # 양식의 자리표시자([텍스트](URL) 등)는 링크가 아니므로 검사하지 않는다.
 exclude_path = ["docs/templates"]
+# 과거 RustFS 리뷰의 상대 경로는 리뷰 당시의 워크플로로 해석한다.
+remap = ['^file://.*/\.github/workflows/web-e2e\.yml$ https://github.com/jkonury/ticketing/blob/5ff36a4739d4f2799a7631c8c2f34105e21f18c8/.github/workflows/web-e2e.yml']
