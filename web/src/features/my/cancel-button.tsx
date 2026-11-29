@@ -9,11 +9,18 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { InlineError } from '@/components/ui/feedback';
-export function CancelButton({ id }: { id: number }) {
+export function CancelButton({
+  id,
+  awaitingPayment = false,
+}: {
+  id: number;
+  awaitingPayment?: boolean;
+}) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(false);
   const [open, setOpen] = useState(false);
   const router = useRouter();
+  const label = awaitingPayment ? '취소' : '예매 취소';
   async function cancel() {
     setPending(true);
     setError(false);
@@ -35,8 +42,11 @@ export function CancelButton({ id }: { id: number }) {
     <>
       <Dialog open={open} onOpenChange={(next) => !pending && setOpen(next)}>
         <DialogTrigger asChild>
-          <Button variant="ghost" disabled={pending}>
-            {pending ? '취소 중' : '예매 취소'}
+          <Button
+            variant={awaitingPayment ? 'secondary' : 'ghost'}
+            disabled={pending}
+          >
+            {pending ? '취소 중' : label}
           </Button>
         </DialogTrigger>
         <DialogContent

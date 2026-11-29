@@ -19,6 +19,7 @@ export async function getMyPage(cursor?: number) {
     coupons: coupons.status === 'ok' ? coupons.data : [],
     nextCursor: page.nextCursor ?? null,
     paymentsStatus: payments.status,
+    serverTime: new Date().toISOString(),
     bookings: page.items.map((item) => ({
       id: item.bookingId,
       performanceId: item.performanceId,
@@ -28,6 +29,8 @@ export async function getMyPage(cursor?: number) {
       seatCount: item.seatCount,
       amount: item.totalAmount,
       createdAt: item.createdAt,
+      expiresAt: item.expiresAt,
+      paymentRequestedAt: item.paymentRequestedAt ?? null,
       payment:
         payments.status === 'ok'
           ? (payments.data.find(
