@@ -15,7 +15,7 @@
             "type" : [ "integer", "null" ]
           },
           "status" : {
-            "enum" : [ "WAITING", "ADMITTED" ],
+            "enum" : [ "WAITING", "ADMITTED", "NOT_REQUIRED" ],
             "type" : "string"
           }
         },

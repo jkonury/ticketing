@@ -13,7 +13,11 @@ import java.time.Clock
 import java.time.Instant
 import java.util.concurrent.TimeUnit
 
-sealed interface QueueStatus {
+sealed interface QueueEntryResult {
+    data object NotRequired : QueueEntryResult
+}
+
+sealed interface QueueStatus : QueueEntryResult {
     data class Waiting(val position: Long) : QueueStatus
 
     data class Admitted(val admissionToken: String, val expiresAt: Instant) : QueueStatus
@@ -36,9 +40,22 @@ class QueueService(
     private val clock: Clock,
     private val meters: MeterRegistry,
     private val properties: QueueProperties,
+    private val windows: QueueWindowStore,
 ) {
-    suspend fun enter(scheduleId: Long, memberId: Long): QueueStatus {
+    suspend fun enter(scheduleId: Long, memberId: Long): QueueEntryResult {
         requireSchedule(redis, scheduleId)
+        val window = windows.find(scheduleId)
+        val now = clock.instant()
+        if (window == null || now < window.startsAt || now >= window.endsAt) {
+            val existing = findStatus(scheduleId, memberId)
+            if (existing is QueueStatus.Waiting) markSeen(scheduleId, memberId)
+            return existing ?: QueueEntryResult.NotRequired
+        }
+
+        return enterActiveWindow(scheduleId, memberId)
+    }
+
+    private suspend fun enterActiveWindow(scheduleId: Long, memberId: Long): QueueStatus {
         val registration = register(scheduleId, memberId)
         registration.admitted?.let { return it }
 
@@ -53,13 +70,15 @@ class QueueService(
      */
     suspend fun status(scheduleId: Long, memberId: Long, updateSeen: Boolean = true, verifySchedule: Boolean = true): QueueStatus {
         if (verifySchedule) requireSchedule(redis, scheduleId)
-        val status = resolveQueueStatus(
-            readWaiting = { waiting(scheduleId, memberId) },
-            readAdmitted = { admitted(scheduleId, memberId) },
-        ) ?: throw RealtimeException(HttpStatus.NOT_FOUND, "QUEUE_ENTRY_NOT_FOUND")
+        val status = findStatus(scheduleId, memberId) ?: throw RealtimeException(HttpStatus.NOT_FOUND, "QUEUE_ENTRY_NOT_FOUND")
         if (status is QueueStatus.Waiting && updateSeen) markSeen(scheduleId, memberId)
         return status
     }
+
+    private suspend fun findStatus(scheduleId: Long, memberId: Long): QueueStatus? = resolveQueueStatus(
+        readWaiting = { waiting(scheduleId, memberId) },
+        readAdmitted = { admitted(scheduleId, memberId) },
+    )
 
     suspend fun leave(scheduleId: Long, memberId: Long) {
         val removed = redis.execute(

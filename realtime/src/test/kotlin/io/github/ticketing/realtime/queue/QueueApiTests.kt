@@ -18,9 +18,22 @@ class QueueApiTests(
     private val meters: MeterRegistry,
 ) : RealtimeIntegrationTestSupport(client, redis) {
     @Test
+    fun `적용 기간을 지정하지 않은 회차는 대기열에 등록하지 않는다`() = runTest {
+        val schedule = 7301L
+        prepareSchedule(schedule)
+
+        clientFor(1).post().uri("/api/v1/queues/$schedule/entries").exchange().expectStatus().isOk.expectBody()
+            .jsonPath("$.status").isEqualTo("NOT_REQUIRED")
+
+        assertThat(redis.hasKey(QueueKeys.waiting(schedule)).awaitSingle()).isFalse()
+        assertThat(redis.hasKey(QueueKeys.seen(schedule)).awaitSingle()).isFalse()
+        assertThat(redis.hasKey(QueueKeys.sequence(schedule)).awaitSingle()).isFalse()
+    }
+
+    @Test
     fun `등록 순서대로 순번을 부여하고 재등록하면 유지한다`() = runTest {
         val schedule = 101L
-        prepareSchedule(schedule)
+        prepareQueuedSchedule(schedule)
         val path = "/api/v1/queues/$schedule/entries"
 
         (1L..3L).forEach { member ->
@@ -35,7 +48,7 @@ class QueueApiTests(
     @Test
     fun `상태 조회는 순번과 마지막 신호를 갱신한다`() = runTest {
         val schedule = 102L
-        prepareSchedule(schedule)
+        prepareQueuedSchedule(schedule)
         val path = "/api/v1/queues/$schedule/entries"
         clientFor(1).post().uri(path).exchange().expectStatus().isOk
         redis.opsForZSet().add(QueueKeys.seen(schedule), "1", 1.0).awaitSingle()
@@ -47,7 +60,7 @@ class QueueApiTests(
     @Test
     fun `유효한 입장 토큰을 반환하고 없는 토큰은 정리한다`() = runTest {
         val schedule = 103L
-        prepareSchedule(schedule)
+        prepareQueuedSchedule(schedule)
         val path = "/api/v1/queues/$schedule/entries"
         redis.opsForValue().set(QueueKeys.admitted(schedule, 1), "token", Duration.ofMinutes(10)).awaitSingle()
         redis.opsForHash<String, String>().put(QueueKeys.admission("token"), "memberId", "1").awaitSingle()
@@ -73,7 +86,7 @@ class QueueApiTests(
     @Test
     fun `이탈은 멱등이고 뒤에 있던 순번이 당겨진다`() = runTest {
         val schedule = 104L
-        prepareSchedule(schedule)
+        prepareQueuedSchedule(schedule)
         val path = "/api/v1/queues/$schedule/entries"
         clientFor(1).post().uri(path).exchange().expectStatus().isOk
         clientFor(2).post().uri(path).exchange().expectStatus().isOk
@@ -88,7 +101,7 @@ class QueueApiTests(
     @Test
     fun `이탈은 waiting과 seen을 함께 지우고 제거 수만큼 집계하며 재등록하면 둘 다 다시 생긴다`() = runTest {
         val schedule = 106L
-        prepareSchedule(schedule)
+        prepareQueuedSchedule(schedule)
         val path = "/api/v1/queues/$schedule/entries"
         clientFor(1).post().uri(path).exchange().expectStatus().isOk
         val explicit = meters.counter("queue.departure", "reason", "explicit")
