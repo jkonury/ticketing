@@ -89,7 +89,7 @@ E2E·부하 테스트는 `build`·`check`에 포함되지 않는다. 다른 Grad
   - `CouponFlowE2eTests`는 보류된 PG 거래를 실패로 끝낸 뒤 예매 취소와 쿠폰 복원, 좌석 재선점을 검증한다. `SagaRecoveryE2eTests`는 `--saga-recovery`에서만 실행되며 Kafka 중단 후 만료 예매의 환불과 payment 중단 중 접수한 확정 예매 취소의 환불을 검증한다. 로컬 장애 실행에는 Linux와 전용 Compose 프로젝트, 격리된 포트·볼륨이 필요하다. [격리 실행 절차](../runbook.md#6-테스트검증-실패-대응)
   - 스크립트가 실행마다 관리자(ADMIN) 계정을 가입시킨 뒤 DB에서 승격하고, `E2E_ADMIN_EMAIL`·`E2E_ADMIN_PASSWORD`로 전달한다. 앱 코드에는 E2E 전용 경로가 없다.
   - 로그는 `build/e2e/logs/`에 저장한다.
-- 부하 테스트: `scripts/loadtest/run.sh`(k6)와 Gatling(`loadtest/gatling/README.md`). 프로세스는 fake-pg, core, realtime, Gateway, payment(18085)이며 실행마다 `ensure-payment-db.sh`로 `payment_db`를 준비한다. 결과는 `build/loadtest/runs/`에 저장한다. 절차는 [부하 테스트 런북](../performance/loadtest-runbook.md)을 따른다.
+- 부하 테스트: 주 도구는 Gatling(`loadtest/gatling/README.md`)이고 `scripts/loadtest/run.sh`(k6)는 보조다. 새 측정과 비교 기준은 Gatling으로 만든다. 프로세스는 fake-pg, core, realtime, Gateway, payment(18085)이며 실행마다 `ensure-payment-db.sh`로 `payment_db`를 준비한다. 결과는 `build/loadtest/runs/`에 저장한다. 절차는 [부하 테스트 런북](../performance/loadtest-runbook.md)을 따른다.
 - CI는 `main` 대상 PR을 열거나 다시 열 때, 커밋을 푸시할 때, 라벨을 붙일 때 실행된다. PR에서는 문서 검사를 항상 실행한다. 나머지 잡은 [CI 워크플로](../../.github/workflows/ci.yml)의 `changes` 잡을 기준으로 선택한다.
   - 백엔드 모듈, 빌드 설정, 이미지 구성, OpenAPI 계약 변경은 백엔드 검사와 이미지 빌드를 실행한다.
   - 백엔드 앱 코드와 공통 기동 설정 변경은 두 E2E 잡을 실행한다. 백엔드 E2E 테스트 변경은 백엔드 E2E를, 웹 변경은 웹 검사와 웹 E2E를, 시연 데이터 변경은 웹 E2E를 실행한다. OpenAPI 계약 변경은 웹 검사도 실행한다.

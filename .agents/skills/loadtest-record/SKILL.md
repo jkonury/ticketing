@@ -14,8 +14,9 @@ description: k6(scripts/loadtest/run.sh)나 Gatling으로 부하 측정을 실�
 
 ## 2. 실행과 회차 확인
 
-- k6: `./scripts/loadtest/run.sh --scenario <smoke|queue-surge|hot-seats|seat-conflict-refund|coupon-drop>`. smoke를 먼저 통과시킨다.
+- 주 도구는 Gatling이고 k6는 보조다. 새 측정과 비교 기준은 Gatling으로 만든다.
 - Gatling: [loadtest/gatling/README.md](../../../loadtest/gatling/README.md).
+- k6(보조): `./scripts/loadtest/run.sh --scenario <smoke|queue-surge|hot-seats|seat-conflict-refund|coupon-drop>`. smoke를 먼저 통과시킨다.
 - 회차마다 [런북 6절](../../../docs/performance/loadtest-runbook.md#6-매-회차-결과-확인)의 정합성·중단 건수·표본 수를 확인한다. 실패·중단 회차는 지우지 않고 경로와 사유를 기록한다.
 
 ## 3. 기록
