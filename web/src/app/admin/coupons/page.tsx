@@ -3,12 +3,7 @@ import Link from 'next/link';
 import { RouteLoading } from '@/components/route-loading';
 import { Page, PageHeader } from '@/components/layout/page';
 import { buttonClassName } from '@/components/ui/button';
-import {
-  tableClass,
-  thClass,
-  tdClass,
-  secondaryCol,
-} from '@/components/ui/table-styles';
+import { RecordTable } from '@/components/ui/record-table';
 import { formatSeoul } from '@/lib/datetime';
 import { listAdminCoupons } from '@/server/api/admin-coupons';
 import { withSessionRedirect } from '@/server/auth/require-user';
@@ -43,47 +38,39 @@ async function Coupons({ searchParams }: { searchParams: SearchParams }) {
           </Link>
         }
       />
-      <table className={tableClass}>
-        <thead>
-          <tr>
-            <th className={`${thClass} ${secondaryCol}`}>ID</th>
-            <th className={thClass}>이름</th>
-            <th className={thClass}>할인</th>
-            <th className={`${thClass} ${secondaryCol}`}>발급 방식</th>
-            <th className={`${thClass} ${secondaryCol}`}>기간</th>
-            <th className={thClass}>상태</th>
-            <th className={`${thClass} ${secondaryCol}`}>
-              현재 상태별 건수: 발급(미사용)/예약/사용/회수
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {page.items.map((c) => (
-            <tr key={c.id}>
-              <td className={`${tdClass} ${secondaryCol}`}>{c.id}</td>
-              <td className={tdClass}>
-                <Link href={`/admin/coupons/${c.id}`} className="font-semibold">
-                  {c.name}
-                </Link>
-              </td>
-              <td className={tdClass}>
-                {c.discountType === 'RATE'
-                  ? `${c.discountValue}%`
-                  : `${c.discountValue.toLocaleString('ko-KR')}원`}
-              </td>
-              <td className={`${tdClass} ${secondaryCol}`}>{c.issueMode}</td>
-              <td className={`${tdClass} ${secondaryCol}`}>
-                {formatSeoul(c.validFrom)} ~ {formatSeoul(c.validUntil)}
-              </td>
-              <td className={tdClass}>{c.status}</td>
-              <td className={`${tdClass} ${secondaryCol}`}>
-                {c.stats.issued}/{c.stats.reserved}/{c.stats.used}/
-                {c.stats.revoked}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <RecordTable
+        label="쿠폰 목록"
+        items={page.items}
+        getKey={(coupon) => coupon.id}
+        rowHeading={{
+          label: '이름',
+          cell: (coupon) => (
+            <Link href={`/admin/coupons/${coupon.id}`}>{coupon.name}</Link>
+          ),
+        }}
+        columns={[
+          { label: 'ID', cell: (coupon) => coupon.id },
+          {
+            label: '할인',
+            cell: (coupon) =>
+              coupon.discountType === 'RATE'
+                ? `${coupon.discountValue}%`
+                : `${coupon.discountValue.toLocaleString('ko-KR')}원`,
+          },
+          { label: '발급 방식', cell: (coupon) => coupon.issueMode },
+          {
+            label: '기간',
+            cell: (coupon) =>
+              `${formatSeoul(coupon.validFrom)} ~ ${formatSeoul(coupon.validUntil)}`,
+          },
+          { label: '상태', cell: (coupon) => coupon.status },
+          {
+            label: '발급(미사용) / 예약 / 사용 / 회수',
+            cell: ({ stats }) =>
+              `${stats.issued} / ${stats.reserved} / ${stats.used} / ${stats.revoked}`,
+          },
+        ]}
+      />
       {page.nextCursor !== null && (
         <Link
           href={`/admin/coupons?cursor=${page.nextCursor}`}

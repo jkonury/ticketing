@@ -107,3 +107,85 @@
     text-decoration: underline;
   }
 }
+
+@layer components {
+  .catalog-hero {
+    background-color: var(--color-fg);
+  }
+
+  .catalog-hero::before {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background: linear-gradient(
+      90deg,
+      rgb(20 26 51 / 0.94),
+      rgb(20 26 51 / 0.64) 49%,
+      rgb(20 26 51 / 0.1)
+    );
+    content: '';
+  }
+
+  @media (width < 40rem) {
+    .catalog-hero::before {
+      background:
+        linear-gradient(
+          90deg,
+          rgb(20 26 51 / 0.93),
+          rgb(20 26 51 / 0.62) 56%,
+          rgb(20 26 51 / 0.03) 96%
+        ),
+        linear-gradient(0deg, rgb(20 26 51 / 0.67), transparent 40%);
+    }
+  }
+
+  .poster-art {
+    background-color: color-mix(in srgb, var(--color-fg) 28%, transparent);
+  }
+
+  .poster-art-orbit {
+    background-image:
+      repeating-radial-gradient(
+        ellipse at 63% 45%,
+        transparent 0 6%,
+        rgb(255 255 255 / 0.17) 6.3% 6.6%,
+        transparent 7% 10%
+      ),
+      radial-gradient(
+        ellipse at 63% 45%,
+        rgb(255 255 255 / 0.7),
+        transparent 47%
+      );
+  }
+
+  .poster-art-beams {
+    background-image:
+      repeating-linear-gradient(
+        132deg,
+        transparent 0 10%,
+        rgb(255 255 255 / 0.16) 10.3% 10.6%,
+        transparent 11% 16%
+      ),
+      linear-gradient(
+        132deg,
+        transparent 23%,
+        rgb(255 255 255 / 0.67) 47%,
+        transparent 60%
+      );
+  }
+
+  .poster-art-arches {
+    background-image:
+      repeating-radial-gradient(
+        ellipse 75% 90% at 50% 96%,
+        rgb(255 255 255 / 0.22) 0 1%,
+        transparent 1.5% 14%,
+        rgb(255 255 255 / 0.2) 14.5% 18%
+      ),
+      radial-gradient(
+        ellipse at 50% 85%,
+        rgb(255 255 255 / 0.66),
+        transparent 72%
+      );
+  }
+}

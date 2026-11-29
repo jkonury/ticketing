@@ -5,7 +5,7 @@ import { RouteLoading } from '@/components/route-loading';
 import { Page, PageHeader } from '@/components/layout/page';
 import { Badge } from '@/components/ui/badge';
 import { buttonClassName } from '@/components/ui/button';
-import { tableClass, thClass, tdClass } from '@/components/ui/table-styles';
+import { RecordTable } from '@/components/ui/record-table';
 import { parsePositiveId } from '@/features/admin/admin-filters';
 import {
   bookingCancelReasons,
@@ -191,30 +191,16 @@ async function BookingDetail({ params }: { params: Params }) {
           <h2 id="booking-seats" className="text-heading font-semibold">
             좌석
           </h2>
-          <table className={tableClass} aria-labelledby="booking-seats">
-            <thead>
-              <tr>
-                <th scope="col" className={thClass}>
-                  좌석 ID
-                </th>
-                <th scope="col" className={thClass}>
-                  좌석
-                </th>
-                <th scope="col" className={thClass}>
-                  금액
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {booking.seats.map((seat) => (
-                <tr key={seat.seatId}>
-                  <td className={tdClass}>{seat.seatId}</td>
-                  <td className={tdClass}>{seat.label}</td>
-                  <td className={tdClass}>{won(seat.price)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <RecordTable
+            label="예매 좌석"
+            items={booking.seats}
+            getKey={(seat) => seat.seatId}
+            rowHeading={{ label: '좌석', cell: (seat) => seat.label }}
+            columns={[
+              { label: '좌석 ID', cell: (seat) => seat.seatId },
+              { label: '금액', cell: (seat) => won(seat.price) },
+            ]}
+          />
         </section>
       </div>
     </Page>

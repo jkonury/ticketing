@@ -14,7 +14,7 @@ test('비로그인 화면', async ({ browser }, testInfo) => {
   try {
     await gotoReady(page, '/');
     // 시각 비교: 목록 카드는 공연 수·순서·제목 줄 수가 실행마다 달라 마스크 박스도 흔들리므로,
-    // 머리글(제목·설명) 영역만 비교한다. 카드 배치는 캡처 이미지로 눈으로 확인한다.
+    // 상단 소개 영역만 비교한다. 카드 배치는 캡처 이미지로 눈으로 확인한다.
     await capture(page, testInfo, '01-home', {
       visual: {
         target: page.getByRole('heading', { level: 1 }).locator('xpath=../..'),

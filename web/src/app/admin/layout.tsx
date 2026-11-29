@@ -1,8 +1,15 @@
 import type { ReactNode } from 'react';
-import { buttonClassName } from '@/components/ui/button';
 import Link from 'next/link';
 import { Page, PageHeader } from '@/components/layout/page';
 import { ForbiddenError, requireAdmin } from '@/server/auth/require-admin';
+
+const adminLinks = [
+  { href: '/admin/members', label: '회원' },
+  { href: '/admin/performances', label: '공연' },
+  { href: '/admin/bookings', label: '예매' },
+  { href: '/admin/coupons', label: '쿠폰' },
+  { href: '/admin/audit-logs', label: '감사 로그' },
+];
 
 export default async function AdminLayout({
   children,
@@ -24,38 +31,19 @@ export default async function AdminLayout({
     <>
       <nav
         aria-label="관리자 메뉴"
-        className="mx-auto flex w-full max-w-280 flex-wrap gap-2 px-4 pt-6 md:px-6"
+        className="mx-auto w-full max-w-280 px-4 pt-4 md:px-6"
       >
-        <Link
-          href="/admin/members"
-          className={buttonClassName({ variant: 'secondary' })}
-        >
-          회원
-        </Link>
-        <Link
-          href="/admin/performances"
-          className={buttonClassName({ variant: 'secondary' })}
-        >
-          공연
-        </Link>
-        <Link
-          href="/admin/bookings"
-          className={buttonClassName({ variant: 'secondary' })}
-        >
-          예매
-        </Link>
-        <Link
-          href="/admin/coupons"
-          className={buttonClassName({ variant: 'secondary' })}
-        >
-          쿠폰
-        </Link>
-        <Link
-          href="/admin/audit-logs"
-          className={buttonClassName({ variant: 'secondary' })}
-        >
-          감사 로그
-        </Link>
+        <div className="flex flex-wrap gap-x-1 border-b border-line md:gap-x-4">
+          {adminLinks.map(({ href, label }) => (
+            <Link
+              key={href}
+              href={href}
+              className="inline-flex min-h-11 flex-auto items-center justify-center px-1 text-caption font-semibold text-fg-muted no-underline hover:text-brand hover:no-underline md:flex-none md:px-3 md:text-body"
+            >
+              {label}
+            </Link>
+          ))}
+        </div>
       </nav>
       {children}
     </>
