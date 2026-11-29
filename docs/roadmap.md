@@ -58,6 +58,7 @@ AI 개발 워크플로 작업은 별도 트랙 [workflow/roadmap.md](./workflow/
 - [x] 관리자 기능 강화. 공연 판매 중지·재개, 회원 이용 정지·해제, 관리자 예매·결제 조회 ([실행 계획](./workflow/plans/2026-11-28-admin-enhancement.md), [ADR 0052](./adr/0052-admin-intervention-states.md))
 - [x] 관리자 예매 강제 취소와 공연 취소 Saga ([실행 계획](./workflow/plans/2026-11-28-admin-cancel-saga.md), [ADR 0054](./adr/0054-admin-force-cancel-and-performance-cancel.md))
 - [x] 개발·CI 포스터 저장소 RustFS 전환 ([실행 계획](./workflow/plans/2026-11-28-poster-storage-rustfs.md), [ADR 0053](./adr/0053-poster-storage-rustfs.md))
+- [ ] CI 실행 시간 단축과 변경 경로별 실행 ([실행 계획](./workflow/plans/2026-11-29-ci-speedup.md))
 
 ## 단계와 무관한 후속 항목
 
