@@ -9,6 +9,8 @@ export async function GET(
     const booking = await getBooking(positiveId.parse(id));
     return Response.json({
       bookingId: booking.bookingId,
+      scheduleId: booking.scheduleId,
+      paymentRequestedAt: booking.paymentRequestedAt ?? null,
       status: booking.status,
       expiresAt: booking.expiresAt,
       listAmount: booking.listAmount ?? booking.totalAmount,

@@ -8,9 +8,11 @@ import type { Booking, Schedule } from './booking-shared';
 export function BookingDone({
   schedule,
   booking,
+  payableAmount,
 }: {
   schedule: Schedule;
   booking: Booking;
+  payableAmount: number;
 }) {
   return (
     <section
@@ -71,7 +73,7 @@ export function BookingDone({
           <div className="border-t border-line pt-4">
             <dt className="text-caption text-fg-muted">예매 금액</dt>
             <dd className="font-bold tabular-nums wrap-anywhere">
-              {booking.totalAmount.toLocaleString('ko-KR')}원
+              {payableAmount.toLocaleString('ko-KR')}원
             </dd>
           </div>
         </dl>

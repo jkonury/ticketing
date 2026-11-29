@@ -3,7 +3,6 @@
 import { useCallback, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { z } from 'zod';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Dialog, DialogClose, DialogContent } from '@/components/ui/dialog';
@@ -24,59 +23,51 @@ export function formatRemaining(seconds: number): string {
 
 export function Payment({
   booking,
-  onDone,
+  initialAmount = {},
+  onRequested,
   onReset,
 }: {
   booking: Booking;
-  onDone: () => void;
+  initialAmount?: AmountView;
+  onRequested: () => void;
   onReset: () => void;
 }) {
   const holdDuration =
     Date.parse(booking.expiresAt) - Date.parse(booking.serverTime);
-  const { receivedAt } = booking;
-  const remainingNow = useCallback(
-    () =>
-      Math.max(
-        0,
-        Math.ceil((holdDuration - (performance.now() - receivedAt)) / 1000),
-      ),
-    [holdDuration, receivedAt],
+  const [remaining, setRemaining] = useState(() =>
+    Math.max(0, Math.ceil(holdDuration / 1000)),
   );
-  const [remaining, setRemaining] = useState(remainingNow);
-  // 진행 바의 전체 길이는 최초 렌더 시점의 남은 시간이다.
   const [total] = useState(remaining);
   const [pending, setPending] = useState(false);
+  const [expiredByServer, setExpiredByServer] = useState(false);
   const [notice, setNotice] = useState('');
-  const [amount, setAmount] = useState<AmountView>({});
-  const paymentKey = useRef(crypto.randomUUID());
+  const [amount, setAmount] = useState(initialAmount);
+  const paymentKey = useRef<string | null>(null);
   const router = useRouter();
+  const onSessionExpired = useCallback(() => router.push('/login'), [router]);
   const countdownRef = useCallback(
     (element: HTMLElement | null) => {
       if (!element) return;
+      const startedAt = performance.now();
       const timer = setInterval(() => {
-        const next = remainingNow();
+        const elapsed = performance.now() - startedAt;
+        const next = Math.max(0, Math.ceil((holdDuration - elapsed) / 1000));
         setRemaining(next);
         if (next === 0) clearInterval(timer);
       }, 1000);
       return () => clearInterval(timer);
     },
-    [remainingNow],
+    [holdDuration],
   );
-  const expired = remaining === 0;
+  const expired = expiredByServer || remaining === 0;
   const warning = !expired && remaining <= WARNING_SECONDS;
   // 60초 경고는 한 번만 알린다. 문구는 한 번 나타나면 그대로 둔다.
   const [warned, setWarned] = useState(false);
   if (warning && !warned) setWarned(true);
   const handleFailure = (error: unknown) => {
     const code = codeOf(error);
-    if (code === 'SESSION_EXPIRED') router.push('/login');
-    if (
-      code === 'ADMISSION_TOKEN_INVALID' ||
-      code === 'ADMISSION_TOKEN_REQUIRED'
-    ) {
-      onReset();
-      return;
-    }
+    if (code === 'SESSION_EXPIRED') onSessionExpired();
+    if (code === 'BOOKING_EXPIRED') setExpiredByServer(true);
     setNotice(bookingError(code));
   };
   async function pay() {
@@ -84,27 +75,9 @@ export function Payment({
     setNotice('');
     try {
       await call(`/api/bookings/${booking.bookingId}/payments`, 'POST', {
-        idempotencyKey: paymentKey.current,
+        idempotencyKey: (paymentKey.current ??= crypto.randomUUID()),
       });
-      for (let attempt = 0; attempt < 30; attempt++) {
-        await new Promise((resolve) => setTimeout(resolve, 1000));
-        const result = z
-          .object({ status: z.string() })
-          .parse(await call(`/api/bookings/${booking.bookingId}`, 'GET'));
-        if (result.status === 'CONFIRMED') {
-          onDone();
-          return;
-        }
-        if (result.status === 'EXPIRED' || result.status === 'CANCELLED') {
-          setNotice(
-            '결제가 완료되지 않았어요. 결제에 실패했거나 예매 시간이 지났어요. 마이페이지에서 예매 상태를 확인해 주세요.',
-          );
-          return;
-        }
-      }
-      setNotice(
-        '결제를 처리하는 데 시간이 걸리고 있어요. 마이페이지에서 결제 결과를 확인해 주세요.',
-      );
+      onRequested();
     } catch (error) {
       handleFailure(error);
     } finally {
@@ -122,8 +95,11 @@ export function Payment({
       setPending(false);
     }
   }
-  const percent = total > 0 ? Math.round((remaining / total) * 100) : 0;
+  const displayedRemaining = expired ? 0 : remaining;
+  const percent =
+    total > 0 ? Math.round((displayedRemaining / total) * 100) : 0;
   const tone = warning || expired;
+  const listAmount = amount.listAmount ?? booking.totalAmount;
   return (
     <Card padding="lg" className="grid gap-5">
       <h2 className="text-heading font-bold text-fg">결제</h2>
@@ -150,7 +126,7 @@ export function Payment({
               tone ? 'text-warning-strong' : 'text-fg',
             )}
           >
-            {formatRemaining(remaining)}
+            {formatRemaining(displayedRemaining)}
           </span>
         </div>
         <div
@@ -158,8 +134,8 @@ export function Payment({
           aria-label="남은 선점 시간"
           aria-valuemin={0}
           aria-valuemax={total}
-          aria-valuenow={remaining}
-          aria-valuetext={formatRemaining(remaining)}
+          aria-valuenow={displayedRemaining}
+          aria-valuetext={formatRemaining(displayedRemaining)}
           className="h-2 overflow-hidden rounded-pill bg-line"
         >
           <div
@@ -193,16 +169,16 @@ export function Payment({
         bookingId={booking.bookingId}
         amount={amount}
         onAmount={setAmount}
-        onSessionExpired={() => router.push('/login')}
+        onSessionExpired={onSessionExpired}
         disabled={pending || expired}
       />
       <div className="flex items-baseline justify-between gap-2 border-t border-line pt-4">
         <span className="text-body text-fg-muted">결제 금액</span>
         <span className="flex flex-wrap items-baseline justify-end gap-x-2">
           {amount.payableAmount !== undefined &&
-            amount.payableAmount !== booking.totalAmount && (
+            amount.payableAmount !== listAmount && (
               <span className="text-caption text-fg-muted line-through">
-                {booking.totalAmount.toLocaleString('ko-KR')}원
+                {listAmount.toLocaleString('ko-KR')}원
               </span>
             )}
           <strong

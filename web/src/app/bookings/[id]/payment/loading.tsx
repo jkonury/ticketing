@@ -1,0 +1,10 @@
+import { Page } from '@/components/layout/page';
+import { LoadingState } from '@/components/ui/feedback';
+
+export default function Loading() {
+  return (
+    <Page>
+      <LoadingState label="결제 정보를 불러오는 중이에요" />
+    </Page>
+  );
+}

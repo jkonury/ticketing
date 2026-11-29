@@ -56,7 +56,7 @@ approved_at: 2026-11-29T23:50:09+09:00
 
 ### T2. 결제 화면 경로 분리
 
-- [ ] 완료
+- [x] 완료
 - Blocked by: T1
 - 변경 범위와 제약: `web/src/app/bookings/[id]/payment/page.tsx`를 만들고 `Payment`·`BookingDone`을 옮겨 쓴다. BFF 상세 라우트(`/api/bookings/[id]`)가 새 필드를 전달한다. `BookingFlow`는 예매를 생성하면 결제 화면으로 이동한다. 진입 상태별 분기, 만료·취소 뒤 `/booking/{scheduleId}` 이동, 쿠폰 초기값 복원(`RESERVING`이면 폴링 재개)을 구현한다. 예매 페이지를 떠날 때 대기열에서 나가는 동작은 유지한다.
 - 테스트 경계와 선례: 결제 화면 컴포넌트와 페이지 조합. `booking-flow.test.tsx`, `coupon-panel.test.tsx`, `server/api/routes.test.ts`. 상태별 네 가지 분기, 쿠폰 `APPLIED`·`RESERVING` 초기값, 예매 생성 후 이동, 다른 회원 예매 404를 검증한다.

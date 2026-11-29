@@ -14,7 +14,6 @@ import {
   errorSchema,
   snapshotSchema,
   type Admission,
-  type Booking,
   type Seat,
   type SeatStatus,
 } from './booking-shared';
@@ -31,7 +30,7 @@ export function Seats({
   scheduleId: number;
   seats: Seat[];
   admission: Admission;
-  onBooking: (booking: Booking) => void;
+  onBooking: (bookingId: number) => void;
   onReset: () => void;
 }) {
   const [hasSnapshot, setHasSnapshot] = useState(false);
@@ -116,18 +115,17 @@ export function Seats({
     setPending(true);
     setNotice('');
     try {
-      onBooking({
-        ...bookingSchema.parse(
-          await call('/api/bookings', 'POST', {
-            scheduleId,
-            seatIds: selected,
-            admissionToken: admission.admissionToken,
-            idempotencyKey: key.current,
-          }),
-        ),
-        receivedAt: performance.now(),
-      });
+      const booking = bookingSchema.parse(
+        await call('/api/bookings', 'POST', {
+          scheduleId,
+          seatIds: selected,
+          admissionToken: admission.admissionToken,
+          idempotencyKey: key.current,
+        }),
+      );
+      onBooking(booking.bookingId);
     } catch (error) {
+      setPending(false);
       const code = codeOf(error);
       const parsed = errorSchema.safeParse(error);
       if (code === 'SESSION_EXPIRED') router.push('/login');
@@ -148,8 +146,6 @@ export function Seats({
         key.current = crypto.randomUUID();
       }
       setNotice(bookingError(code));
-    } finally {
-      setPending(false);
     }
   }
   const chosen = seats.filter((seat) => selected.includes(seat.seatId));
