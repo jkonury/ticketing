@@ -71,6 +71,7 @@ services:
       RUSTFS_CORS_ALLOWED_ORIGINS: ${TICKETING_OBJECT_STORAGE_CORS_ORIGINS:-http://localhost:13000,http://127.0.0.1:13000}
     ports:
       - "127.0.0.1:${TICKETING_OBJECT_STORAGE_PORT:-19010}:9000"
+      - "127.0.0.1:${TICKETING_OBJECT_STORAGE_WEB_PORT:-19011}:9001"
     volumes:
       - object-storage-data:/data
     healthcheck:
