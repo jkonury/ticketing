@@ -19,7 +19,7 @@ class MultiInstanceE2eTests {
         val organizer = client.signUp("ORGANIZER")
         val probe = client.signUp("USER")
         val members = List(3) { client.signUp("USER") }
-        val schedule = client.createSchedule(organizer, 4)
+        val schedule = client.createQueuedSchedule(organizer, 4)
         client.awaitSeatSnapshot(probe, schedule.id)
         val ticket = client.sseTicket(members[0])
         val first = EventStream(this, client.sse("$gateway/api/v1/streams/schedules/${schedule.id}/seats?ticket=$ticket"))

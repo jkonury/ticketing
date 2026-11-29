@@ -27,7 +27,7 @@ class BatchBaselineE2eTests {
     private suspend fun createSales(): Sales {
         val admin = client.adminLogin()
         val organizer = client.signUp("ORGANIZER")
-        val schedule = client.createSchedule(organizer, 3)
+        val schedule = client.createQueuedSchedule(organizer, 3)
         val seats = schedule.seatIds
 
         val plainBuyer = client.signUp("USER")
@@ -124,7 +124,7 @@ class BatchBaselineE2eTests {
     @Test
     fun `미결제 정리 Job은 만료된 PENDING 예매를 만료 처리하고 좌석을 돌려준다`() = runTest {
         val organizer = client.signUp("ORGANIZER")
-        val schedule = client.createSchedule(organizer, 1)
+        val schedule = client.createQueuedSchedule(organizer, 1)
         val buyer = client.signUp("USER")
         val booking = client.reserve(buyer, schedule, schedule.seatIds)
         assertEquals("PENDING", client.bookingDetail(buyer, booking)["status"].asString())
