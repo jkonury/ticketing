@@ -33,7 +33,7 @@ approved_at: 2026-11-29T13:23:51+09:00
 
 ### T1. JVM 앱 이미지
 
-- [ ] 완료
+- [x] 완료
 - Blocked by: 없음
 - 변경 범위와 제약: `docker/jvm.Dockerfile`, `.dockerignore`, `scripts/image/build.sh`. Dockerfile은 `ARG MODULE`로 `${MODULE}/build/libs/${MODULE}.jar`를 받아 `java -Djarmode=tools -jar ... extract --layers`로 레이어를 나눠 복사한다(Spring Boot 4.1 기준 사용법은 공식 문서로 확인한다). 베이스는 `eclipse-temurin:25-jre-alpine` 계열에서 태그와 다이제스트를 확인해 고정한다(Compose의 다른 이미지처럼 고정). 비루트 사용자로 실행하고 `ENTRYPOINT`는 `java -jar`(JVM 옵션은 `JAVA_TOOL_OPTIONS`로 주입)다. 포트는 모듈별로 `EXPOSE`하지 않고 앱 설정을 따른다. `.dockerignore`는 컨텍스트를 `*/build/libs/*.jar`와 필요한 파일로 좁히고 `.env`·`.git`·`node_modules`를 제외해 비밀 값이 이미지에 들어가지 않게 한다. `build.sh [모듈...]`은 `./gradlew :<모듈>:bootJar`를 순차 실행하고(`scripts/agent/test/gradle-lock.sh` 사용 여부는 선례를 따른다) 이미지를 `ticketing/<모듈>:local`로 태그한다. 인자가 없으면 JVM 앱 9개와 web 전체를 대상으로 한다(web은 T2 이후 포함).
 - 테스트 경계와 선례: 이미지의 실행 계약(비루트, JRE 25, 레이어 구조, 비밀 파일 없음)이 경계다. 단위 테스트 대상이 아니므로 AC의 명령 결과로 확인한다. 스크립트 선례는 `scripts/e2e/run.sh`다.
