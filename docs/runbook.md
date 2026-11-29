@@ -35,7 +35,7 @@ docker compose down -v              # 종료 + PostgreSQL 볼륨 삭제 (데이�
 
 - `down -v`는 되돌릴 수 없다. 로컬 데이터를 버려도 될 때만 쓴다. core·payment·settlement 앱은 기동 때 각자의 DB에 Flyway 마이그레이션을 적용한다.
 - core에 옛 정산 데이터가 있으면 정산 앱을 시작하기 전에 [정산 DB 이전](#10-정산-db-이전-core-db-settlement-스키마--settlement_db)을 진행한다.
-- Redis는 볼륨이 없어서 컨테이너를 다시 만들면 대기열·선점·세션이 사라진다.
+- Redis는 볼륨이 없어서 컨테이너를 다시 만들면 대기열 적용 기간·대기 인원·선점·세션이 사라진다.
 - Compose 기본 네트워크의 브릿지 이름은 `br-ticketing`으로 고정한다(서브넷은 Docker가 배정). 방화벽 규칙을 서브넷이 아닌 이 인터페이스에 걸어서 네트워크를 재생성해도, 다른 프로젝트와 서브넷이 겹쳐도 유지된다. 다른 프로젝트도 고유한 브릿지 이름을 쓰고 인터페이스 기준으로 허용하면 같은 문제를 피한다.
 - Linux에서 UFW를 쓰면 최초 1회 `sudo ./scripts/setup-firewall.sh`를 실행한다(멱등). 기존 네트워크에는 이름이 적용되지 않으므로 `docker compose down` 후 다시 기동한다(Redis 데이터는 사라진다).
 - 포트가 이미 사용 중이면 `ss -ltnp 'sport = :18080'`으로 점유 프로세스를 찾는다.
@@ -121,12 +121,14 @@ run_id=$(date +%s)
 ### 3.3 대기열·SSE가 동작하지 않는다
 
 1. realtime이 `UP`인지, Redis에 닿는지 본다. realtime은 PostgreSQL을 쓰지 않는다.
-2. 입장 토큰 없이 예매 API를 부르면 Gateway가 막는 것이 정상이다. 토큰은 realtime이 발급하고 Gateway가 검증한다.
-3. SSE 연결이 거절되면 SSE 티켓을 확인한다. 티켓은 TTL 30초에 1회 소비되므로 만료·재사용이면 새로 발급한다.
-4. 재연결 후 이벤트가 이어지지 않으면 `Last-Event-ID` 처리를 확인한다. 좌석 이벤트는 Redis Stream `booking:seat-events:{scheduleId}`에서 읽는다(`MAXLEN ~ 10000`).
-5. Redis 키 확인 예시:
+2. 로컬에서 대기열을 확인하려면 ADMIN으로 로그인한다. 공연 관리에서 대상 공연의 **회차·대기열**을 열고 해당 회차에 현재 시각이 포함되는 시작·종료 시각을 서울 시각으로 입력해 **기간 저장**을 누른다. 적용 기간 안에 토큰 없이 예매 생성을 요청하면 Gateway가 403 `ADMISSION_TOKEN_REQUIRED`를 반환한다. 기간이 없거나 기간 밖이면 새 대기열 등록은 `NOT_REQUIRED`를 반환한다.
+3. 예매 생성에서 503 `QUEUE_POLICY_UNAVAILABLE`이 오면 Gateway의 Redis 연결과 `admission-window`·`admission-redis` 단계를 확인한다.
+4. SSE 연결이 거절되면 SSE 티켓을 확인한다. 티켓은 TTL 30초에 1회 소비되므로 만료·재사용이면 새로 발급한다.
+5. 재연결 후 이벤트가 이어지지 않으면 `Last-Event-ID` 처리를 확인한다. 좌석 이벤트는 Redis Stream `booking:seat-events:{scheduleId}`에서 읽는다(`MAXLEN ~ 10000`).
+6. Redis 키 확인 예시
 
 ```bash
+docker compose exec redis redis-cli HGETALL 'queue:window:{1}'      # 적용 기간(epoch ms)
 docker compose exec redis redis-cli ZCARD 'queue:waiting:{1}'      # 대기 인원
 docker compose exec redis redis-cli SMEMBERS queue:active           # 대기자가 있는 회차
 docker compose exec redis redis-cli HGETALL 'booking:seats:{1}'     # 좌석 스냅샷

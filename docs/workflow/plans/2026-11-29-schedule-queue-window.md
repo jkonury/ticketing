@@ -73,7 +73,7 @@ approved_at: 2026-11-29T23:47:24+09:00
 - [x] 완료
 - Blocked by: 없음
 - 변경 범위와 제약:
-  - `realtime/queue`에 `QueueKeys.window`와 기간 저장소·서비스를 추가한다.
+  - realtime의 `queue` 패키지에 `QueueKeys.window`와 기간 저장소·서비스를 추가한다.
   - 관리 컨트롤러는 `GET`·`PUT`·`DELETE /api/v1/admin/queues/{scheduleId}/window`를 제공한다.
   - 응답 코드 규칙:
 
@@ -233,7 +233,7 @@ approved_at: 2026-11-29T23:47:24+09:00
 
 ### T8. 문서 갱신
 
-- [ ] 완료
+- [x] 완료
 - Blocked by: T1, T2, T3, T4, T5, T6, T7
 - 변경 범위와 제약:
   - `docs/architecture/flows.md` 6.1:
