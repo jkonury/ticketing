@@ -3,13 +3,15 @@ name: CI
 on:
   pull_request:
     branches: [main]
+  push:
+    branches: [main]
 
 permissions:
   contents: read
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   backend:
@@ -58,6 +60,7 @@ jobs:
 
   backend-e2e:
     name: backend E2E
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -103,6 +106,7 @@ jobs:
 
   web:
     name: web (lint, typecheck, test, format, build)
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -140,6 +144,7 @@ jobs:
 
   observability:
     name: observability (알림 규칙과 대시보드)
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -148,6 +153,7 @@ jobs:
 
   docs:
     name: docs (링크, 경로 참조)
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

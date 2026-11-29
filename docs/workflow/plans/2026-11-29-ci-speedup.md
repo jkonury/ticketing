@@ -12,7 +12,7 @@ approved_at: 2026-11-29T22:20:26+09:00
 현황(2026-11-29, 최근 PR 5건):
 
 - PR 하나가 끝나기까지 10~13분 걸린다. 병목은 `backend` 잡 7~11분(`:core:test` 6분, `:payment:test` 3분)과 `Web E2E` 9~13분(웹 E2E 5분, 시연 스택 1.8분, 캡처 2.3분)이다. `backend E2E`는 5~7분, `images`는 4분이다.
-- `gradle/actions/setup-gradle`은 기본 브랜치에서만 캐시를 저장한다. CI가 `pull_request`에서만 실행되어 캐시가 2026-11-18 이후 갱신되지 않았다. 그래서 web만 바꾼 PR도 백엔드 전체를 다시 컴파일하고 테스트한다.
+- Gradle의 `setup-gradle` 액션은 기본 브랜치에서만 캐시를 저장한다. CI가 `pull_request`에서만 실행되어 캐시가 2026-11-18 이후 갱신되지 않았다. 그래서 web만 바꾼 PR도 백엔드 전체를 다시 컴파일하고 테스트한다.
 - 경로 필터가 없다. web·docs만 바꾼 PR도 backend, backend E2E, images를 모두 실행한다.
 - ruleset `protect-main`의 필수 체크는 `backend (build, ktlint, detekt)`, `web (lint, typecheck, test, format, build)`, `docs (링크, 경로 참조)`다. 워크플로 단위 `on.paths`로 거르면 필수 체크가 보고되지 않아 머지가 막힌다. 잡 단위 `if`로 skip하면 성공으로 친다.
 
@@ -41,7 +41,7 @@ approved_at: 2026-11-29T22:20:26+09:00
 
 ### T1. main push로 Gradle 캐시 갱신
 
-- [ ] 완료
+- [x] 완료
 - Blocked by: 없음
 - 변경 범위와 제약
   - `.github/workflows/ci.yml`에 `push: branches: [main]`을 추가한다.
