@@ -3,50 +3,26 @@ import {
   accounts,
   capture,
   expectNoConsoleErrors,
+  gotoPerformance,
   gotoReady,
   login,
   newWatchedPage,
 } from './support';
 
-const visualPerformanceTitle = '라스트 발레 나이트';
-
-async function scheduleHrefs(page: Page, visual: boolean): Promise<string[]> {
-  await gotoReady(page, visual ? '/?genre=CLASSICAL' : '/');
-  const links = page.locator('a[href^="/performances/"]');
-  const candidates = visual
-    ? links.filter({
-        has: page.getByRole('heading', {
-          name: visualPerformanceTitle,
-          exact: true,
-        }),
-      })
-    : links;
-  if (visual) await expect(candidates).toHaveCount(1);
-  const shows = await candidates.evaluateAll((els) =>
-    Array.from(
-      new Set(els.map((e) => (e as HTMLAnchorElement).getAttribute('href'))),
-    ),
-  );
-  const result: string[] = [];
-  for (const show of shows) {
-    if (!show) continue;
-    await gotoReady(page, show);
-    const found = await page
-      .locator('a[href^="/booking/"]')
-      .evaluateAll((els) =>
-        els.map((e) => (e as HTMLAnchorElement).getAttribute('href')!),
-      );
-    result.push(...found);
-  }
-  return result;
+async function scheduleHrefs(page: Page): Promise<string[]> {
+  await gotoPerformance(page, '라스트 발레 나이트', 'CLASSICAL');
+  return page
+    .locator('a[href^="/booking/"]')
+    .evaluateAll((links) =>
+      links.map((link) => (link as HTMLAnchorElement).pathname),
+    );
 }
 
 test('관람객 화면과 예매 흐름', async ({ browser }, testInfo) => {
   const { page, errors, context } = await newWatchedPage(browser, testInfo);
-  const isMobile = testInfo.project.name === 'mobile';
-  const visual = process.env.VISUAL === '1';
+  const isMobile = testInfo.project.use.isMobile;
   const availableSeats = page.getByRole('button', {
-    name: visual ? /, VIP석 .+, 선택 가능$/ : /, 선택 가능$/,
+    name: /, VIP석 .+, 선택 가능$/,
   });
   try {
     await login(page, accounts.user);
@@ -65,7 +41,7 @@ test('관람객 화면과 예매 흐름', async ({ browser }, testInfo) => {
 
     // 시각 비교에서는 공연 제목과 결제 금액이 차지하는 공간을 일정하게 유지한다.
     let ready = false;
-    for (const href of await scheduleHrefs(page, visual)) {
+    for (const href of await scheduleHrefs(page)) {
       await page.goto(href);
       const seatsHeading = page.getByRole('heading', { name: '좌석 선택' });
       if (
@@ -84,11 +60,15 @@ test('관람객 화면과 예매 흐름', async ({ browser }, testInfo) => {
         break;
       }
     }
-    expect(
-      ready,
-      visual ? '선택 가능한 VIP석 2개' : '선택 가능한 좌석 2개',
-    ).toBe(true);
+    expect(ready, '선택 가능한 VIP석 2개').toBe(true);
 
+    const overview = page.getByRole('navigation', { name: '좌석 구역 개요' });
+    const section = overview.getByRole('button', { name: '1층 B구역' });
+    await section.focus();
+    await page.keyboard.press('Enter');
+    await expect(
+      page.getByRole('button', { name: /^1층 B구역 1열 1번,/ }),
+    ).toBeFocused();
     await availableSeats.nth(0).click();
     await availableSeats.nth(1).click();
     await expect(page.locator('[aria-pressed="true"]')).toHaveCount(2);
@@ -119,14 +99,43 @@ test('관람객 화면과 예매 흐름', async ({ browser }, testInfo) => {
       timeout: 45_000,
     });
     await capture(page, testInfo, '14-booking-done');
+    const bookingId = await page
+      .getByText('예매 번호', { exact: true })
+      .locator('xpath=following-sibling::dd')
+      .textContent();
 
     await gotoReady(page, '/my');
     await capture(page, testInfo, '15-my');
+
+    const latest = page
+      .getByRole('listitem')
+      .filter({
+        has: page.getByRole('heading', { name: '라스트 발레 나이트' }),
+      })
+      .first();
+    await latest.getByRole('button', { name: '예매 취소' }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await capture(page, testInfo, '17-cancel-confirm');
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: '확인' })
+      .click();
+    await expect(latest.getByText('취소', { exact: true })).toBeVisible();
 
     await gotoReady(page, '/coupons');
     await capture(page, testInfo, '16-coupons');
 
     expectNoConsoleErrors(errors);
+
+    const admin = await newWatchedPage(browser, testInfo);
+    try {
+      await login(admin.page, accounts.admin);
+      await gotoReady(admin.page, `/admin/bookings/${bookingId}`);
+      await capture(admin.page, testInfo, '48-admin-booking-detail');
+      expectNoConsoleErrors(admin.errors);
+    } finally {
+      await admin.context.close();
+    }
   } finally {
     await context.close();
   }

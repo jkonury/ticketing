@@ -348,6 +348,7 @@ export type PerformanceSummaryResponse = {
   genre?:
     'CONCERT' | 'MUSICAL' | 'PLAY' | 'CLASSICAL' | 'SPORTS' | 'EXHIBITION';
   id: number;
+  minimumPrice?: number | null;
   posterUrl?: string | null;
   title: string;
   venueName: string;

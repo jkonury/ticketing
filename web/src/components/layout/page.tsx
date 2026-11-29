@@ -19,7 +19,7 @@ export function Page({
       ref={ref}
       className={cx(
         'mx-auto w-full px-4 py-8 md:px-6 md:py-10',
-        narrow ? 'max-w-110' : 'max-w-280',
+        narrow ? 'auth-layout max-w-110' : 'max-w-280',
         className,
       )}
     >
@@ -42,12 +42,14 @@ export function PageHeader({
   return (
     <div
       className={cx(
-        'mb-6 flex flex-wrap items-start justify-between gap-4',
+        'mb-8 flex min-w-0 flex-wrap items-end justify-between gap-4 border-b border-line pb-4',
         className,
       )}
     >
       <div className="grid gap-2">
-        <h1 className="text-title font-extrabold text-fg">{title}</h1>
+        <h1 className="text-title font-extrabold tracking-tight wrap-anywhere text-fg sm:text-[2.5rem]">
+          {title}
+        </h1>
         {description ? (
           <p className="text-body text-fg-muted">{description}</p>
         ) : null}

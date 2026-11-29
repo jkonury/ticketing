@@ -57,20 +57,28 @@ export function BookingFlow({
     setBooking(null);
     setQueueVersion((value) => value + 1);
   };
+  if (done && booking) {
+    return (
+      <Page ref={bookingPageRef}>
+        <BookingDone schedule={schedule} booking={booking} />
+      </Page>
+    );
+  }
+
   return (
     <Page ref={bookingPageRef}>
       <PageHeader
         title={schedule.performanceTitle}
         description={formatSeoul(schedule.startsAt)}
       />
-      {done && booking ? (
-        <BookingDone schedule={schedule} booking={booking} />
-      ) : booking ? (
-        <Payment
-          booking={booking}
-          onDone={() => setDone(true)}
-          onReset={reset}
-        />
+      {booking ? (
+        <div className="stage-enter">
+          <Payment
+            booking={booking}
+            onDone={() => setDone(true)}
+            onReset={reset}
+          />
+        </div>
       ) : admission ? (
         <Seats
           scheduleId={schedule.id}

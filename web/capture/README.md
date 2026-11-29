@@ -1,36 +1,38 @@
 # 화면 캡처
 
-주요 화면을 모바일(390x844)·데스크톱(1440x900)으로 캡처한다. 일부 화면은 `toHaveScreenshot` 시각 회귀 테스트로도 비교한다.
-
-## 전제
-
-- 스택이 떠 있고(`./scripts/dev/run.sh --all`) 시드 데이터가 들어가 있다(`./scripts/dev/seed-demo.sh`).
-- 로그인은 BFF CSRF 검사 때문에 `web/.env.local`의 `WEB_ORIGIN` 도메인으로 접속해야 한다. 스크립트가 그 줄을 읽어 baseURL로 쓴다. `CAPTURE_BASE_URL`이 있으면 우선한다.
+주요 화면을 320×720, 390×844, 1440×900에서 캡처한다. 일부 화면은 `toHaveScreenshot`으로 이전 이미지와 비교한다.
 
 ## 실행
 
+저장소 루트에서 시연 전용 스택을 시작한다. Compose 프로젝트명·브릿지·포트를 분리해 개발 및 E2E 데이터와 섞이지 않도록 한다.
+
 ```bash
-cd web
-pnpm capture                    # mobile + desktop
-pnpm capture --project mobile   # 한쪽만
-CAPTURE_QUEUE=1 pnpm capture    # 대기 순번(20) 포함
+COMPOSE_PROJECT_NAME=ticketing-ui-capture TICKETING_BRIDGE_NAME=br-ui-capture \
+  E2E_APP_PORT_OFFSET=300 TICKETING_POSTGRES_PORT=25432 TICKETING_REDIS_PORT=26379 \
+  TICKETING_KAFKA_PORT=29092 TICKETING_OBJECT_STORAGE_PORT=29010 \
+  TICKETING_OBJECT_STORAGE_WEB_PORT=29011 ./scripts/e2e/run.sh --capture-stack
 ```
 
-대기 순번 캡처는 realtime을 `./scripts/dev/run.sh --all --slow-queue`로 띄웠을 때만 쓴다. 플래그가 없으면 건너뛴다.
+준비 메시지가 나오면 별도 터미널에서 캡처한다. 시연 스택 터미널의 Ctrl+C로 앱을 종료한다.
 
-예매 흐름은 실행할 때마다 좌석이 팔린다. 기본 캡처는 선택 가능한 좌석이 2개 이상인 회차를 찾는다. `VISUAL=1`은 시연 공연 `라스트 발레 나이트`의 선택 가능한 VIP석을 두 개 사용한다.
+```bash
+cd web
+CAPTURE_BASE_URL=http://localhost:13300 CAPTURE_QUEUE=1 pnpm capture
+```
+
+`--project compact|mobile|desktop` 중 하나를 지정하면 해당 폭만 확인한다. `CAPTURE_BASE_URL`을 지정하지 않으면 `web/.env.local`의 `WEB_ORIGIN`을 사용한다. 대기열은 캡처 스택에서 `CAPTURE_QUEUE=1`로 확인한다. 폭마다 별도 시드 회차를 사용한다. 입장 토큰이 유효한 동안 같은 폭을 다시 실행할 때는 `CAPTURE_QUEUE_SHOW=1` 또는 `2`로 다른 시연 공연을 고른다. 예매는 시드 공연 «라스트 발레 나이트»의 첫 여유 회차에서 VIP석 두 개를 사용한다.
 
 ## 출력
 
-저장소 루트의 `build/ui-capture/<project>/<NN-name>.png`(git 제외). 콘솔 오류·pageerror가 한 건이라도 있으면 실패한다. 무해한 메시지는 `support.ts`의 `ignoredConsole`에 정규식으로 추가한다.
+저장소 루트 `build/ui-capture/<project>/<NN-name>.png`에 이미지, 같은 위치의 JSON에 가로 넘침, h1, 폰트·조작 대상 크기, 이미지, LCP와 axe 결과를 저장한다. 가로 넘침, h1 오류, 깨진 이미지, axe 위반이나 브라우저 콘솔 오류는 실패로 기록한다. LCP는 현재 문서의 최초 탐색에 대한 값이다. 같은 문서에서 열리는 메뉴나 예매 단계는 그 문서의 값을 공유한다.
 
 ## CI
 
-PR마다 `.github/workflows/web-e2e.yml`이 웹 E2E 뒤에 시연 데이터를 넣고 캡처를 실행한다. 결과는 실행 페이지의 artifact `ui-capture`에서 받는다.
+PR의 `.github/workflows/web-e2e.yml`은 웹 E2E와 캡처를 별도 스택에서 실행한다. 이미지와 측정 결과는 실행 페이지의 `ui-capture` artifact에 올라간다.
 
 ## 시각 회귀 비교와 기준 이미지
 
-- 기준 이미지는 CI(ubuntu-latest)에서 만든 것만 커밋한다. 위치는 `web/capture/__screenshots__/<project>/`이다.
+- 390px·1440px의 기준 이미지는 CI(ubuntu-latest)에서 만든 것만 커밋한다. 320px는 이미지 캡처와 측정을 한다. 위치는 `web/capture/__screenshots__/<project>/`이다.
 - 로컬은 `VISUAL=1`을 지정하지 않으면 비교하지 않는다. 로컬에서 만든 이미지는 폰트·렌더링이 달라 커밋하지 않는다(`VISUAL=1 pnpm capture --update-snapshots`로 만들었다면 지운다).
 - CI는 `VISUAL=1`로 캡처하고, 비교가 실패하면 같은 스택에서 새 기준을 만들어 artifact `visual-baseline`으로 올린다(워크플로는 push하지 않는다). 실패 diff는 `web-e2e-logs`의 `web/test-results/`에 있다.
 

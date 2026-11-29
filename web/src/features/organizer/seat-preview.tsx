@@ -39,7 +39,7 @@ export function SeatPreview({
           <span
             key={grade}
             className={cx(
-              'rounded-pill border px-2 py-0.5 text-micro font-semibold',
+              'rounded-pill border px-2 py-0.5 text-caption font-semibold',
               gradeChip[grade],
             )}
           >
@@ -78,7 +78,7 @@ export function SeatPreview({
         ))}
       </div>
       {preview.rowGrades.length > maxRows || preview.perRow > maxCols ? (
-        <p className="text-micro text-fg-muted">
+        <p className="text-caption text-fg-muted">
           큰 배치는 앞부분만 보여 줘요.
         </p>
       ) : null}

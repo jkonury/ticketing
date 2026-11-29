@@ -1,9 +1,9 @@
 # 수상급 완성도 점검 (Awwwards·Webby·FWA 기준)
 
 - 작성일: 2026-11-29
-- 상태: 점검 완료, C안(전면 재설계) 합의(2026-11-29), 구현은 별도 세션에서 진행
+- 상태: C안(전면 재설계) 구현. 재검증 결과는 §7에 기록한다.
 - 대상: `web` 전 화면. 모바일 320·390px, 데스크톱 1440px
-- 근거 자료: `build/ui-capture/{mobile,desktop}/*.png`(`pnpm capture`), 폭별 측정 스크립트 결과(아래 §2). `build/`는 git 제외다.
+- 근거 자료: `build/ui-capture/{compact,mobile,desktop}/*.{png,json}`(`pnpm capture`), 폭별 측정 스크립트 결과(아래 §2). `build/`는 git 제외다.
 
 ## 1. 평가 기준
 
@@ -19,7 +19,7 @@
 | 완성도 | 깨진 이미지·콘솔 오류·잘못된 데이터 노출이 없다. |
 | 접근성·성능 | axe 위반 0, 포커스 표시, LCP 2.5초 이내. |
 
-## 2. 측정 결과
+## 2. 개편 전 측정 결과
 
 가로 넘침, 12px 미만 글자, 44px 미만 조작 대상, 깨진 이미지, `h1` 개수를 `/`, `/login`, `/signup`에서 측정했다.
 
@@ -79,7 +79,7 @@
 | B. 공개 화면만 편집형으로 확장 (권장) | 목록·상세·완료 화면에 편집 레이아웃과 모션을 허용하고, 좌석·결제·백오피스는 현재의 정보 밀도 방향을 유지한다. 시상 평가는 주로 공개 화면에서 이뤄진다. |
 | C. 전면 재설계 | 모든 화면에 같은 수준을 적용한다. 비용이 크고 좌석 화면의 실용성을 해칠 수 있다. |
 
-**합의 결과: C안.** 구현 세션의 첫 작업은 [ADR 0049](../adr/0049-ui-redesign-direction.md)를 대체하는 새 ADR과 [UI 가이드](../ui-guide.md)(커머스형 톤, "모션은 실시간 상태에만" 조항)를 갱신하는 일이다. 좌석 화면은 실용성(밀도, 키보드·스크린 리더 조작)을 해치지 않는 범위에서 같은 수준으로 다듬는다. 화면 묶음당 반복 횟수는 제안대로 최대 3회다.
+**합의 결과: C안.** [ADR 0057](../adr/0057-editorial-ui.md)이 ADR 0049를 대체했고, [UI 가이드](../ui-guide.md)는 편집형 레이아웃과 감소된 모션 환경설정을 포함한다. 좌석 화면은 실용성(밀도, 키보드·스크린 리더 조작)을 해치지 않는 범위에서 같은 수준으로 다듬는다. 화면 묶음당 반복 횟수는 제안대로 최대 3회다.
 
 ## 5. 반복 절차
 
@@ -89,6 +89,43 @@
 4. 기준표의 모든 축을 통과할 때까지 반복한다. 반복은 합의한 횟수(제안: 화면 묶음당 최대 3회)를 넘기기 전에 멈추고 결과를 보고한다.
 5. 끝난 항목은 이 문서와 [UI 로드맵](./roadmap.md)에 표시한다.
 
-## 6. 한계
+## 6. 개편 전 점검의 한계
 
 수상 여부는 심사위원의 주관이 크고, 이 점검은 정적 캡처와 측정 기준에 의존한다. 모션·스크롤 연출은 캡처로 평가할 수 없어 개선 단계에서 영상이나 연속 캡처로 확인해야 한다. 이번 점검에서 로그인 상태의 대기열 화면과 오류·만료 다이얼로그는 직접 보지 못했다(`CAPTURE_QUEUE=1`과 `--slow-queue`가 필요하다).
+
+
+## 7. 구현과 재검증
+
+| 범위 | 반영 내역 |
+|---|---|
+| P0 | 로드 오류의 포스터도 생성형 포스터로 대체한다. 문제가 있던 URL은 공개 경로에서 404였고 RustFS에 같은 객체 키가 없어 `NoSuchKey`로 확인됐다. 시연 전용 Compose에 여섯 장르의 공연을 넣고, 캡처에서 공연명을 고정한다. 마이페이지는 예매 6건씩, 관리자 회원 목록은 요약과 관리 다이얼로그로 나눈다. |
+| P1 | 목록의 무대 히어로·추천 지면·최저가, 상세의 블러 배경·고정 회차 패널, 좌석 구역 이동·합계 피드백, 절취선이 있는 완료 티켓, 주최자 판매율·일자별 정산 추이·공연 필터를 적용했다. 티켓에는 현재 발급되는 예매 번호를 표시한다. |
+| P2 | 화면의 섹션 간격과 인증 폼 위치, 보조 글자, 포스터 패턴, 등록 폼과 업로드, 스크롤 헤더, 목록 로딩을 다듬었다. 좌석은 구역 확대 단계에서 44px 칩을 사용하며 구역 전체 보기에서 압축 배치를 제공한다. |
+
+시연 포스터는 내장 ImageGen으로 생성하고 720×960 WebP로 저장했다. 아래 프롬프트는 생성에 사용한 원문이다.
+
+- [오후의 재즈 살롱](../../scripts/dev/posters/afternoon-jazz.webp)
+  > Portrait 3:4, photorealistic editorial performance poster artwork for a fictional Korean afternoon jazz salon. Close-up of a saxophone player and upright bass in a warmly lit intimate club, tobacco amber, wine-red velvet, analog grain. Strong subject at center. No typography, no logos.
+- [라스트 발레 나이트](../../scripts/dev/posters/last-ballet.webp)
+  > Portrait 3:4, photorealistic editorial stage photography for a fictional ballet gala poster. Dancer in a pearl white flowing dress captured mid-turn, black stage with a sharply defined cool indigo spotlight and fine haze, clean striking silhouette, natural human anatomy. No text, no logos.
+- [달빛 아래 우체국](../../scripts/dev/posters/moonlit-post.webp)
+  > Portrait 3:4, photorealistic editorial stage photography for a fictional musical about a moonlit post office. On a theatrical set, a solitary actor holds a sealed letter under a luminous moon window, midnight cyan with warm amber desk lamp. Period costume, cinematic framing. No text, no logos.
+
+### 시연 스택 재검증
+
+격리된 시연 스택의 프로덕션 빌드를 Chromium으로 검사했다. 대기열에 연결하고, 좌석 구역을 키보드로 이동한 뒤 실제 결제·완료·취소까지 세 폭에서 진행했다. 15개 시나리오가 모두 통과했다.
+
+| 항목 | 320px | 390px | 1440px |
+|---|---:|---:|---:|
+| 캡처 화면 | 25 | 25 | 24 |
+| 가로 넘침, `h1` 개수 오류, 깨진 이미지, 콘솔 오류 | 0 | 0 | 0 |
+| 14px 미만 글자, 44px 미만 조작 대상, axe 위반 | 0 | 0 | 0 |
+| 관측한 최대 LCP | 1,980ms | 792ms | 376ms |
+
+LCP는 로컬 탐색에서 측정했다. 조작 대상 크기는 기본 확대 상태의 좌석을 포함하며, 선택형 구역 전체 보기에서는 좌석을 압축한다. 웹 단위 테스트 163개, 전체 JVM 테스트, 변경 경로 검사를 통과했다.
+
+- 이미지 요청을 실패시킨 뒤 원래 포스터 위치에 대체 그래픽이 표시되는 것을 확인했다.
+- 스크롤 0·120·240px에서 세 폭의 히어로 이미지 위치를 연속 캡처했다. 감소된 모션을 요청하면 이미지 이동과 제목 진입 모션을 끈다.
+- 실제 시연 예매의 선점 시간을 브라우저 시계로 넘겨 만료 안내와 좌석 선택 복귀를 확인했다. 좌석 데이터의 첫 스냅샷을 받기 전에는 같은 배치에서 선택을 잠근다.
+- 시연 결제 후 일별 정산 배치를 실행해 주최자 추이 차트에 504,000원이 표시되는 것을 확인했다.
+- 390·1440px의 시각 회귀 기준 이미지는 PR CI에서 생성하는 작업이 남아 있다.

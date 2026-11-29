@@ -1,11 +1,10 @@
 import Link from 'next/link';
+import { CircleCheck } from 'lucide-react';
 import { buttonClassName } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { Poster } from '@/components/ui/poster';
 import { formatSeoul } from '@/lib/datetime';
 import type { Booking, Schedule } from './booking-shared';
 
-/** 예매 완료 티켓 카드. 입장 기능이 없으므로 QR 코드는 두지 않는다. */
 export function BookingDone({
   schedule,
   booking,
@@ -13,40 +12,70 @@ export function BookingDone({
   schedule: Schedule;
   booking: Booking;
 }) {
-  const rows: [string, string][] = [
-    ['일시', formatSeoul(schedule.startsAt)],
-    ['좌석', booking.seats.map((seat) => seat.label).join(', ')],
-    ['금액', `${booking.totalAmount.toLocaleString('ko-KR')}원`],
-    ['예매 번호', String(booking.bookingId)],
-  ];
   return (
-    <section className="grid gap-4" aria-labelledby="booking-done-title">
-      <h2 id="booking-done-title" className="text-heading font-bold text-fg">
-        예매 완료
-      </h2>
-      <Card className="grid sm:grid-cols-[10rem_1fr]">
-        <Poster
-          id={schedule.id}
-          title={schedule.performanceTitle}
-          className="max-h-40 sm:max-h-none"
+    <section
+      className="stage-enter mx-auto grid max-w-2xl gap-6"
+      aria-labelledby="booking-done-title"
+    >
+      <h1
+        id="booking-done-title"
+        tabIndex={-1}
+        ref={(heading) => heading?.focus()}
+        className="flex items-center gap-3 text-title font-extrabold tracking-tight sm:text-display"
+      >
+        <CircleCheck
+          aria-hidden="true"
+          className="size-8 shrink-0 text-success-strong"
         />
-        <div className="grid gap-4 border-t border-dashed border-line p-5 sm:border-t-0 sm:border-l">
-          <p className="text-heading font-bold text-fg">
-            {schedule.performanceTitle}
-          </p>
-          <dl className="m-0 grid gap-2 text-body">
-            {rows.map(([term, value]) => (
-              <div
-                key={term}
-                className="grid grid-cols-[5rem_1fr] gap-2 sm:grid-cols-[6rem_1fr]"
-              >
-                <dt className="text-fg-muted">{term}</dt>
-                <dd className="m-0 break-words text-fg">{value}</dd>
-              </div>
-            ))}
-          </dl>
+        예매 완료
+      </h1>
+      <div className="overflow-hidden rounded-card border border-brand-line bg-surface">
+        <div className="grid grid-cols-[5rem_minmax(0,1fr)] items-center gap-4 bg-brand-soft/50 p-4 sm:grid-cols-[7rem_minmax(0,1fr)] sm:gap-6 sm:p-6">
+          <Poster
+            id={schedule.performance?.id ?? schedule.id}
+            title={schedule.performanceTitle}
+            imageUrl={schedule.performance?.posterUrl}
+            hideFallbackTitle
+            className="rounded-control"
+          />
+          <div className="grid gap-2">
+            <h2 className="text-heading font-extrabold break-keep wrap-anywhere sm:text-title">
+              {schedule.performanceTitle}
+            </h2>
+            <time
+              className="text-caption text-fg-muted sm:text-body"
+              dateTime={schedule.startsAt}
+            >
+              {formatSeoul(schedule.startsAt)}
+            </time>
+            {schedule.performance && (
+              <p className="text-caption wrap-anywhere text-fg-muted sm:text-body">
+                {schedule.performance.venueName}
+              </p>
+            )}
+          </div>
         </div>
-      </Card>
+        <dl className="ticket-perforation grid grid-cols-2 gap-x-3 gap-y-4 p-4 sm:p-6">
+          <div className="col-span-2">
+            <dt className="text-caption font-semibold text-fg-muted">좌석</dt>
+            <dd className="mt-1 text-heading font-extrabold text-brand-strong wrap-anywhere">
+              {booking.seats.map((seat) => seat.label).join(' · ')}
+            </dd>
+          </div>
+          <div className="border-t border-line pt-4">
+            <dt className="text-caption text-fg-muted">예매 번호</dt>
+            <dd className="font-bold tabular-nums wrap-anywhere">
+              {booking.bookingId}
+            </dd>
+          </div>
+          <div className="border-t border-line pt-4">
+            <dt className="text-caption text-fg-muted">예매 금액</dt>
+            <dd className="font-bold tabular-nums wrap-anywhere">
+              {booking.totalAmount.toLocaleString('ko-KR')}원
+            </dd>
+          </div>
+        </dl>
+      </div>
       <div className="flex flex-wrap gap-2">
         <Link href="/my" className={buttonClassName()}>
           마이페이지

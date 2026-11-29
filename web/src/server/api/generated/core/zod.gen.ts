@@ -376,6 +376,7 @@ export const zPerformanceSummaryResponse = z.object({
     .enum(['CONCERT', 'MUSICAL', 'PLAY', 'CLASSICAL', 'SPORTS', 'EXHIBITION'])
     .optional(),
   id: z.int(),
+  minimumPrice: z.number().nullish(),
   posterUrl: z.string().nullish(),
   title: z.string(),
   venueName: z.string(),

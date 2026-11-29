@@ -12,6 +12,7 @@ export type Schedule = {
   id: number;
   performanceTitle: string;
   startsAt: string;
+  performance?: { id: number; venueName: string; posterUrl?: string | null };
 };
 export type Admission = { admissionToken: string; expiresAt: string };
 export type Booking = {

@@ -20,7 +20,7 @@ export function Badge({ tone = 'neutral', className, ...props }: BadgeProps) {
   return (
     <span
       className={cx(
-        'inline-flex items-center gap-1 rounded-pill border px-2 py-0.5 text-micro font-semibold whitespace-nowrap',
+        'inline-flex items-center gap-1 rounded-pill border px-2 py-0.5 text-caption font-semibold whitespace-nowrap',
         tones[tone],
         className,
       )}

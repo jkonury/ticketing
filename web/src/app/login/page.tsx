@@ -19,7 +19,7 @@ export default function LoginPage({
   searchParams: Promise<{ next?: string }>;
 }) {
   return (
-    <Page narrow className="md:pt-16">
+    <Page narrow>
       <Card padding="lg">
         <PageHeader title="로그인" description="공연 예매를 이어가세요." />
         <Suspense fallback={null}>

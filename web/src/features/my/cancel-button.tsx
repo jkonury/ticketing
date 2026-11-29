@@ -35,7 +35,7 @@ export function CancelButton({ id }: { id: number }) {
     <>
       <Dialog open={open} onOpenChange={(next) => !pending && setOpen(next)}>
         <DialogTrigger asChild>
-          <Button variant="danger" disabled={pending}>
+          <Button variant="ghost" disabled={pending}>
             {pending ? '취소 중' : '예매 취소'}
           </Button>
         </DialogTrigger>

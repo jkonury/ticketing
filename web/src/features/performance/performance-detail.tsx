@@ -22,49 +22,64 @@ export function PerformanceDetail({ view }: { view: PerformanceDetailView }) {
         공연 목록
       </Link>
 
-      <div className="grid grid-cols-[clamp(5rem,24vw,8rem)_minmax(0,1fr)] items-start gap-x-4 gap-y-4 sm:grid-cols-[12rem_minmax(0,1fr)] sm:gap-x-8 sm:gap-y-3 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-x-12">
-        <Poster
-          id={view.id}
-          title={view.title}
-          imageUrl={view.posterUrl}
-          hideFallbackTitle
-          eager
-          className="rounded-card sm:row-span-2"
-        />
-        <div className="self-center sm:self-end">
-          {view.genre && (
-            <p className="mb-2 text-caption font-bold text-brand">
-              {genreLabels[view.genre]}
+      <div className="grid items-start gap-section lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+        <div className="detail-hero stage-enter relative isolate grid overflow-hidden rounded-card p-4 sm:p-8 grid-cols-[clamp(5rem,24vw,8rem)_minmax(0,1fr)] items-start gap-x-4 gap-y-4 sm:grid-cols-[12rem_minmax(0,1fr)] sm:gap-x-8 sm:gap-y-3">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 -z-10 hidden overflow-hidden opacity-15 blur-3xl lg:block"
+          >
+            <Poster
+              id={view.id}
+              title={view.title}
+              imageUrl={view.posterUrl}
+              hideFallbackTitle
+              className="absolute inset-0 h-full scale-125 rounded-none"
+            />
+          </div>
+          <Poster
+            id={view.id}
+            title={view.title}
+            imageUrl={view.posterUrl}
+            hideFallbackTitle
+            eager
+            className="rounded-card sm:row-span-2"
+          />
+          <div className="self-center sm:self-end">
+            {view.genre && (
+              <p className="mb-2 text-caption font-bold text-brand">
+                {genreLabels[view.genre]}
+              </p>
+            )}
+            <h1 className="text-[clamp(1.5rem,5vw,var(--text-display))] leading-[1.12] font-extrabold tracking-tight break-keep wrap-anywhere">
+              {view.title}
+            </h1>
+            <p className="mt-3 flex items-start gap-1.5 text-caption break-keep wrap-anywhere text-fg-muted sm:text-body">
+              <MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+              {view.venue.name}
             </p>
-          )}
-          <h1 className="text-[clamp(1.5rem,4.2vw,3.5rem)] leading-[1.12] font-extrabold tracking-tight break-keep wrap-anywhere">
-            {view.title}
-          </h1>
-          <p className="mt-3 flex items-start gap-1.5 text-caption break-keep wrap-anywhere text-fg-muted sm:text-body">
-            <MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-            {view.venue.name}
-          </p>
+          </div>
+          <div className="col-span-2 min-w-0 max-w-prose self-start sm:col-span-1">
+            <p className="text-body leading-relaxed break-keep wrap-anywhere whitespace-pre-line">
+              {view.description}
+            </p>
+            {view.mine?.status === 'unavailable' && (
+              <p className="mt-4 rounded-control bg-warning-soft px-4 py-3 text-caption text-warning-strong">
+                예매 내역을 불러오지 못했어요
+              </p>
+            )}
+            {view.mine?.status === 'ok' && view.mine.data.hasBooking && (
+              <p className="mt-4 rounded-control bg-brand-soft px-4 py-3 text-caption text-brand-strong">
+                예매 내역 있음{' '}
+                {view.mine.data.statuses.map(bookingLabel).join(', ')}
+              </p>
+            )}
+          </div>
         </div>
-        <div className="col-span-2 min-w-0 max-w-prose self-start sm:col-span-1">
-          <p className="text-body leading-relaxed break-keep wrap-anywhere whitespace-pre-line">
-            {view.description}
-          </p>
-          {view.mine?.status === 'unavailable' && (
-            <p className="mt-4 rounded-control bg-warning-soft px-4 py-3 text-caption text-warning-strong">
-              예매 내역을 불러오지 못했어요
-            </p>
-          )}
-          {view.mine?.status === 'ok' && view.mine.data.hasBooking && (
-            <p className="mt-4 rounded-control bg-brand-soft px-4 py-3 text-caption text-brand-strong">
-              예매 내역 있음{' '}
-              {view.mine.data.statuses.map(bookingLabel).join(', ')}
-            </p>
-          )}
-        </div>
-      </div>
 
-      <div className="mt-8 grid items-start gap-8 border-t border-line pt-6 md:mt-12 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] md:gap-8 md:pt-8 lg:gap-12">
-        <section aria-labelledby="schedules-title">
+        <section
+          aria-labelledby="schedules-title"
+          className="rounded-card border border-brand-line bg-brand-soft/40 p-4 md:p-6 lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1"
+        >
           <h2 id="schedules-title" className="mb-4 text-heading font-bold">
             예매 회차
           </h2>

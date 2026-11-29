@@ -3,28 +3,30 @@ import {
   accounts,
   capture,
   expectNoConsoleErrors,
-  gotoReady,
+  gotoPerformance,
   login,
   newWatchedPage,
 } from './support';
 
-// realtime이 `./scripts/dev/run.sh --all --slow-queue`로 떠 있을 때만 의미가 있다.
+// 캡처 스택 또는 --slow-queue로 띄운 스택에서 실행한다.
 test.skip(process.env.CAPTURE_QUEUE !== '1', 'CAPTURE_QUEUE=1일 때만 실행');
 
-// 예매 캡처가 첫 회차에서 입장 토큰(10분)을 받아 두므로 마지막 회차를 쓴다.
-// 같은 회차를 10분 안에 다시 캡처하면 바로 입장되므로 CAPTURE_QUEUE_SHOW(공연 순번)·CAPTURE_QUEUE_SCHEDULE(회차 링크 순번)로 바꾼다.
-async function queueScheduleHref(page: Page): Promise<string> {
-  await gotoReady(page, '/');
-  const show = await page
-    .locator('a[href^="/performances/"]')
-    .nth(Number(process.env.CAPTURE_QUEUE_SHOW ?? 0))
-    .getAttribute('href');
-  await gotoReady(page, show!);
+// 폭마다 별도 회차를 써서 앞선 캡처에서 받은 입장 토큰과 겹치지 않게 한다.
+async function queueScheduleHref(page: Page, project: string): Promise<string> {
+  const shows = [
+    { title: '달빛 아래 우체국', genre: 'MUSICAL' },
+    { title: '오후의 재즈 살롱', genre: 'CONCERT' },
+    { title: '두 개의 문', genre: 'PLAY' },
+  ];
+  const show = shows[Number(process.env.CAPTURE_QUEUE_SHOW ?? 0)];
+  if (!show) throw new Error('CAPTURE_QUEUE_SHOW는 0, 1, 2 중 하나여야 해요');
+  await gotoPerformance(page, show.title, show.genre);
   const href = await page
     .locator('a[href^="/booking/"]')
-    .nth(Number(process.env.CAPTURE_QUEUE_SCHEDULE ?? -1))
+    .nth(['compact', 'mobile', 'desktop'].indexOf(project))
     .getAttribute('href');
-  return href!;
+  if (!href) throw new Error('시연 대기열 회차를 찾을 수 없어요');
+  return href;
 }
 
 // 이전 실행의 대기 항목이 남아 있으면 순번이 어긋나므로 진입 전에 지운다.
@@ -41,7 +43,7 @@ test('대기 순번 화면', async ({ browser }, testInfo) => {
   const others = [];
   try {
     await login(main.page, accounts.user);
-    const href = await queueScheduleHref(main.page);
+    const href = await queueScheduleHref(main.page, testInfo.project.name);
     // 같은 회차 대기열에 먼저 2명을 넣는다. 1명씩 로그인하는 사이 앞사람이 입장해 버리므로 로그인을 모두 끝낸 뒤 한꺼번에 들어간다.
     for (const email of [accounts.organizer, accounts.admin]) {
       const other = await newWatchedPage(browser, testInfo);
@@ -51,7 +53,17 @@ test('대기 순번 화면', async ({ browser }, testInfo) => {
     await Promise.all(
       others.map(async (other) => {
         await leaveQueue(other.page, href);
-        await other.page.goto(href);
+        await Promise.all([
+          other.page.waitForResponse(
+            (response) =>
+              response.request().method() === 'POST' &&
+              response
+                .url()
+                .endsWith(`/queues/${href.split('/').at(-1)}/entries`) &&
+              response.ok(),
+          ),
+          other.page.goto(href),
+        ]);
       }),
     );
     await leaveQueue(main.page, href);
@@ -59,8 +71,7 @@ test('대기 순번 화면', async ({ browser }, testInfo) => {
     await expect(main.page.getByText('내 대기 순번')).toBeVisible({
       timeout: 30_000,
     });
-    // 순번 숫자의 등장 모션(300ms)이 끝난 뒤 찍는다.
-    await main.page.waitForTimeout(600);
+    await expect(main.page.getByText('연결됨', { exact: true })).toBeVisible();
     await capture(main.page, testInfo, '20-queue');
     expectNoConsoleErrors(main.errors);
   } finally {

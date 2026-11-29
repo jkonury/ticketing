@@ -45,7 +45,12 @@ async function Coupons({ searchParams }: { searchParams: SearchParams }) {
         rowHeading={{
           label: '이름',
           cell: (coupon) => (
-            <Link href={`/admin/coupons/${coupon.id}`}>{coupon.name}</Link>
+            <Link
+              className="inline-flex min-h-11 min-w-11 items-center rounded-control"
+              href={`/admin/coupons/${coupon.id}`}
+            >
+              {coupon.name}
+            </Link>
           ),
         }}
         columns={[

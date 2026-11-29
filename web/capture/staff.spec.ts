@@ -28,6 +28,11 @@ test('운영자 화면', async ({ browser }, testInfo) => {
     await login(page, accounts.admin);
     await gotoReady(page, '/admin/members');
     await capture(page, testInfo, '40-admin-members');
+    await page
+      .getByRole('button', { name: `${accounts.user} 회원 관리` })
+      .click();
+    await capture(page, testInfo, '45-admin-member-actions');
+    await page.keyboard.press('Escape');
     await gotoReady(page, '/admin/coupons');
     await capture(page, testInfo, '41-admin-coupons');
     const href = await page
@@ -41,6 +46,10 @@ test('운영자 화면', async ({ browser }, testInfo) => {
     await capture(page, testInfo, '43-admin-coupon-new');
     await gotoReady(page, '/admin/audit-logs');
     await capture(page, testInfo, '44-admin-audit-logs');
+    await gotoReady(page, '/admin/performances');
+    await capture(page, testInfo, '46-admin-performances');
+    await gotoReady(page, '/admin/bookings');
+    await capture(page, testInfo, '47-admin-bookings');
     expectNoConsoleErrors(errors);
   } finally {
     await context.close();

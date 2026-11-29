@@ -171,7 +171,7 @@ export function Seats({
   return (
     <div
       ref={clearFlashTimersRef}
-      className="grid grid-cols-[minmax(0,1fr)] gap-4 pb-24 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:pb-0"
+      className="grid grid-cols-[minmax(0,1fr)] gap-4 pb-24 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:pb-0"
     >
       <Card
         ref={(element) => attach(element)}
@@ -211,8 +211,8 @@ export function Seats({
         aria-label="선택 요약"
         className="fixed inset-x-0 bottom-0 z-30 grid gap-3 border-t border-line bg-surface p-3 shadow-bar lg:sticky lg:top-20 lg:rounded-card lg:border lg:p-5 lg:shadow-none"
       >
-        <div className="hidden gap-2 lg:grid">
-          <h3 className="text-body font-semibold text-fg">선택한 좌석</h3>
+        <div className="hidden gap-3 lg:grid">
+          <h3 className="text-heading font-bold text-fg">선택한 좌석</h3>
           {chosen.length ? (
             <ul className="grid gap-1 text-caption text-fg">
               {chosen.map((seat) => (
@@ -246,11 +246,17 @@ export function Seats({
         </div>
         {notice && <InlineError role="alert">{notice}</InlineError>}
         <div className="flex items-center justify-between gap-3 lg:grid">
-          <p className="flex gap-2 text-body font-bold text-fg lg:justify-between">
+          <p
+            aria-live="polite"
+            className="flex flex-wrap items-baseline gap-x-2 text-body font-bold text-fg lg:justify-between lg:text-heading"
+          >
             <span>
               {selected.length ? `${selected.length}석` : '선택 없음'}
             </span>
-            <span>
+            <span
+              key={`${selected.length}:${total}`}
+              className="seat-total tabular-nums"
+            >
               <span className="sr-only">합계 </span>
               {won(total)}
             </span>

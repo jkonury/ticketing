@@ -166,16 +166,31 @@ export function RegistrationForm() {
           error={posterError}
         >
           {(c) => (
-            <Input
-              {...c}
-              type="file"
-              accept={posterTypes.join(',')}
-              disabled={pending}
-              onChange={(event) => {
-                setPoster(event.target.files?.[0] ?? null);
-                setPosterError(undefined);
-              }}
-            />
+            <div className="relative grid min-h-16 gap-1 rounded-control border border-dashed border-brand-line bg-brand-soft/40 p-3 focus-within:outline-3 focus-within:outline-brand">
+              <input
+                {...c}
+                type="file"
+                accept={posterTypes.join(',')}
+                disabled={pending}
+                className="absolute inset-0 size-full cursor-pointer opacity-0"
+                onChange={(event) => {
+                  setPoster(event.target.files?.[0] ?? null);
+                  setPosterError(undefined);
+                }}
+              />
+              <span
+                aria-hidden="true"
+                className="font-semibold text-brand-strong"
+              >
+                포스터 파일 선택
+              </span>
+              <span
+                aria-live="polite"
+                className="text-caption wrap-anywhere text-fg-muted"
+              >
+                {poster?.name ?? '선택된 파일이 없어요'}
+              </span>
+            </div>
           )}
         </Field>
         <Field label="회차 시작 시각 (한국 시간)">
@@ -232,7 +247,7 @@ export function RegistrationForm() {
           </legend>
           <div className="grid gap-4">
             {grades.map((grade) => (
-              <div key={grade} className="grid gap-4 sm:grid-cols-2">
+              <div key={grade} className="grid grid-cols-2 gap-3">
                 <Field label={`${grade} 열 수`}>
                   {(c) => (
                     <Input
@@ -278,7 +293,7 @@ export function RegistrationForm() {
           </Button>
         </div>
       </div>
-      <Card className="grid gap-3 lg:sticky lg:top-6">
+      <Card className="grid gap-3 lg:sticky lg:top-24">
         <h2 className="text-heading font-bold">좌석 배치 미리보기</h2>
         <SeatPreview preview={preview} />
       </Card>

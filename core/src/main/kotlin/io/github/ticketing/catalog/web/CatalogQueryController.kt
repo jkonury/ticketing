@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
+import java.math.BigDecimal
 import java.time.Instant
 
 @RestController
@@ -28,7 +29,15 @@ class CatalogQueryController(private val service: CatalogQueryService, private v
         val page = service.performances(cursor, size, genre)
         return PerformancePageResponse(
             page.items.map {
-                PerformanceSummaryResponse(it.id, it.title, it.venueName, it.firstStartsAt, it.genre, posters.publicUrl(it.posterKey))
+                PerformanceSummaryResponse(
+                    it.id,
+                    it.title,
+                    it.venueName,
+                    it.firstStartsAt,
+                    it.genre,
+                    posters.publicUrl(it.posterKey),
+                    it.minimumPrice,
+                )
             },
             page.nextCursor,
         )
@@ -53,6 +62,7 @@ data class PerformanceSummaryResponse(
     val firstStartsAt: Instant?,
     val genre: PerformanceGenre?,
     val posterUrl: String?,
+    val minimumPrice: BigDecimal?,
 )
 
 data class PerformanceDetailResponse(

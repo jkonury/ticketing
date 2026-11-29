@@ -50,11 +50,11 @@ export function DialogContent({
         )}
       >
         <div className="grid gap-1.5 pr-8">
-          <RadixDialog.Title className="text-heading font-bold text-fg">
+          <RadixDialog.Title className="text-heading font-bold wrap-anywhere text-fg">
             {title}
           </RadixDialog.Title>
           {description ? (
-            <RadixDialog.Description className="text-body text-fg-muted">
+            <RadixDialog.Description className="text-body wrap-anywhere text-fg-muted">
               {description}
             </RadixDialog.Description>
           ) : null}

@@ -78,7 +78,7 @@ export function Queue({
           () => setAnnounced(latest.current),
           ANNOUNCE_INTERVAL_MS,
         );
-        const show = setTimeout(() => setShowQueue(true), 2000);
+        const show = setTimeout(() => setShowQueue(true), 1600);
         stopWaitingTimers.current = () => {
           clearInterval(announce);
           clearTimeout(show);

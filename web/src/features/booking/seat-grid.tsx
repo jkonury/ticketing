@@ -10,7 +10,7 @@ import {
   useState,
   type KeyboardEvent,
 } from 'react';
-import { Button } from '@/components/ui/button';
+import { Button, buttonClassName } from '@/components/ui/button';
 import { cx } from '@/lib/cx';
 import type { Seat, SeatStatus } from './booking-shared';
 
@@ -52,7 +52,7 @@ function Mark({ kind }: { kind: 'check' | 'x' }) {
 }
 
 const chipBase =
-  'relative m-0 flex items-center justify-center rounded-control border p-0 text-micro cursor-pointer';
+  'relative m-0 flex items-center justify-center rounded-control border p-0 text-caption cursor-pointer';
 
 function chipClass(
   status: SeatStatus | undefined,
@@ -210,10 +210,44 @@ export function SeatGrid({ seats, ...state }: { seats: Seat[] } & SeatState) {
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
       <div
         aria-hidden="true"
-        className="mx-auto w-4/5 rounded-b-card border border-line bg-disabled py-1 text-center text-caption font-semibold text-fg-muted"
+        className="mx-auto w-4/5 rounded-b-card border border-line bg-brand-soft py-2 text-center text-caption font-semibold text-fg-muted"
       >
         무대
       </div>
+      {sections.length > 1 && (
+        <nav
+          aria-label="좌석 구역 개요"
+          className="rounded-card border border-brand-line bg-brand-soft/50 p-3"
+        >
+          <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {sections.map(({ section, rows }) => {
+              const firstSeat = rows[0]?.seats[0];
+              return (
+                <li key={section}>
+                  <button
+                    type="button"
+                    className={cx(
+                      buttonClassName({
+                        variant: 'secondary',
+                        fullWidth: true,
+                      }),
+                      'px-2 text-caption wrap-anywhere',
+                    )}
+                    onClick={() => {
+                      const button =
+                        firstSeat && refs.current.get(firstSeat.seatId);
+                      button?.focus({ preventScroll: true });
+                      if (button) revealSeat(button);
+                    }}
+                  >
+                    {section}구역
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+      )}
       <div
         role="group"
         aria-label="좌석 배치"
@@ -364,7 +398,7 @@ const SeatRows = memo(function SeatRows({
         >
           <span
             aria-hidden="true"
-            className="sticky left-0 z-10 flex min-w-6 items-center self-stretch bg-surface pr-1 pb-1 text-micro font-semibold whitespace-nowrap text-fg-muted before:absolute before:inset-y-0 before:-left-1.5 before:w-1.5 before:bg-surface"
+            className="sticky left-0 z-10 flex min-w-6 items-center self-stretch bg-surface pr-1 pb-1 text-caption font-semibold whitespace-nowrap text-fg-muted before:absolute before:inset-y-0 before:-left-1.5 before:w-1.5 before:bg-surface"
           >
             {row}열
           </span>

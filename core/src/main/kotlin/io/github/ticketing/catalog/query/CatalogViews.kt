@@ -14,6 +14,7 @@ data class PerformanceSummary(
     val firstStartsAt: Instant?,
     val genre: PerformanceGenre?,
     val posterKey: String?,
+    val minimumPrice: BigDecimal?,
 )
 
 data class PerformancePage(val items: List<PerformanceSummary>, val nextCursor: Long?)

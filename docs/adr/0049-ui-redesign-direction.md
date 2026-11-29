@@ -1,11 +1,11 @@
 # ADR 0049: web UI 개편 방향과 디자인 시스템 구성
 
-- 상태: 합의
+- 상태: 대체됨 (0057)
 - 작성일: 2026-11-26
 - 합의일: 2026-11-26
 - 결정 주체: 사용자 합의
 - 대체: 없음
-- 대체됨·일부 변경: 없음
+- 대체됨·일부 변경: [ADR 0057](0057-editorial-ui.md)
 - 관련: [UI 개편 로드맵](../ui/roadmap.md), [UI 가이드](../ui-guide.md), [프런트엔드 지침](../rules/frontend.md), [ADR 0050](0050-poster-storage-minio-presigned.md)
 
 ## 배경

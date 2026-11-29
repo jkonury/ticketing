@@ -10,8 +10,13 @@ import { RecordTable } from '@/components/ui/record-table';
 import { formatSeoul } from '@/lib/datetime';
 import { listAdminMembers } from '@/server/api/admin';
 import { withSessionRedirect } from '@/server/auth/require-user';
-import { RoleForm } from '@/features/admin/role-form';
-import { SuspensionForm } from '@/features/admin/suspension-form';
+import { MemberActions } from '@/features/admin/member-actions';
+
+const roleLabels: Record<string, string> = {
+  USER: '일반 회원',
+  ORGANIZER: '주최자',
+  ADMIN: '운영자',
+};
 
 type SearchParams = Promise<{ email?: string; cursor?: string }>;
 
@@ -52,36 +57,49 @@ async function Members({ searchParams }: { searchParams: SearchParams }) {
         label="회원 목록"
         items={page.items}
         getKey={(member) => member.id}
-        rowHeading={{ label: '이메일', cell: (member) => member.email }}
+        rowHeading={{
+          label: '회원',
+          cell: (member) => (
+            <>
+              <p className="leading-snug">{member.name}</p>
+              <p className="mt-1 text-caption font-normal break-normal wrap-anywhere text-fg-muted">
+                {member.email}
+              </p>
+            </>
+          ),
+        }}
         columns={[
-          { label: 'ID', cell: (member) => member.id },
-          { label: '이름', cell: (member) => member.name },
-          { label: '가입일', cell: (member) => formatSeoul(member.createdAt) },
           {
-            label: '역할',
+            label: '회원 정보',
             cell: (member) => (
-              <RoleForm memberId={member.id} role={member.role} />
+              <p className="text-caption text-fg-muted">
+                #{member.id} · {formatSeoul(member.createdAt)}
+              </p>
             ),
           },
           {
-            label: '이용 상태',
+            label: '권한과 상태',
             cell: (member) => (
               <div className="flex flex-wrap items-center gap-2">
+                <Badge>{roleLabels[member.role]}</Badge>
                 <Badge
                   tone={member.status === 'SUSPENDED' ? 'danger' : 'success'}
                 >
                   {member.status === 'SUSPENDED' ? '이용 정지' : '이용 가능'}
                 </Badge>
-                {(member.role !== 'ADMIN' || member.status === 'SUSPENDED') && (
-                  <SuspensionForm
-                    key={member.status}
-                    id={member.id}
-                    target="member"
-                    name={member.email}
-                    suspended={member.status === 'SUSPENDED'}
-                  />
-                )}
               </div>
+            ),
+          },
+          {
+            label: '관리',
+            cell: (member) => (
+              <MemberActions
+                id={member.id}
+                name={member.name}
+                email={member.email}
+                role={member.role}
+                suspended={member.status === 'SUSPENDED'}
+              />
             ),
           },
         ]}

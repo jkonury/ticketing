@@ -91,6 +91,7 @@ class CatalogQueryApiTests(
         val top = body("/api/v1/performances?size=100").get("items").values().first { it["id"].asLong() == ids.last() }
         assertThat(top["title"].asString()).isEqualTo("목록 공연 3")
         assertThat(top["venueName"].asString()).isEqualTo("조회홀")
+        assertThat(top["minimumPrice"].asDecimal()).isEqualByComparingTo("100000")
         assertThat(Instant.parse(top["firstStartsAt"].asString())).isEqualTo(Instant.parse("2027-02-01T10:00:00Z"))
         val noSchedule = body("/api/v1/performances?size=100").get("items").values().first { it["id"].asLong() == ids.first() }
         assertThat(noSchedule["firstStartsAt"].isNull).isTrue()
