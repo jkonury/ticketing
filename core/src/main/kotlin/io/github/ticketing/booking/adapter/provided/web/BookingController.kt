@@ -136,6 +136,8 @@ data class BookingSummaryResponse(
     val seatCount: Int,
     val totalAmount: java.math.BigDecimal,
     val createdAt: java.time.Instant,
+    val expiresAt: java.time.Instant,
+    val paymentRequestedAt: java.time.Instant?,
 )
 
 data class BookingPageResponse(val items: List<BookingSummaryResponse>, val nextCursor: Long?) {
@@ -151,6 +153,8 @@ data class BookingPageResponse(val items: List<BookingSummaryResponse>, val next
                     it.seatCount,
                     it.totalAmount,
                     it.createdAt,
+                    it.expiresAt,
+                    it.paymentRequestedAt,
                 )
             },
             page.nextCursor,
@@ -160,6 +164,7 @@ data class BookingPageResponse(val items: List<BookingSummaryResponse>, val next
 
 data class BookingDetailResponse(
     val bookingId: Long,
+    val scheduleId: Long,
     val status: String,
     val performanceTitle: String,
     val startsAt: java.time.Instant,
@@ -169,12 +174,14 @@ data class BookingDetailResponse(
     val payableAmount: java.math.BigDecimal,
     val coupon: BookingCouponView?,
     val expiresAt: java.time.Instant,
+    val paymentRequestedAt: java.time.Instant?,
     val createdAt: java.time.Instant,
     val seats: List<BookingSeatResponse>,
 ) {
     companion object {
         fun from(view: BookingDetailView) = BookingDetailResponse(
             view.bookingId,
+            view.scheduleId,
             view.status,
             view.performanceTitle,
             view.startsAt,
@@ -184,6 +191,7 @@ data class BookingDetailResponse(
             view.payableAmount,
             view.coupon,
             view.expiresAt,
+            view.paymentRequestedAt,
             view.createdAt,
             view.seats.map { BookingSeatResponse(it.seatId, it.label, it.price) },
         )

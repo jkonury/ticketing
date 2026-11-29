@@ -361,8 +361,16 @@
           "payableAmount" : {
             "type" : "number"
           },
+          "paymentRequestedAt" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
           "performanceTitle" : {
             "type" : "string"
+          },
+          "scheduleId" : {
+            "format" : "int64",
+            "type" : "integer"
           },
           "seats" : {
             "items" : {
@@ -381,7 +389,7 @@
             "type" : "number"
           }
         },
-        "required" : [ "bookingId", "createdAt", "discountAmount", "expiresAt", "listAmount", "payableAmount", "performanceTitle", "seats", "startsAt", "status", "totalAmount" ],
+        "required" : [ "bookingId", "createdAt", "discountAmount", "expiresAt", "listAmount", "payableAmount", "performanceTitle", "scheduleId", "seats", "startsAt", "status", "totalAmount" ],
         "type" : "object"
       },
       "BookingPageResponse" : {
@@ -452,6 +460,14 @@
             "format" : "date-time",
             "type" : "string"
           },
+          "expiresAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "paymentRequestedAt" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
           "performanceId" : {
             "format" : "int64",
             "type" : "integer"
@@ -474,7 +490,7 @@
             "type" : "number"
           }
         },
-        "required" : [ "bookingId", "createdAt", "performanceId", "performanceTitle", "seatCount", "startsAt", "status", "totalAmount" ],
+        "required" : [ "bookingId", "createdAt", "expiresAt", "performanceId", "performanceTitle", "seatCount", "startsAt", "status", "totalAmount" ],
         "type" : "object"
       },
       "CancelPerformanceRequest" : {

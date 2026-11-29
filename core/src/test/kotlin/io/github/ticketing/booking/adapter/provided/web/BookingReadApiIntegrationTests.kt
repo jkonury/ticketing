@@ -17,6 +17,7 @@ import tools.jackson.databind.json.JsonMapper
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.ZoneOffset
+import java.time.temporal.ChronoUnit
 import java.util.UUID
 import ticketing.jooq.booking.tables.references.BOOKING_ as BOOKING
 
@@ -27,7 +28,7 @@ class BookingReadApiIntegrationTests(
     private val register: RegisterScheduleSeatsUseCase,
 ) : IntegrationTestSupport() {
     private val json = JsonMapper.builder().build()
-    private val now = Instant.now()
+    private val now = Instant.now().truncatedTo(ChronoUnit.SECONDS)
 
     @BeforeEach
     fun fixClock() {
@@ -122,6 +123,45 @@ class BookingReadApiIntegrationTests(
                 extractingPath("$.items[0].bookingId").convertTo(Long::class.java).isEqualTo(id)
                 extractingPath("$.items[0].performanceId").convertTo(Long::class.java).isEqualTo(firstPerformance)
             }
+    }
+
+    @Test
+    fun `내 예매 목록에 선점 만료 시각과 결제 요청 시각이 나타난다`() {
+        val (memberId, token) = member()
+        val scheduleId = schedule(System.nanoTime(), 1)
+        val expiresAt = now.plusSeconds(60)
+        booking(memberId, scheduleId, 1, "PENDING", expiresAt)
+        booking(memberId, scheduleId, 2, "PENDING", expiresAt, payment = true)
+
+        val response = mockMvcTester.get().uri("/api/v1/bookings/me").header("Authorization", "Bearer $token").exchange()
+
+        assertThat(response).hasStatus(HttpStatus.OK).bodyJson().apply {
+            extractingPath("$.items[0].expiresAt").isEqualTo(expiresAt.toString())
+            extractingPath("$.items[0].paymentRequestedAt").isEqualTo(now.minusSeconds(60).toString())
+            extractingPath("$.items[1].expiresAt").isEqualTo(expiresAt.toString())
+            extractingPath("$.items[1].paymentRequestedAt").isNull()
+        }
+    }
+
+    @Test
+    fun `내 예매 상세에 회차와 결제 요청 시각이 나타난다`() {
+        val (memberId, token) = member()
+        val scheduleId = schedule(System.nanoTime(), 1)
+        val expiresAt = now.plusSeconds(60)
+        val unpaid = booking(memberId, scheduleId, 1, "PENDING", expiresAt)
+        val requested = booking(memberId, scheduleId, 2, "PENDING", expiresAt, payment = true)
+
+        val unpaidResponse = mockMvcTester.get().uri("/api/v1/bookings/$unpaid").header("Authorization", "Bearer $token").exchange()
+        val requestedResponse = mockMvcTester.get().uri("/api/v1/bookings/$requested").header("Authorization", "Bearer $token").exchange()
+
+        assertThat(unpaidResponse).hasStatus(HttpStatus.OK).bodyJson().apply {
+            extractingPath("$.scheduleId").convertTo(Long::class.java).isEqualTo(scheduleId)
+            extractingPath("$.paymentRequestedAt").isNull()
+        }
+        assertThat(requestedResponse).hasStatus(HttpStatus.OK).bodyJson().apply {
+            extractingPath("$.scheduleId").convertTo(Long::class.java).isEqualTo(scheduleId)
+            extractingPath("$.paymentRequestedAt").isEqualTo(now.minusSeconds(60).toString())
+        }
     }
 
     @Test

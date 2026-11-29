@@ -123,7 +123,9 @@ export type BookingDetailResponse = {
   expiresAt: string;
   listAmount: number;
   payableAmount: number;
+  paymentRequestedAt?: string | null;
   performanceTitle: string;
+  scheduleId: number;
   seats: Array<BookingSeatResponse>;
   startsAt: string;
   status: string;
@@ -152,6 +154,8 @@ export type BookingSeatResponse = {
 export type BookingSummaryResponse = {
   bookingId: number;
   createdAt: string;
+  expiresAt: string;
+  paymentRequestedAt?: string | null;
   performanceId: number;
   performanceTitle: string;
   seatCount: number;
