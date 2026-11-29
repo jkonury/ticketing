@@ -26,6 +26,7 @@ docker compose up -d --wait         # 인프라(PostgreSQL, Redis, Kafka) 기동
 ./scripts/dev/run.sh --fake-pg      # fake-pg는 호스트 jar로 기동(로그: build/dev/logs/fake-pg.log)
 ./scripts/dev/run.sh --payment      # 결제 앱(18085). 결제 흐름에는 core와 함께 띄운다
 ./scripts/dev/run.sh --settlement   # 정산 앱(18086)
+./scripts/dev/run.sh --stop         # 이 작업 트리에서 run.sh로 기동한 앱 종료
 ./scripts/db/ensure-payment-db.sh   # 기존 볼륨에 payment_db·전용 계정이 없을 때(멱등)
 docker compose ps                   # 상태
 docker compose down                 # 종료 (데이터 유지)
@@ -38,6 +39,7 @@ docker compose down -v              # 종료 + PostgreSQL 볼륨 삭제 (데이�
 - Compose 기본 네트워크의 브릿지 이름은 `br-ticketing`으로 고정한다(서브넷은 Docker가 배정). 방화벽 규칙을 서브넷이 아닌 이 인터페이스에 걸어서 네트워크를 재생성해도, 다른 프로젝트와 서브넷이 겹쳐도 유지된다. 다른 프로젝트도 고유한 브릿지 이름을 쓰고 인터페이스 기준으로 허용하면 같은 문제를 피한다.
 - Linux에서 UFW를 쓰면 최초 1회 `sudo ./scripts/setup-firewall.sh`를 실행한다(멱등). 기존 네트워크에는 이름이 적용되지 않으므로 `docker compose down` 후 다시 기동한다(Redis 데이터는 사라진다).
 - 포트가 이미 사용 중이면 `ss -ltnp 'sport = :18080'`으로 점유 프로세스를 찾는다.
+- Codex에서 개발 스택을 띄울 때도 `./scripts/dev/run.sh`로 기동한다. `--stop`은 같은 작업 트리의 다른 터미널이나 Codex 세션에서도 실행할 수 있다. Compose 인프라는 계속 실행된다.
 
 ### 2.1 로컬 포스터 저장소 RustFS 전환
 

@@ -35,7 +35,24 @@ process_start_time() {
 
 stop_runs() {
   local record pid started deadline
-  local -a stopping=()
+  local found=false status=0
+  local -a stopping=() stop_requests=()
+  # 실행기와 종료 명령의 PID 네임스페이스가 달라도 작업 트리는 공유한다.
+  for record in "$run_dir"/run.*.active; do
+    [[ -f "$record" && -O "$record" ]] || continue
+    found=true
+    if ! mv -fT -- "$record" "$record.stop" 2>/dev/null && [[ -f "$record" ]]; then
+      printf '개발 실행에 종료를 요청하지 못했습니다. %s\n' "$record" >&2
+      status=1
+    fi
+  done
+  for record in "$run_dir"/run.*.active.stop; do
+    [[ -f "$record" && -O "$record" ]] || continue
+    found=true
+    stop_requests+=("$record")
+  done
+
+  # 이전 버전은 같은 PID 네임스페이스에서 사용할 수 있는 PID 기록을 남긴다.
   for record in "$run_dir"/*.pid; do
     [[ -f "$record" && -O "$record" ]] || continue
     pid=${record##*/}
@@ -43,16 +60,26 @@ stop_runs() {
     [[ "$pid" =~ ^[1-9][0-9]*$ ]] || continue
     IFS= read -r started 2>/dev/null < "$record" || continue
     [[ -n "$started" && "$(process_start_time "$pid")" == "$started" ]] || continue
+    found=true
     kill -TERM "$pid" 2>/dev/null || true
     stopping+=("$pid $started")
   done
-  if ((${#stopping[@]} == 0)); then
+  if ! $found; then
     echo '종료할 개발 앱이 없습니다.'
     return 0
   fi
 
   deadline=$((SECONDS + 30))
-  local status=0
+  for record in "${stop_requests[@]}"; do
+    while [[ -e "$record" ]]; do
+      if ((SECONDS >= deadline)); then
+        printf '30초 안에 종료되지 않은 개발 실행이 있습니다. %s\n' "$record" >&2
+        status=1
+        break
+      fi
+      sleep 0.1
+    done
+  done
   for record in "${stopping[@]}"; do
     read -r pid started <<< "$record"
     while [[ "$(process_start_time "$pid")" == "$started" ]]; do
@@ -133,17 +160,29 @@ if $core || $payment || $settlement || $realtime || $gateway; then
 fi
 pids=()
 run_file=
+stop_watcher=
 stop_status=0
+
+watch_for_stop() {
+  local launcher_pid=$1
+  while [[ ! -e "$run_file.stop" ]]; do sleep 0.2; done
+  kill -TERM "$launcher_pid"
+}
+
 cleanup() {
   trap - EXIT
   trap '' INT TERM
+  if [[ -n "$stop_watcher" ]]; then
+    kill -TERM "$stop_watcher" 2>/dev/null || true
+    wait "$stop_watcher" 2>/dev/null || true
+  fi
   if ((${#pids[@]})); then
     for pid in "${pids[@]}"; do
       kill -- "-$pid" 2>/dev/null || kill "$pid" 2>/dev/null || true
     done
-    wait || true
+    wait "${pids[@]}" || true
   fi
-  if [[ -n "$run_file" ]]; then rm -f -- "$run_file" "$run_file.tmp"; fi
+  if [[ -n "$run_file" ]]; then rm -f -- "$run_file" "$run_file.stop"; fi
 }
 trap cleanup EXIT
 trap 'exit 130' INT
@@ -159,13 +198,12 @@ if $infra || $settlement; then ./scripts/db/ensure-settlement-db.sh; fi
 if $observability; then docker compose -f compose.yaml -f compose.observability.yaml up -d --wait prometheus tempo grafana; fi
 if ((${#tasks[@]})) || $web; then
   mkdir -p "$run_dir" build/dev/logs
-  run_file="$run_dir/$$.pid"
-  started=$(process_start_time "$$")
   # 자식 PID를 등록할 때까지 종료를 미뤄 정리 대상에서 빠지는 일이 없게 한다.
   trap 'stop_status=130' INT
   trap 'stop_status=143' TERM
-  printf '%s\n' "$started" > "$run_file.tmp"
-  mv -- "$run_file.tmp" "$run_file"
+  run_file=$(mktemp "$run_dir/run.XXXXXXXX.active")
+  watch_for_stop "$$" &
+  stop_watcher=$!
 fi
 start() {
   local name=$1
