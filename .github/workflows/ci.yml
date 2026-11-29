@@ -3,6 +3,7 @@ name: CI
 on:
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, labeled]
   push:
     branches: [main]
 
@@ -14,8 +15,63 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  changes:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    outputs:
+      full: ${{ contains(github.event.pull_request.labels.*.name, 'ci:full') || steps.filter.outputs.workflows == 'true' }}
+      backend: ${{ steps.filter.outputs.backend }}
+      runtime: ${{ steps.filter.outputs.runtime }}
+      e2e-tests: ${{ steps.filter.outputs.e2e-tests }}
+      web: ${{ steps.filter.outputs.web }}
+      web-e2e: ${{ steps.filter.outputs.web-e2e }}
+      observability: ${{ steps.filter.outputs.observability }}
+    steps:
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        with:
+          filters: |
+            workflows:
+              - '.github/workflows/**'
+            backend:
+              - '{common,contract,core*,payment*,settlement*,realtime,gateway,fake-pg,e2e,loadtest/gatling}/**'
+              - &build
+                - '{build-logic,gradle,config,docker}/**'
+                - '{build.gradle*,settings.gradle*,gradle.properties,gradlew,gradlew.bat}'
+                - 'compose*.yaml'
+                - '.env.example'
+              - 'scripts/image/**'
+              - 'scripts/agent/test/gradle-lock.sh'
+              - '.dockerignore'
+              - 'docs/api/openapi/**'
+            runtime:
+              - '{common,contract,core*,payment*,settlement*,realtime,gateway,fake-pg,e2e,loadtest/gatling}/src/main/**'
+              - *build
+              - 'scripts/{db,e2e}/**'
+            e2e-tests:
+              - 'e2e/**'
+            web:
+              - &web 'web/**'
+              - 'docs/api/openapi/**'
+            web-e2e:
+              - *web
+              - 'scripts/dev/seed-demo.sh'
+              - 'scripts/dev/posters/**'
+            observability:
+              - 'observability/**'
+              - 'compose.observability.yaml'
+              - 'scripts/observability/**'
+
   backend:
     name: backend (build, ktlint, detekt)
+    needs: changes
+    # main push에서는 changes가 생략되므로 기본 success() 조건을 대체한다.
+    if: >-
+      ${{ !cancelled() && (github.event_name == 'push' ||
+        needs.changes.outputs.full == 'true' || needs.changes.outputs.backend == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -46,6 +102,10 @@ jobs:
 
   images:
     name: images (Dockerfile 검사, 앱 이미지 빌드)
+    needs: changes
+    if: >-
+      ${{ !cancelled() && (github.event_name == 'push' ||
+        needs.changes.outputs.full == 'true' || needs.changes.outputs.backend == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -60,7 +120,10 @@ jobs:
 
   backend-e2e:
     name: backend E2E
-    if: github.event_name == 'pull_request'
+    needs: changes
+    if: >-
+      needs.changes.outputs.full == 'true' || needs.changes.outputs.runtime == 'true' ||
+      needs.changes.outputs.e2e-tests == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -106,7 +169,8 @@ jobs:
 
   web:
     name: web (lint, typecheck, test, format, build)
-    if: github.event_name == 'pull_request'
+    needs: changes
+    if: needs.changes.outputs.full == 'true' || needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -144,7 +208,10 @@ jobs:
 
   web-e2e:
     name: web E2E + 화면 캡처
-    if: github.event_name == 'pull_request'
+    needs: changes
+    if: >-
+      needs.changes.outputs.full == 'true' || needs.changes.outputs.runtime == 'true' ||
+      needs.changes.outputs.web-e2e == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -242,7 +309,8 @@ jobs:
 
   observability:
     name: observability (알림 규칙과 대시보드)
-    if: github.event_name == 'pull_request'
+    needs: changes
+    if: needs.changes.outputs.full == 'true' || needs.changes.outputs.observability == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -251,10 +319,17 @@ jobs:
 
   docs:
     name: docs (링크, 경로 참조)
-    if: github.event_name == 'pull_request'
+    needs: changes
+    if: ${{ !cancelled() && github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # 변경 감지가 실패해 필수 잡이 생략됐을 때 머지를 막는다.
+      - name: 변경 감지 결과 확인
+        if: needs.changes.result != 'success'
+        run: |
+          echo "::error::변경 감지에 실패했습니다. changes 잡의 로그를 확인하세요."
+          exit 1
       - uses: actions/checkout@v7
       - uses: lycheeverse/lychee-action@v2
         with:

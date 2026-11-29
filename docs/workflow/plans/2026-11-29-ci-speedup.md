@@ -70,7 +70,7 @@ approved_at: 2026-11-29T22:20:26+09:00
 
 ### T3. 변경 감지 잡과 잡별 실행 조건
 
-- [ ] 완료
+- [x] 완료
 - Blocked by: T2
 - 변경 범위와 제약
   - `changes` 잡이 SHA로 고정한 `dorny/paths-filter`로 필터별 출력을 낸다. 각 잡은 `needs: changes`와 `if`로 실행 여부를 정한다.
