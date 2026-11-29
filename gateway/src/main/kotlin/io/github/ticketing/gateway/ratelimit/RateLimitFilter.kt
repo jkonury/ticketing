@@ -71,6 +71,7 @@ class RateLimitFilter(
             "payment-api" to properties.default,
             "settlement-api" to properties.default,
             "realtime-queues" to properties.default,
+            "realtime-admin-queues" to properties.default,
             "core-bookings-create" to properties.bookingCreate,
             "core-coupon-claims" to properties.couponClaim,
             "realtime-streams" to properties.streams,

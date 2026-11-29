@@ -20,22 +20,44 @@ class GatewayRoutingTests(
 ) : GatewayIntegrationTestSupport(client) {
     @Test
     fun `코어 요청은 위조 회원 헤더 없이 전달된다`() {
-        client.get().uri("/api/v1/bookings/me").header("X-Member-Id", "999").exchange().expectStatus().isOk
+        client.get().uri("/api/v1/bookings/me").header("X-Member-Id", "999").header("X-Member-Role", "ADMIN")
+            .exchange().expectStatus().isOk
 
         assertThat(core.requests).hasSize(1)
         assertThat(core.requests.single().path).isEqualTo("api/v1/bookings/me")
         assertThat(core.requests.single().headers.getFirst("X-Member-Id")).isNull()
+        assertThat(core.requests.single().headers.getFirst("X-Member-Role")).isNull()
         assertThat(realtime.requests).isEmpty()
     }
 
     @Test
-    fun `인증된 대기열 요청은 검증한 회원 헤더로 전달된다`() {
-        client.get().uri("/api/v1/queues/1/entries").header("X-Member-Id", "999").headers { it.setBearerAuth(token()) }
+    fun `인증된 대기열 요청은 검증한 회원 ID와 역할로 전달된다`() {
+        client.get().uri("/api/v1/queues/1/entries").header("X-Member-Id", "999")
+            .header("X-Member-Role", "ADMIN").headers { it.setBearerAuth(token()) }
             .exchange().expectStatus().isOk
 
         assertThat(realtime.requests).hasSize(1)
         assertThat(realtime.requests.single().path).isEqualTo("api/v1/queues/1/entries")
         assertThat(realtime.requests.single().headers.getFirst("X-Member-Id")).isEqualTo("42")
+        assertThat(realtime.requests.single().headers["X-Member-Role"]).containsExactly("MEMBER")
+        assertThat(core.requests).isEmpty()
+    }
+
+    @Test
+    fun `관리자 대기열 요청은 인증 후 실시간 앱으로 전달되고 기본 요청 한도가 적용된다`() {
+        val jwt = token(subject = System.nanoTime().toString(), role = "ADMIN")
+        val path = "/api/v1/admin/queues/1/window"
+
+        client.get().uri(path).exchange().expectStatus().isUnauthorized
+        val statuses = (1..3).map {
+            client.get().uri(path).headers { it.setBearerAuth(jwt) }.exchange().returnResult<String>().status.value()
+        }
+
+        assertThat(statuses).containsExactly(200, 200, 429)
+        assertThat(realtime.requests).hasSize(2).allSatisfy { request ->
+            assertThat(request.path).isEqualTo("api/v1/admin/queues/1/window")
+            assertThat(request.headers["X-Member-Role"]).containsExactly("ADMIN")
+        }
         assertThat(core.requests).isEmpty()
     }
 
@@ -71,6 +93,7 @@ class GatewayRoutingTests(
         client.get().uri("/api/v1/bookings/me").headers { it.setBearerAuth(jwt) }.exchange().expectStatus().isOk
 
         assertThat(core.requests.single().headers.getFirst(HttpHeaders.AUTHORIZATION)).isEqualTo("Bearer $jwt")
+        assertThat(core.requests.single().headers.getFirst("X-Member-Role")).isNull()
     }
 
     @Test

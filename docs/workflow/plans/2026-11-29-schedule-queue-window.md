@@ -50,7 +50,7 @@ approved_at: 2026-11-29T23:47:24+09:00
 
 ### T1. Gateway 역할 헤더 전달과 관리 라우트
 
-- [ ] 완료
+- [x] 완료
 - Blocked by: 없음
 - 변경 범위와 제약:
   - `JwtAuthenticationFilter`가 검증된 JWT의 `role`을 exchange 속성으로 저장한다. 클라이언트가 보낸 `X-Member-Role`은 `X-Member-Id`와 함께 모든 경로에서 지운다.

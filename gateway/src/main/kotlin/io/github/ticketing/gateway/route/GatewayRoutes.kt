@@ -3,6 +3,7 @@ package io.github.ticketing.gateway.route
 import io.github.ticketing.gateway.admission.AdmissionTokenFilter
 import io.github.ticketing.gateway.auth.GatewayAttributes
 import io.github.ticketing.gateway.auth.MEMBER_HEADER
+import io.github.ticketing.gateway.auth.MEMBER_ROLE_HEADER
 import io.github.ticketing.gateway.ratelimit.RateLimitFilter
 import io.github.ticketing.gateway.sse.SseTicketFilter
 import io.github.ticketing.gateway.support.writeProblem
@@ -46,8 +47,9 @@ class GatewayRoutes {
             if (memberId == null) {
                 exchange.writeProblem(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "인증이 필요합니다.")
             } else {
-                val request = exchange.request.mutate().header(MEMBER_HEADER, memberId.toString()).build()
-                chain.filter(exchange.mutate().request(request).build())
+                val request = exchange.request.mutate().header(MEMBER_HEADER, memberId.toString())
+                exchange.getAttribute<String>(GatewayAttributes.MEMBER_ROLE)?.let { request.header(MEMBER_ROLE_HEADER, it) }
+                chain.filter(exchange.mutate().request(request.build()).build())
             }
         }
         val requireBookingMember = GatewayFilter { exchange, chain ->
@@ -60,6 +62,9 @@ class GatewayRoutes {
         return builder.routes {
             route(id = "realtime-queues", order = QUEUE_ROUTE_ORDER, uri = properties.realtimeUri) {
                 path("/api/v1/queues/**").filters { filters -> filters.filter(requireMember).filter(rateLimitFilter) }
+            }
+            route(id = "realtime-admin-queues", order = QUEUE_ROUTE_ORDER, uri = properties.realtimeUri) {
+                path("/api/v1/admin/queues/**").filters { filters -> filters.filter(requireMember).filter(rateLimitFilter) }
             }
             // 웹훅 차단은 RequestPathGuardFilter가 라우트 선택 전에 한다
             route(id = "payment-api", order = SERVICE_ROUTE_ORDER, uri = properties.paymentUri) {
