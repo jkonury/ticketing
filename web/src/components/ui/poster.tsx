@@ -28,96 +28,66 @@ export function posterPaletteIndex(id: number | string, title: string) {
   return posterHash(id, title) % backgrounds.length;
 }
 
-function Pattern({ hash }: { hash: number }) {
-  const kind = (hash >>> 8) % 3;
-  const a = (hash >>> 11) % 60;
-  const b = (hash >>> 17) % 60;
-  const common = 'fill-white/15';
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 100 133"
-      preserveAspectRatio="xMidYMid slice"
-      className="absolute inset-0 size-full"
-    >
-      {kind === 0 && (
-        <>
-          <circle cx={20 + a} cy={30 + b / 2} r={38} className={common} />
-          <circle
-            cx={80 - a / 2}
-            cy={110 - b / 2}
-            r={30}
-            className="fill-white/10"
-          />
-        </>
-      )}
-      {kind === 1 && (
-        <>
-          <polygon
-            points={`0,${40 + a} 100,${b} 100,133 0,133`}
-            className={common}
-          />
-          <polygon
-            points={`0,${90 + b / 3} 100,${70 + a / 2} 100,133 0,133`}
-            className="fill-white/10"
-          />
-        </>
-      )}
-      {kind === 2 && (
-        <>
-          <rect
-            x={a / 2}
-            y={10 + b / 2}
-            width={55}
-            height={55}
-            className={common}
-            transform={`rotate(${a} 50 66)`}
-          />
-          <rect
-            x={30 + b / 2}
-            y={70}
-            width={50}
-            height={50}
-            className="fill-white/10"
-            transform={`rotate(${-b} 50 66)`}
-          />
-        </>
-      )}
-    </svg>
-  );
-}
+const patterns = [
+  'poster-art-orbit',
+  'poster-art-beams',
+  'poster-art-arches',
+] as const;
 
 export interface PosterProps {
   id: number | string;
   title: string;
   /** 포스터 이미지가 있으면 생성형 대신 쓴다. */
   imageUrl?: string | null;
+  /** 주변에 공연명이 있으면 기본 포스터에서 제목을 생략한다. */
+  hideFallbackTitle?: boolean;
+  eager?: boolean;
   className?: string;
 }
 
-export function Poster({ id, title, imageUrl, className }: PosterProps) {
+export function Poster({
+  id,
+  title,
+  imageUrl,
+  hideFallbackTitle = false,
+  eager = false,
+  className,
+}: PosterProps) {
   const hash = posterHash(id, title);
   return (
     <div
       data-visual-mask
       className={cx(
-        'relative aspect-[3/4] w-full overflow-hidden',
+        'relative isolate aspect-[3/4] w-full overflow-hidden',
         imageUrl ? 'bg-line' : backgrounds[hash % backgrounds.length],
         className,
       )}
     >
       {imageUrl ? (
         // eslint-disable-next-line @next/next/no-img-element -- 객체 저장소 공개 주소는 배포 설정으로 정한다.
-        <img src={imageUrl} alt={title} className="size-full object-cover" />
+        <img
+          src={imageUrl}
+          alt={title}
+          loading={eager ? 'eager' : 'lazy'}
+          decoding="async"
+          className="size-full object-cover"
+        />
       ) : (
-        <>
-          <Pattern hash={hash} />
-          <div aria-hidden="true" className="absolute inset-x-0 bottom-0 p-4">
-            <p className="line-clamp-4 break-keep text-heading font-extrabold text-white">
-              {title}
-            </p>
-          </div>
-        </>
+        <div aria-hidden="true" className="absolute inset-0">
+          <div
+            className={cx(
+              'poster-art absolute inset-0',
+              patterns[(hash >>> 8) % patterns.length],
+            )}
+          />
+          {!hideFallbackTitle && (
+            <div className="absolute inset-x-0 bottom-0 bg-linear-to-t from-fg/85 to-transparent px-3 pt-8 pb-3">
+              <p className="line-clamp-3 text-body font-extrabold break-keep wrap-anywhere text-white">
+                {title}
+              </p>
+            </div>
+          )}
+        </div>
       )}
     </div>
   );

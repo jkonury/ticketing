@@ -1,7 +1,12 @@
 import { render, screen } from '@testing-library/react';
-import { expect, it } from 'vitest';
+import type { ComponentProps } from 'react';
+import { expect, it, vi } from 'vitest';
 import { PerformanceDetail } from './performance-detail';
 import type { PerformanceDetailView } from '@/server/aggregate/performance-detail';
+vi.mock('next/link', () => ({
+  default: (props: ComponentProps<'a'>) => <a {...props} />,
+}));
+
 const view: PerformanceDetailView = {
   id: 1,
   title: '공연',

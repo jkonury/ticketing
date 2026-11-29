@@ -17,7 +17,7 @@ it('같은 공연은 항상 같은 해시와 팔레트를 쓴다', () => {
 
 it('이미지가 있으면 img를 쓴다', () => {
   const { container } = render(
-    <Poster id={1} title="공연" imageUrl="/a.png" />,
+    <Poster id={1} title="공연" imageUrl="/a.png" hideFallbackTitle />,
   );
   expect(container.querySelector('img')).toHaveAttribute('src', '/a.png');
 });

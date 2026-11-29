@@ -21,7 +21,6 @@ export function SiteHeader() {
       <div className="mx-auto flex h-14 max-w-280 items-center justify-between gap-4 px-4 md:h-16 md:px-6">
         <Link
           href="/"
-          aria-label={`${siteConfig.name} 홈`}
           className="flex items-baseline gap-2 no-underline hover:no-underline"
         >
           <span className="text-heading font-extrabold text-brand">
@@ -30,6 +29,7 @@ export function SiteHeader() {
           <span className="text-micro font-semibold tracking-widest text-fg-muted">
             {siteConfig.englishName}
           </span>
+          <span className="sr-only">홈</span>
         </Link>
         <Suspense fallback={<div className="h-11 w-24" aria-hidden="true" />}>
           <HeaderUser />

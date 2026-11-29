@@ -5,12 +5,7 @@ import { Page, PageHeader } from '@/components/layout/page';
 import { Button, buttonClassName } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import {
-  tableClass,
-  thClass,
-  tdClass,
-  secondaryCol,
-} from '@/components/ui/table-styles';
+import { RecordTable } from '@/components/ui/record-table';
 import { formatSeoul, seoulLocalToInstant } from '@/lib/datetime';
 import { listAuditLogs } from '@/server/api/admin';
 import { withSessionRedirect } from '@/server/auth/require-user';
@@ -101,34 +96,21 @@ async function AuditLogs({ searchParams }: { searchParams: Promise<Query> }) {
           <Button type="submit">조회</Button>
         </div>
       </form>
-      <table className={tableClass}>
-        <thead>
-          <tr>
-            <th className={thClass}>일시</th>
-            <th className={`${thClass} ${secondaryCol}`}>행위자</th>
-            <th className={thClass}>액션</th>
-            <th className={`${thClass} ${secondaryCol}`}>대상</th>
-            <th className={`${thClass} ${secondaryCol}`}>상세</th>
-          </tr>
-        </thead>
-        <tbody>
-          {page.items.map((log) => (
-            <tr key={log.id}>
-              <td className={tdClass}>{formatSeoul(log.occurredAt)}</td>
-              <td className={`${tdClass} ${secondaryCol}`}>
-                {log.actorId ?? '-'}
-              </td>
-              <td className={`${tdClass} break-all`}>{log.action}</td>
-              <td className={`${tdClass} ${secondaryCol}`}>
-                {log.targetType} {log.targetId}
-              </td>
-              <td className={`${tdClass} ${secondaryCol}`}>
-                <code>{JSON.stringify(log.detail ?? {})}</code>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <RecordTable
+        label="감사 로그 목록"
+        items={page.items}
+        getKey={(log) => log.id}
+        rowHeading={{ label: '액션', cell: (log) => log.action }}
+        columns={[
+          { label: '일시', cell: (log) => formatSeoul(log.occurredAt) },
+          { label: '행위자', cell: (log) => log.actorId ?? '-' },
+          { label: '대상', cell: (log) => `${log.targetType} ${log.targetId}` },
+          {
+            label: '상세',
+            cell: (log) => <code>{JSON.stringify(log.detail ?? {})}</code>,
+          },
+        ]}
+      />
       {page.nextCursor !== null && (
         <Link
           href={`/admin/audit-logs?${next}`}

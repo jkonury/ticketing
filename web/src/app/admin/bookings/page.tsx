@@ -6,12 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button, buttonClassName } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Input, Select } from '@/components/ui/input';
-import {
-  secondaryCol,
-  tableClass,
-  tdClass,
-  thClass,
-} from '@/components/ui/table-styles';
+import { RecordTable } from '@/components/ui/record-table';
 import {
   parsePositiveId,
   readDateFilter,
@@ -81,8 +76,8 @@ async function Bookings({ searchParams }: { searchParams: SearchParams }) {
   return (
     <Page>
       <PageHeader title="예매 관리" />
-      <form className="flex flex-wrap items-end gap-3">
-        <Field label="회원 ID" className="w-32">
+      <form className="grid grid-cols-2 items-end gap-3 sm:grid-cols-4 xl:grid-cols-[repeat(4,minmax(0,1fr))_repeat(2,minmax(16rem,2fr))_auto]">
+        <Field label="회원 ID" className="min-w-0">
           {(control) => (
             <Input
               {...control}
@@ -93,7 +88,7 @@ async function Bookings({ searchParams }: { searchParams: SearchParams }) {
             />
           )}
         </Field>
-        <Field label="회차 ID" className="w-32">
+        <Field label="회차 ID" className="min-w-0">
           {(control) => (
             <Input
               {...control}
@@ -104,7 +99,7 @@ async function Bookings({ searchParams }: { searchParams: SearchParams }) {
             />
           )}
         </Field>
-        <Field label="공연 ID" className="w-32">
+        <Field label="공연 ID" className="min-w-0">
           {(control) => (
             <Input
               {...control}
@@ -115,7 +110,7 @@ async function Bookings({ searchParams }: { searchParams: SearchParams }) {
             />
           )}
         </Field>
-        <Field label="예매 상태">
+        <Field label="예매 상태" className="min-w-0">
           {(control) => (
             <Select {...control} name="status" defaultValue={status ?? ''}>
               <option value="">전체</option>
@@ -127,27 +122,37 @@ async function Bookings({ searchParams }: { searchParams: SearchParams }) {
             </Select>
           )}
         </Field>
-        <Field label="생성 시작 (KST)">
+        <Field
+          label="생성 시작 (KST)"
+          className="col-span-2 min-w-0 xl:col-span-1"
+        >
           {(control) => (
             <Input
               {...control}
               name="createdFrom"
               type="datetime-local"
+              className="min-w-0"
               defaultValue={from}
             />
           )}
         </Field>
-        <Field label="생성 종료 (KST)">
+        <Field
+          label="생성 종료 (KST)"
+          className="col-span-2 min-w-0 xl:col-span-1"
+        >
           {(control) => (
             <Input
               {...control}
               name="createdTo"
               type="datetime-local"
+              className="min-w-0"
               defaultValue={to}
             />
           )}
         </Field>
-        <Button type="submit">검색</Button>
+        <Button type="submit" className="justify-self-start">
+          검색
+        </Button>
       </form>
       {page ? (
         <>
@@ -156,66 +161,43 @@ async function Bookings({ searchParams }: { searchParams: SearchParams }) {
               조건에 맞는 예매가 없어요.
             </p>
           ) : (
-            <table className={`${tableClass} lg:table`} aria-label="예매 목록">
-              <thead>
-                <tr>
-                  <th scope="col" className={thClass}>
-                    예매 번호
-                  </th>
-                  <th scope="col" className={thClass}>
-                    공연
-                  </th>
-                  <th scope="col" className={`${thClass} ${secondaryCol}`}>
-                    회원 ID
-                  </th>
-                  <th scope="col" className={`${thClass} ${secondaryCol}`}>
-                    회차 ID
-                  </th>
-                  <th scope="col" className={thClass}>
-                    예매 상태
-                  </th>
-                  <th scope="col" className={`${thClass} ${secondaryCol}`}>
-                    금액
-                  </th>
-                  <th scope="col" className={`${thClass} ${secondaryCol}`}>
-                    생성일
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {page.items.map((booking) => {
-                  const state = bookingStatuses[booking.status];
-                  return (
-                    <tr key={booking.bookingId}>
-                      <th scope="row" className={tdClass}>
-                        <Link
-                          className="font-semibold text-brand underline"
-                          href={`/admin/bookings/${booking.bookingId}`}
-                        >
-                          #{booking.bookingId}
-                        </Link>
-                      </th>
-                      <td className={tdClass}>{booking.performanceTitle}</td>
-                      <td className={`${tdClass} ${secondaryCol}`}>
-                        {booking.memberId}
-                      </td>
-                      <td className={`${tdClass} ${secondaryCol}`}>
-                        {booking.scheduleId}
-                      </td>
-                      <td className={tdClass}>
-                        <Badge tone={state.tone}>{state.label}</Badge>
-                      </td>
-                      <td className={`${tdClass} ${secondaryCol}`}>
-                        {booking.totalAmount.toLocaleString('ko-KR')}원
-                      </td>
-                      <td className={`${tdClass} ${secondaryCol}`}>
-                        {formatSeoul(booking.createdAt)}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+            <RecordTable
+              label="예매 목록"
+              items={page.items}
+              getKey={(booking) => booking.bookingId}
+              rowHeading={{
+                label: '예매 번호',
+                cell: (booking) => (
+                  <Link
+                    className="text-brand underline"
+                    href={`/admin/bookings/${booking.bookingId}`}
+                  >
+                    #{booking.bookingId}
+                  </Link>
+                ),
+              }}
+              columns={[
+                { label: '공연', cell: (booking) => booking.performanceTitle },
+                { label: '회원 ID', cell: (booking) => booking.memberId },
+                { label: '회차 ID', cell: (booking) => booking.scheduleId },
+                {
+                  label: '예매 상태',
+                  cell: (booking) => {
+                    const state = bookingStatuses[booking.status];
+                    return <Badge tone={state.tone}>{state.label}</Badge>;
+                  },
+                },
+                {
+                  label: '금액',
+                  cell: (booking) =>
+                    `${booking.totalAmount.toLocaleString('ko-KR')}원`,
+                },
+                {
+                  label: '생성일',
+                  cell: (booking) => formatSeoul(booking.createdAt),
+                },
+              ]}
+            />
           )}
           {page.nextCursor != null && (
             <Link

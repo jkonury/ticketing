@@ -6,12 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button, buttonClassName } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import {
-  tableClass,
-  thClass,
-  tdClass,
-  secondaryCol,
-} from '@/components/ui/table-styles';
+import { RecordTable } from '@/components/ui/record-table';
 import { formatSeoul } from '@/lib/datetime';
 import { listAdminMembers } from '@/server/api/admin';
 import { withSessionRedirect } from '@/server/auth/require-user';
@@ -53,52 +48,44 @@ async function Members({ searchParams }: { searchParams: SearchParams }) {
         </Field>
         <Button type="submit">검색</Button>
       </form>
-      <table className={tableClass} aria-label="회원 목록">
-        <thead>
-          <tr>
-            <th className={`${thClass} ${secondaryCol}`}>ID</th>
-            <th className={thClass}>이메일</th>
-            <th className={`${thClass} ${secondaryCol}`}>이름</th>
-            <th className={`${thClass} ${secondaryCol}`}>가입일</th>
-            <th className={thClass}>역할</th>
-            <th className={thClass}>이용 상태</th>
-          </tr>
-        </thead>
-        <tbody>
-          {page.items.map((member) => (
-            <tr key={member.id}>
-              <td className={`${tdClass} ${secondaryCol}`}>{member.id}</td>
-              <td className={`${tdClass} break-all`}>{member.email}</td>
-              <td className={`${tdClass} ${secondaryCol}`}>{member.name}</td>
-              <td className={`${tdClass} ${secondaryCol}`}>
-                {formatSeoul(member.createdAt)}
-              </td>
-              <td className={tdClass}>
-                <RoleForm memberId={member.id} role={member.role} />
-              </td>
-              <td className={tdClass}>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge
-                    tone={member.status === 'SUSPENDED' ? 'danger' : 'success'}
-                  >
-                    {member.status === 'SUSPENDED' ? '이용 정지' : '이용 가능'}
-                  </Badge>
-                  {(member.role !== 'ADMIN' ||
-                    member.status === 'SUSPENDED') && (
-                    <SuspensionForm
-                      key={member.status}
-                      id={member.id}
-                      target="member"
-                      name={member.email}
-                      suspended={member.status === 'SUSPENDED'}
-                    />
-                  )}
-                </div>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <RecordTable
+        label="회원 목록"
+        items={page.items}
+        getKey={(member) => member.id}
+        rowHeading={{ label: '이메일', cell: (member) => member.email }}
+        columns={[
+          { label: 'ID', cell: (member) => member.id },
+          { label: '이름', cell: (member) => member.name },
+          { label: '가입일', cell: (member) => formatSeoul(member.createdAt) },
+          {
+            label: '역할',
+            cell: (member) => (
+              <RoleForm memberId={member.id} role={member.role} />
+            ),
+          },
+          {
+            label: '이용 상태',
+            cell: (member) => (
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge
+                  tone={member.status === 'SUSPENDED' ? 'danger' : 'success'}
+                >
+                  {member.status === 'SUSPENDED' ? '이용 정지' : '이용 가능'}
+                </Badge>
+                {(member.role !== 'ADMIN' || member.status === 'SUSPENDED') && (
+                  <SuspensionForm
+                    key={member.status}
+                    id={member.id}
+                    target="member"
+                    name={member.email}
+                    suspended={member.status === 'SUSPENDED'}
+                  />
+                )}
+              </div>
+            ),
+          },
+        ]}
+      />
       {page.nextCursor != null && (
         <Link
           href={`/admin/members?${next}`}

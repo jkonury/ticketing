@@ -6,7 +6,7 @@ import { Page, PageHeader } from '@/components/layout/page';
 import { Button, buttonClassName } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Select } from '@/components/ui/input';
-import { tableClass, thClass, tdClass } from '@/components/ui/table-styles';
+import { RecordTable } from '@/components/ui/record-table';
 import { ApiError } from '@/lib/problem';
 import { formatSeoul } from '@/lib/datetime';
 import { instantToSeoulLocal } from '@/features/admin/coupon-input';
@@ -133,40 +133,33 @@ async function CouponDetail({ params, searchParams }: Props) {
         </Field>
         <Button type="submit">조회</Button>
       </form>
-      <table className={tableClass}>
-        <thead>
-          <tr>
-            <th className={thClass}>ID</th>
-            <th className={thClass}>회원</th>
-            <th className={thClass}>상태</th>
-            <th className={thClass}>주문</th>
-            <th className={thClass}>할인액</th>
-            <th className={thClass}>발급</th>
-            <th className={thClass}>사용</th>
-            <th className={thClass}>회수</th>
-          </tr>
-        </thead>
-        <tbody>
-          {issued.items.map((c) => (
-            <tr key={c.id}>
-              <td className={tdClass}>{c.id}</td>
-              <td className={tdClass}>{c.memberId}</td>
-              <td className={tdClass}>{c.status}</td>
-              <td className={tdClass}>{c.orderId ?? '-'}</td>
-              <td className={tdClass}>{c.discountAmount ?? '-'}</td>
-              <td className={tdClass}>{formatSeoul(c.issuedAt)}</td>
-              <td className={tdClass}>
-                {c.usedAt ? formatSeoul(c.usedAt) : '-'}
-              </td>
-              <td className={tdClass}>
-                {c.status === 'ISSUED' && (
-                  <RevokeForm issuedCouponId={c.id} definitionId={id} />
-                )}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <RecordTable
+        label="쿠폰 발급 목록"
+        items={issued.items}
+        getKey={(coupon) => coupon.id}
+        rowHeading={{ label: 'ID', cell: (coupon) => `#${coupon.id}` }}
+        columns={[
+          { label: '회원', cell: (coupon) => coupon.memberId },
+          { label: '상태', cell: (coupon) => coupon.status },
+          { label: '주문', cell: (coupon) => coupon.orderId ?? '-' },
+          { label: '할인액', cell: (coupon) => coupon.discountAmount ?? '-' },
+          { label: '발급', cell: (coupon) => formatSeoul(coupon.issuedAt) },
+          {
+            label: '사용',
+            cell: (coupon) =>
+              coupon.usedAt ? formatSeoul(coupon.usedAt) : '-',
+          },
+          {
+            label: '회수',
+            cell: (coupon) =>
+              coupon.status === 'ISSUED' ? (
+                <RevokeForm issuedCouponId={coupon.id} definitionId={id} />
+              ) : (
+                '—'
+              ),
+          },
+        ]}
+      />
       {issued.nextCursor !== null && (
         <Link
           href={`/admin/coupons/${id}?${next}`}
