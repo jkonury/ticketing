@@ -17,16 +17,16 @@ async function HeaderUser() {
 
 export function SiteHeader() {
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-surface">
+    <header className="site-header sticky top-0 z-30 border-b border-line bg-surface/95 backdrop-blur-md">
       <div className="mx-auto flex h-14 max-w-280 items-center justify-between gap-4 px-4 md:h-16 md:px-6">
         <Link
           href="/"
-          className="flex items-baseline gap-2 no-underline hover:no-underline"
+          className="flex min-h-11 items-center gap-2 rounded-control no-underline hover:no-underline"
         >
           <span className="text-heading font-extrabold text-brand">
             {siteConfig.name}
           </span>
-          <span className="text-micro font-semibold tracking-widest text-fg-muted">
+          <span className="text-caption font-bold tracking-wide text-fg-muted">
             {siteConfig.englishName}
           </span>
           <span className="sr-only">홈</span>

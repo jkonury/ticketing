@@ -1,7 +1,8 @@
-import { test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import {
   capture,
   expectNoConsoleErrors,
+  gotoPerformance,
   gotoReady,
   newWatchedPage,
   accounts,
@@ -17,40 +18,21 @@ test('비로그인 화면', async ({ browser }, testInfo) => {
     // 상단 소개 영역만 비교한다. 카드 배치는 캡처 이미지로 눈으로 확인한다.
     await capture(page, testInfo, '01-home', {
       visual: {
-        target: page.getByRole('heading', { level: 1 }).locator('xpath=../..'),
+        target: page.locator('.catalog-hero'),
       },
     });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(page.locator('.hero-line').first()).toHaveCSS(
+      'animation-name',
+      'none',
+    );
+    await expect(page.locator('.catalog-hero-image')).toHaveCSS(
+      'animation-name',
+      'none',
+    );
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
 
-    // 회차가 여러 개인 공연을 찾는다. 없으면 회차가 있는 첫 공연으로 대신한다.
-    const hrefs = await page
-      .locator('a[href^="/performances/"]')
-      .evaluateAll((els) =>
-        Array.from(
-          new Set(
-            els.map((e) => (e as HTMLAnchorElement).getAttribute('href')),
-          ),
-        ),
-      );
-    // 시각 비교가 같은 화면을 보도록 시드 공연(회차 2개, 등급 4개)을 이름으로 고정한다. E2E가 만든
-    // 공연이 목록에 섞이면 먼저 만나는 공연이 실행마다 달라진다. 없을 때만 아래 탐색으로 대신한다.
-    let target: string | null = await page
-      .locator('a[href^="/performances/"]', { hasText: '라스트 발레 나이트' })
-      .first()
-      .getAttribute('href', { timeout: 2_000 })
-      .catch(() => null);
-    for (const href of target ? [] : hrefs) {
-      if (!href) continue;
-      await gotoReady(page, href);
-      const n = await page.locator('a[href^="/booking/"]').count();
-      if (n >= 2) {
-        target = href;
-        break;
-      }
-      target ??= n >= 1 ? href : null;
-    }
-    await gotoReady(page, target ?? hrefs[0]!);
-    // 시각 비교에서 제외: 포스터·제목·일시를 가리면 남는 것이 가격표뿐이고, CI에서 비교 실행과
-    // 기준 생성 실행의 페이지 높이가 달라지는 현상을 원인 없이 겪었다(capture/README.md).
+    await gotoPerformance(page, '라스트 발레 나이트', 'CLASSICAL');
     await capture(page, testInfo, '02-performance');
 
     await gotoReady(page, '/login');

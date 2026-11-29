@@ -241,6 +241,8 @@ Modulith `Documenter`가 생성한다(`DocumentationTests`, 출력 `docs/modulit
 
 Gateway의 요청 한도는 검증된 회원 ID 또는 클라이언트 IP에 적용한다. 비회원은 증명된 ingress의 단일 IP를 사용하며, 전달값을 검증할 수 없는 요청은 실제 TCP 연결 주소를 사용한다. [ADR 0046](./adr/0046-attested-client-ip.md)
 
+web 전 화면의 편집형 디자인, 모션 및 접근성 기준은 [ADR 0057](adr/0057-editorial-ui.md)과 [UI 가이드](ui-guide.md)를 따른다.
+
 ## 8. BFF (Next.js)
 
 일반 API 요청은 모두 BFF를 거치며 조합 화면(공연 상세, 마이페이지, 주최자 대시보드)을 만든다. 상세는 [integrations.md](./architecture/integrations.md)를 본다.

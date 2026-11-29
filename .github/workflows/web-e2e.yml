@@ -50,16 +50,25 @@ jobs:
         run: |
           pnpm install --frozen-lockfile
           pnpm exec playwright install --with-deps chromium
-      # --keep: 캡처 단계가 같은 스택을 쓰도록 프로세스를 남긴다.
       - name: 웹 E2E
-        run: ./scripts/e2e/run.sh --web --keep
-      - name: 시연 데이터
-        run: ./scripts/dev/seed-demo.sh
+        run: ./scripts/e2e/run.sh --web
+      - name: 시연 스택
+        env:
+          COMPOSE_PROJECT_NAME: ticketing-ui-capture
+          TICKETING_BRIDGE_NAME: br-ui-capture
+          E2E_APP_PORT_OFFSET: '300'
+          TICKETING_POSTGRES_PORT: '25432'
+          TICKETING_REDIS_PORT: '26379'
+          TICKETING_KAFKA_PORT: '29092'
+          TICKETING_OBJECT_STORAGE_PORT: '29010'
+          TICKETING_OBJECT_STORAGE_WEB_PORT: '29011'
+        run: ./scripts/e2e/run.sh --capture-stack --keep
       - name: 화면 캡처
         id: capture
         working-directory: web
         env:
-          CAPTURE_BASE_URL: http://localhost:13000
+          CAPTURE_BASE_URL: http://localhost:13300
+          CAPTURE_QUEUE: '1'
           VISUAL: '1'
         run: pnpm capture
       # 시각 비교가 실패하면 같은 스택에서 새 기준을 만들어 갱신 후보로 올린다(README 참고).
@@ -67,10 +76,10 @@ jobs:
         if: ${{ failure() && steps.capture.outcome == 'failure' }}
         working-directory: web
         env:
-          CAPTURE_BASE_URL: http://localhost:13000
+          CAPTURE_BASE_URL: http://localhost:13300
           VISUAL: '1'
         # 비교 실패의 actual/diff(test-results)를 지우지 않도록 출력 디렉터리를 분리한다.
-        run: pnpm capture --update-snapshots --output=test-results-baseline
+        run: pnpm capture --project=mobile --project=desktop --update-snapshots --output=test-results-baseline
       - name: 기준 이미지 후보 업로드
         if: ${{ failure() && steps.capture.outcome == 'failure' }}
         uses: actions/upload-artifact@v7
@@ -94,6 +103,7 @@ jobs:
           name: web-e2e-logs
           path: |
             build/e2e/logs/
+            build/e2e/capture-logs/
             web/test-results/
             web/playwright-report/
           if-no-files-found: ignore

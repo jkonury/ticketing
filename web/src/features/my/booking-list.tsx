@@ -6,7 +6,6 @@ import { Poster } from '@/components/ui/poster';
 import { EmptyState, InlineError } from '@/components/ui/feedback';
 import { bookingLabel, paymentLabel } from '@/lib/labels';
 import { formatSeoul } from '@/lib/datetime';
-import { MyCoupons } from './my-coupons';
 import { CancelButton } from './cancel-button';
 
 const bookingTones: Record<string, BadgeTone> = {
@@ -27,6 +26,7 @@ export function BookingList({ view }: { view: MyPageView }) {
   return (
     <>
       <PageHeader title="마이페이지" />
+      <h2 className="mb-4 text-heading font-bold">예매 내역</h2>
       {view.paymentsStatus === 'unavailable' && (
         <InlineError>결제 상태를 불러오지 못했습니다</InlineError>
       )}
@@ -36,16 +36,17 @@ export function BookingList({ view }: { view: MyPageView }) {
         <ul className="my-5 grid list-none gap-3 p-0">
           {view.bookings.map((booking) => (
             <li key={booking.id}>
-              <Card className="grid gap-3 sm:grid-cols-[6rem_1fr_auto] sm:items-start">
+              <Card className="grid gap-3 sm:grid-cols-[4rem_1fr_auto] sm:items-center">
                 <Poster
                   id={booking.performanceId}
                   title={booking.title}
-                  className="hidden sm:block"
+                  hideFallbackTitle
+                  className="hidden rounded-control sm:block"
                 />
                 <div className="grid min-w-0 gap-2">
-                  <h2 className="m-0 break-words text-heading font-bold text-fg">
+                  <h3 className="m-0 text-heading font-bold wrap-anywhere text-fg">
                     {booking.title}
-                  </h2>
+                  </h3>
                   <p className="m-0 text-body text-fg-muted">
                     {formatSeoul(booking.startsAt)} · 좌석 {booking.seatCount}석
                     · {booking.amount.toLocaleString('ko-KR')}원
@@ -78,7 +79,6 @@ export function BookingList({ view }: { view: MyPageView }) {
           ))}
         </ul>
       )}
-      <MyCoupons view={view} />
     </>
   );
 }

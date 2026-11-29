@@ -1,31 +1,54 @@
-import { Page, PageHeader } from '@/components/layout/page';
 import Link from 'next/link';
+import type { ReactNode } from 'react';
+import { Page, PageHeader } from '@/components/layout/page';
 import { Button, buttonClassName } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { cx } from '@/lib/cx';
 import { Field } from '@/components/ui/field';
-import { Input } from '@/components/ui/input';
+import { Input, Select } from '@/components/ui/input';
 import { EmptyState, InlineError } from '@/components/ui/feedback';
-import { tableClass, thClass, tdClass } from '@/components/ui/table-styles';
+import { RecordTable } from '@/components/ui/record-table';
+import { SettlementTrend } from '@/features/organizer/settlement-trend';
 import { ApiError } from '@/lib/problem';
 import { formatSeoul, seoulDate } from '@/lib/datetime';
 import { getOrganizerDashboard } from '@/server/aggregate/organizer-dashboard';
 import { requireUser, withSessionRedirect } from '@/server/auth/require-user';
+
 const won = (value: number) => `${value.toLocaleString('ko-KR')}원`;
 
-function Metric({ label, value }: { label: string; value: string }) {
+function Metric({
+  label,
+  value,
+  children,
+}: {
+  label: string;
+  value: string;
+  children?: ReactNode;
+}) {
   return (
-    <Card className="grid gap-1">
-      <dt className="text-caption text-fg-muted">{label}</dt>
-      <dd className="text-heading font-extrabold">{value}</dd>
-    </Card>
+    <div
+      className={cx(
+        'grid content-start gap-2 rounded-card border border-line p-4',
+        children ? 'bg-brand-soft/60 lg:row-span-2' : 'bg-surface',
+      )}
+    >
+      <dt className="text-body font-semibold text-fg-muted">{label}</dt>
+      <dd
+        className={cx(
+          'font-extrabold tracking-tight tabular-nums wrap-anywhere',
+          children ? 'text-display' : 'text-title',
+        )}
+      >
+        {value}
+        {children}
+      </dd>
+    </div>
   );
 }
 
 export default async function Route({
   searchParams,
 }: {
-  searchParams: Promise<{ from?: string; to?: string }>;
+  searchParams: Promise<{ from?: string; to?: string; performance?: string }>;
 }) {
   const user = await requireUser();
   if (user.role !== 'ORGANIZER')
@@ -50,11 +73,21 @@ export default async function Route({
         <PageHeader title="접근 권한이 없습니다 (403)" />
       </Page>
     );
-  const schedules = view.schedules;
-  const totalSeats = schedules.reduce((sum, i) => sum + i.totalSeats, 0);
-  const soldSeats = schedules.reduce((sum, i) => sum + i.soldSeats, 0);
-  const amount = schedules.reduce((sum, i) => sum + i.confirmedAmount, 0);
+
+  const performances = view.sales.status === 'ok' ? view.sales.data : [];
+  const filter = performances.find(
+    ({ performanceId }) => String(performanceId) === query.performance,
+  );
+  const schedules = filter
+    ? view.schedules.filter(
+        ({ performanceId }) => performanceId === filter.performanceId,
+      )
+    : view.schedules;
+  const totalSeats = schedules.reduce((sum, item) => sum + item.totalSeats, 0);
+  const soldSeats = schedules.reduce((sum, item) => sum + item.soldSeats, 0);
+  const amount = schedules.reduce((sum, item) => sum + item.confirmedAmount, 0);
   const rate = totalSeats ? Math.round((soldSeats / totalSeats) * 100) : 0;
+
   return (
     <Page>
       <PageHeader
@@ -65,113 +98,127 @@ export default async function Route({
           </Link>
         }
       />
-      <form className="flex flex-wrap items-end gap-3">
-        <Field label="시작" className="w-full max-w-60">
-          {(c) => <Input {...c} type="date" name="from" defaultValue={from} />}
-        </Field>
-        <Field label="종료" className="w-full max-w-60">
-          {(c) => <Input {...c} type="date" name="to" defaultValue={to} />}
-        </Field>
-        <Button type="submit">조회</Button>
-      </form>
-      <h2 className="mb-3 mt-8 text-heading font-bold">판매 현황</h2>
-      {view.sales.status === 'unavailable' ? (
-        <InlineError>판매 현황을 불러오지 못했어요</InlineError>
-      ) : view.schedules.length === 0 ? (
-        <EmptyState
-          title="등록된 공연이 없어요"
-          description="공연을 등록하면 판매 현황을 볼 수 있어요."
-          action={
-            <Link href="/organizer/new" className={buttonClassName()}>
-              공연 등록
-            </Link>
-          }
-        />
-      ) : (
-        <>
-          <dl className="grid gap-3 sm:grid-cols-3">
-            <Metric label="판매율" value={`${rate}%`} />
-            <Metric label="확정 매출" value={won(amount)} />
-            <Metric
-              label="잔여석"
-              value={`${(totalSeats - soldSeats).toLocaleString('ko-KR')}석`}
+      <section aria-labelledby="sales-title">
+        <h2 id="sales-title" className="mb-4 text-heading font-bold">
+          판매 현황
+        </h2>
+        {view.sales.status === 'unavailable' ? (
+          <InlineError>판매 현황을 불러오지 못했어요</InlineError>
+        ) : schedules.length === 0 ? (
+          <EmptyState title="등록된 회차가 없어요" />
+        ) : (
+          <>
+            <form className="mb-4 flex flex-wrap items-end gap-2">
+              <input type="hidden" name="from" value={from} />
+              <input type="hidden" name="to" value={to} />
+              <Field label="공연" className="w-full max-w-72">
+                {(control) => (
+                  <Select
+                    {...control}
+                    name="performance"
+                    defaultValue={filter?.performanceId ?? ''}
+                  >
+                    <option value="">전체 공연</option>
+                    {performances.map((show) => (
+                      <option
+                        key={show.performanceId}
+                        value={show.performanceId}
+                      >
+                        {show.title}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
+              <Button type="submit" variant="secondary">
+                적용
+              </Button>
+            </form>
+            <dl className="grid gap-3 sm:grid-cols-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+              <Metric label="판매율" value={`${rate}%`}>
+                <div
+                  aria-hidden="true"
+                  className="mt-4 h-2 overflow-hidden rounded-pill bg-surface"
+                >
+                  <div
+                    className="h-full rounded-pill bg-brand"
+                    style={{ width: `${rate}%` }}
+                  />
+                </div>
+              </Metric>
+              <Metric label="확정 매출" value={won(amount)} />
+              <Metric
+                label="잔여석"
+                value={`${(totalSeats - soldSeats).toLocaleString('ko-KR')}석`}
+              />
+            </dl>
+            <RecordTable
+              label="회차별 판매 현황"
+              items={schedules}
+              getKey={(item) => item.scheduleId}
+              rowHeading={{
+                label: '공연',
+                cell: (item) => item.performanceTitle,
+              }}
+              columns={[
+                { label: '회차', cell: (item) => formatSeoul(item.startsAt) },
+                {
+                  label: '판매 / 전체',
+                  cell: (item) => `${item.soldSeats} / ${item.totalSeats}석`,
+                },
+                {
+                  label: '확정 금액',
+                  cell: (item) => won(item.confirmedAmount),
+                },
+              ]}
             />
-          </dl>
-          <table className={cx(tableClass, 'hidden md:table')}>
-            <thead>
-              <tr>
-                <th className={thClass}>공연</th>
-                <th className={thClass}>회차</th>
-                <th className={thClass}>판매 좌석 / 전체</th>
-                <th className={thClass}>확정 금액</th>
-              </tr>
-            </thead>
-            <tbody>
-              {view.schedules.map((item) => (
-                <tr key={item.scheduleId}>
-                  <td className={tdClass}>{item.performanceTitle}</td>
-                  <td className={tdClass}>{formatSeoul(item.startsAt)}</td>
-                  <td className={tdClass}>
-                    {item.soldSeats} / {item.totalSeats}
-                  </td>
-                  <td className={tdClass}>{won(item.confirmedAmount)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <ul className="mt-4 grid gap-3 md:hidden">
-            {view.schedules.map((item) => (
-              <li key={item.scheduleId}>
-                <Card className="grid gap-1">
-                  <p className="text-body font-semibold">
-                    {item.performanceTitle}
-                  </p>
-                  <p className="text-caption text-fg-muted">
-                    {formatSeoul(item.startsAt)}
-                  </p>
-                  <p className="text-body">
-                    {item.soldSeats} / {item.totalSeats}석 ·{' '}
-                    {won(item.confirmedAmount)}
-                  </p>
-                </Card>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-      <h2 className="mb-2 mt-8 text-heading font-bold">정산</h2>
-      {view.settlements.status === 'unavailable' ? (
-        <InlineError>정산을 불러오지 못했어요</InlineError>
-      ) : (
-        <table className={tableClass}>
-          <thead>
-            <tr>
-              <th className={thClass}>날짜</th>
-              <th className={thClass}>공연 ID</th>
-              <th className={thClass}>판매액</th>
-              <th className={thClass}>환불액</th>
-              <th className={thClass}>정산액</th>
-            </tr>
-          </thead>
-          <tbody>
-            {view.settlements.data.map((item, index) => (
-              <tr key={`${item.date}-${item.performanceId}-${index}`}>
-                <td className={tdClass}>{item.date}</td>
-                <td className={tdClass}>{item.performanceId}</td>
-                <td className={tdClass}>
-                  {item.saleAmount.toLocaleString('ko-KR')}
-                </td>
-                <td className={tdClass}>
-                  {item.refundAmount.toLocaleString('ko-KR')}
-                </td>
-                <td className={tdClass}>
-                  {item.payoutAmount.toLocaleString('ko-KR')}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+          </>
+        )}
+      </section>
+      <section aria-labelledby="settlement-title" className="mt-section-wide">
+        <h2 id="settlement-title" className="mb-4 text-heading font-bold">
+          정산
+        </h2>
+        <form className="flex flex-wrap items-end gap-3">
+          {filter && (
+            <input
+              type="hidden"
+              name="performance"
+              value={filter.performanceId}
+            />
+          )}
+          <Field label="시작" className="w-full max-w-60">
+            {(c) => (
+              <Input {...c} type="date" name="from" defaultValue={from} />
+            )}
+          </Field>
+          <Field label="종료" className="w-full max-w-60">
+            {(c) => <Input {...c} type="date" name="to" defaultValue={to} />}
+          </Field>
+          <Button type="submit">조회</Button>
+        </form>
+        {view.settlements.status === 'unavailable' ? (
+          <InlineError className="mt-4">정산을 불러오지 못했어요</InlineError>
+        ) : view.settlements.data.length ? (
+          <>
+            <SettlementTrend settlements={view.settlements.data} />
+            <RecordTable
+              label="공연별 정산"
+              items={view.settlements.data}
+              getKey={(item) => `${item.date}-${item.performanceId}`}
+              rowHeading={{ label: '날짜', cell: (item) => item.date }}
+              columns={[
+                { label: '공연 ID', cell: (item) => item.performanceId },
+                { label: '판매액', cell: (item) => won(item.saleAmount) },
+                { label: '환불액', cell: (item) => won(item.refundAmount) },
+                { label: '정산액', cell: (item) => won(item.payoutAmount) },
+              ]}
+            />
+          </>
+        ) : (
+          <EmptyState className="mt-4" title="이 기간의 정산 내역이 없어요" />
+        )}
+      </section>
     </Page>
   );
 }

@@ -5,13 +5,15 @@ import { getPayments } from '@/server/api/payment';
 import { listMyCoupons } from '@/server/api/coupon';
 import { optional } from './section';
 export async function getMyPage(cursor?: number) {
-  const page = await getBookings({ cursor });
+  const [page, coupons] = await Promise.all([
+    getBookings({ cursor, size: 6 }),
+    optional(listMyCoupons(2000)),
+  ]);
   const payments = await optional(
     page.items.length
       ? getPayments(page.items.map((item) => item.bookingId))
       : Promise.resolve([]),
   );
-  const coupons = await optional(listMyCoupons(2000));
   return {
     couponsStatus: coupons.status,
     coupons: coupons.status === 'ok' ? coupons.data : [],

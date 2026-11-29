@@ -1087,6 +1087,9 @@
             "format" : "int64",
             "type" : "integer"
           },
+          "minimumPrice" : {
+            "type" : [ "number", "null" ]
+          },
           "posterUrl" : {
             "type" : [ "string", "null" ]
           },

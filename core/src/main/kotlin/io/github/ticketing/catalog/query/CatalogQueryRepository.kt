@@ -45,7 +45,20 @@ class CatalogQueryRepository(private val dsl: DSLContext) {
             DSL.select(DSL.min(SCHEDULE.STARTS_AT)).from(SCHEDULE).where(SCHEDULE.PERFORMANCE_ID.eq(PERFORMANCE.ID)),
         )
 
-        val rows = dsl.select(PERFORMANCE.ID, PERFORMANCE.TITLE, VENUE.NAME, firstStartsAt, PERFORMANCE.GENRE, PERFORMANCE.POSTER_KEY)
+        val minimumPrice = DSL.field(
+            DSL.select(DSL.min(PERFORMANCE_PRICE.PRICE)).from(PERFORMANCE_PRICE)
+                .where(PERFORMANCE_PRICE.PERFORMANCE_ID.eq(PERFORMANCE.ID)),
+        )
+
+        val rows = dsl.select(
+            PERFORMANCE.ID,
+            PERFORMANCE.TITLE,
+            VENUE.NAME,
+            firstStartsAt,
+            PERFORMANCE.GENRE,
+            PERFORMANCE.POSTER_KEY,
+            minimumPrice,
+        )
             .from(PERFORMANCE)
             .join(VENUE).on(VENUE.ID.eq(PERFORMANCE.VENUE_ID))
             .where(activePerformance)
@@ -61,6 +74,7 @@ class CatalogQueryRepository(private val dsl: DSLContext) {
                     firstStartsAt = it[firstStartsAt]?.toInstant(),
                     genre = it[PERFORMANCE.GENRE]?.let(PerformanceGenre::valueOf),
                     posterKey = it[PERFORMANCE.POSTER_KEY],
+                    minimumPrice = it[minimumPrice]?.let(BigDecimal::valueOf),
                 )
             }
 

@@ -1,8 +1,8 @@
 # UI 개편 로드맵 (U 트랙)
 
-- 결정: [ADR 0049](../adr/0049-ui-redesign-direction.md), [ADR 0050](../adr/0050-poster-storage-minio-presigned.md)
+- 결정: [ADR 0057](../adr/0057-editorial-ui.md), [ADR 0050](../adr/0050-poster-storage-minio-presigned.md)
 - 작성일: 2026-11-26
-- 상태: U0~U5 완료
+- 상태: U0~U5 완료. 후속 완성도 개선은 [점검 기록](./award-audit.md#7-구현과-재검증)에 기록한다.
 
 web 화면 개편 트랙이다. 서비스 로드맵 [docs/roadmap.md](../roadmap.md)(M 트랙), 워크플로 로드맵 [workflow/roadmap.md](../workflow/roadmap.md)(W 트랙)와 병행한다. 각 단계는 **완료 기준**을 만족해야 다음 단계로 넘어간다. 시각 규칙의 기준은 [UI 가이드](../ui-guide.md)다.
 
@@ -76,3 +76,11 @@ web 화면 개편 트랙이다. 서비스 로드맵 [docs/roadmap.md](../roadmap
 - [x] 캡처 스크립트를 Playwright `toHaveScreenshot()` 테스트로 전환하고 기준 이미지 관리 규칙을 정함
 
 **완료 기준**: 기준 이미지 테스트가 web 검사에 포함되고 통과한다.
+
+
+## 후속 완성도 개선
+
+- [x] ADR 0057과 UI 가이드에 전 화면의 편집형 디자인을 반영
+- [x] 포스터 대체 그래픽, 여섯 장르의 시연 데이터, DB를 분리한 캡처 스택
+- [x] 목록·상세·좌석·결제·완료·예매 내역과 주최자·관리자 화면 개선
+- [x] 390·1440px 시각 회귀 기준 이미지를 CI에서 생성하고 저장소에 반영

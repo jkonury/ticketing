@@ -1,4 +1,6 @@
+import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import AxeBuilder from '@axe-core/playwright';
 import {
   expect,
   type Browser,
@@ -36,6 +38,13 @@ export async function newWatchedPage(
     deviceScaleFactor,
     ignoreHTTPSErrors: true,
   });
+  await context.addInitScript(() => {
+    new PerformanceObserver((list) => {
+      const last = list.getEntries().at(-1);
+      if (last)
+        performance.measure('capture-lcp', { start: 0, end: last.startTime });
+    }).observe({ type: 'largest-contentful-paint', buffered: true });
+  });
   const page = await context.newPage();
   const errors: string[] = [];
   const keep = (text: string) => !ignoredConsole.some((r) => r.test(text));
@@ -71,22 +80,115 @@ export async function capture(
   await page.screenshot({
     path: path.join(outDir, testInfo.project.name, `${name}.png`),
     fullPage: true,
+    animations: 'disabled',
   });
+  const layout = await page.evaluate(() => {
+    const root = document.documentElement;
+    const visible = (element: Element) => {
+      const rect = element.getBoundingClientRect();
+      return (
+        rect.width > 1 &&
+        rect.height > 1 &&
+        getComputedStyle(element).visibility === 'visible'
+      );
+    };
+    const smallText = Array.from(document.querySelectorAll('body *')).filter(
+      (element) =>
+        visible(element) &&
+        element.getAttribute('aria-hidden') !== 'true' &&
+        parseFloat(getComputedStyle(element).fontSize) < 14 &&
+        Array.from(element.childNodes).some(
+          (node) =>
+            node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
+        ),
+    );
+    const smallControls = Array.from(
+      document.querySelectorAll(
+        'a[href],button,input:not([type="hidden"]),select,textarea',
+      ),
+    ).filter((element) => {
+      const rect = element.getBoundingClientRect();
+      return (
+        visible(element) &&
+        !element.matches(':disabled') &&
+        (rect.width < 43.9 || rect.height < 43.9)
+      );
+    });
+    return {
+      width: root.clientWidth,
+      scrollWidth: root.scrollWidth,
+      headings: document.querySelectorAll('h1').length,
+      brokenImages: Array.from(document.images)
+        .filter((img) => img.complete && !img.naturalWidth)
+        .map((img) => img.src),
+      smallText: smallText.map((element) => element.textContent?.trim()),
+      smallControls: smallControls.map(
+        (element) =>
+          element.getAttribute('aria-label') ??
+          (element.textContent?.trim() || element.id),
+      ),
+      lcpMs:
+        Math.round(
+          performance.getEntriesByName('capture-lcp').at(-1)?.duration ?? 0,
+        ) || null,
+    };
+  });
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze();
+  const axe = violations.map(({ id, nodes }) => ({
+    id,
+    targets: nodes.map(({ target }) => target),
+  }));
+  await writeFile(
+    path.join(outDir, testInfo.project.name, `${name}.json`),
+    JSON.stringify({ ...layout, axe }, null, 2) + '\n',
+  );
+  expect.soft(layout.scrollWidth, `${name}: 가로 넘침`).toBe(layout.width);
+  expect.soft(layout.headings, `${name}: h1`).toBe(1);
+  expect.soft(layout.brokenImages, `${name}: 깨진 포스터`).toEqual([]);
+  expect.soft(layout.smallText, `${name}: 14px 미만 글자`).toEqual([]);
+  expect.soft(layout.smallControls, `${name}: 44px 미만 조작 대상`).toEqual([]);
+  expect.soft(axe, `${name}: axe 위반`).toEqual([]);
   // 기준 이미지는 CI(ubuntu)에서만 만든다. 로컬 렌더링은 달라 기본은 비교하지 않는다.
-  if (options.visual && process.env.VISUAL === '1') {
+  if (
+    options.visual &&
+    process.env.VISUAL === '1' &&
+    testInfo.project.name !== 'compact'
+  ) {
     const { mask, fullPage = true, target } = options.visual;
     const common = {
       animations: 'disabled' as const,
       mask,
       maxDiffPixelRatio: 0.01,
     };
-    if (target) await expect(target).toHaveScreenshot(`${name}.png`, common);
+    if (target)
+      await expect.soft(target).toHaveScreenshot(`${name}.png`, common);
     else
-      await expect(page).toHaveScreenshot(`${name}.png`, {
+      await expect.soft(page).toHaveScreenshot(`${name}.png`, {
         ...common,
         fullPage,
       });
   }
+}
+
+export async function gotoPerformance(
+  page: Page,
+  title: string,
+  genre: string,
+) {
+  await gotoReady(page, `/?genre=${genre}`);
+  const href = await page
+    .locator('a[href^="/performances/"]')
+    .filter({
+      has: page.getByRole('heading', { name: title, exact: true }),
+    })
+    .getAttribute('href');
+  if (!href) throw new Error(`시연 공연 링크를 찾을 수 없어요: ${title}`);
+  await gotoReady(page, href);
+  await expect(
+    page.getByRole('heading', { name: title, level: 1 }),
+  ).toBeVisible();
 }
 
 export async function login(page: Page, email: string) {

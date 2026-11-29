@@ -6,23 +6,29 @@ cd "$ROOT"
 KEEP=false
 WEB=false
 SAGA_RECOVERY=false
+CAPTURE_STACK=false
 TEST_PATTERN=
 while (($#)); do
   case "$1" in
     --keep) KEEP=true; shift ;;
     --web) WEB=true; shift ;;
     --saga-recovery) SAGA_RECOVERY=true; shift ;;
+    --capture-stack) CAPTURE_STACK=true; WEB=true; shift ;;
     --tests) [[ $# -ge 2 ]] || { echo '--tests 패턴이 필요합니다.' >&2; exit 1; }; TEST_PATTERN=$2; shift 2 ;;
     *) printf '알 수 없는 옵션: %s\n' "$1" >&2; exit 1 ;;
   esac
 done
-if $SAGA_RECOVERY; then
+if $SAGA_RECOVERY || $CAPTURE_STACK; then
   default_project=$(basename "$ROOT" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9_-' | sed 's/^[_-]*//')
-  if $WEB || [[ ! ${COMPOSE_PROJECT_NAME:-} =~ ^[a-z0-9][a-z0-9_-]*$ ||
+  if [[ ! ${COMPOSE_PROJECT_NAME:-} =~ ^[a-z0-9][a-z0-9_-]*$ ||
     $COMPOSE_PROJECT_NAME == ticketing || $COMPOSE_PROJECT_NAME == "$default_project" ]]; then
-    echo '--saga-recovery는 --web 없이 기본값과 다른 전용 COMPOSE_PROJECT_NAME으로 실행해야 합니다.' >&2
+    echo '장애 복구·캡처 스택은 기본값과 다른 전용 COMPOSE_PROJECT_NAME으로 실행해야 합니다.' >&2
     exit 2
   fi
+fi
+if $SAGA_RECOVERY && $WEB; then
+  echo '--saga-recovery는 단독 백엔드 스택으로 실행해야 합니다.' >&2
+  exit 2
 fi
 APP_PORT_OFFSET=${E2E_APP_PORT_OFFSET:-0}
 [[ $APP_PORT_OFFSET =~ ^(0|[1-9][0-9]{0,4})$ ]] && ((APP_PORT_OFFSET <= 47445)) || { echo 'E2E_APP_PORT_OFFSET이 유효하지 않습니다.' >&2; exit 1; }
@@ -43,10 +49,10 @@ for command in docker curl java; do
   command -v "$command" >/dev/null || { printf '필요한 도구가 없습니다: %s\n' "$command" >&2; exit 1; }
 done
 [[ -f .env ]] || { echo '.env 파일이 필요합니다.' >&2; exit 1; }
-if $SAGA_RECOVERY; then
+if $SAGA_RECOVERY || $CAPTURE_STACK; then
   configured_default=$(env -u COMPOSE_PROJECT_NAME docker compose config --no-interpolate | awk '/^name: / {print $2}') || configured_default=''
   if [[ -z $configured_default || $COMPOSE_PROJECT_NAME == "$configured_default" ]]; then
-    echo '--saga-recovery에는 Compose 기본값과 다른 전용 프로젝트가 필요합니다.' >&2
+    echo '장애 복구·캡처 스택에는 Compose 기본값과 다른 전용 프로젝트가 필요합니다.' >&2
     exit 2
   fi
 fi
@@ -72,8 +78,9 @@ else
   echo '포트 확인에 ss 또는 lsof가 필요합니다.' >&2; exit 1
 fi
 
-mkdir -p build/e2e/logs
 LOG_DIR="$ROOT/build/e2e/logs"
+if $CAPTURE_STACK; then LOG_DIR="$ROOT/build/e2e/capture-logs"; fi
+mkdir -p "$LOG_DIR"
 PIDS=()
 WEB_PGID=
 SAGA_ARGS=()
@@ -215,6 +222,9 @@ if $SAGA_RECOVERY; then
   PAYMENT_TRACKED=true
 fi
 start settlement settlement/build/libs/settlement.jar --server.port="$SETTLEMENT_PORT" "${KAFKA_ARGS[@]}"
+if $CAPTURE_STACK; then
+  export TICKETING_REALTIME_QUEUE_ADMISSIONINTERVAL=5s TICKETING_REALTIME_QUEUE_ADMISSIONBATCHSIZE=1
+fi
 start realtime-a realtime/build/libs/realtime.jar --server.port="$REALTIME_PORT"
 start realtime-b realtime/build/libs/realtime.jar --server.port="$REALTIME_B_PORT"
 TICKETING_INGRESS_PROOF= start gateway gateway/build/libs/gateway.jar --server.port="$GATEWAY_PORT" \
@@ -241,18 +251,22 @@ health settlement "$SETTLEMENT_PORT" "${PIDS[3]}"
 health realtime-a "$REALTIME_PORT" "${PIDS[4]}"
 health realtime-b "$REALTIME_B_PORT" "${PIDS[5]}"
 health gateway "$GATEWAY_PORT" "${PIDS[6]}"
-# 관리자 seed: ADMIN은 가입으로 얻을 수 없으므로(ADR 0034) 가입한 회원을 DB에서 승격한다. 앱 코드에는 E2E 전용 경로를 두지 않는다.
-E2E_ADMIN_EMAIL="e2e-admin-$(date +%s)-$RANDOM$RANDOM@example.com"
-E2E_ADMIN_PASSWORD=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')
-export E2E_ADMIN_EMAIL E2E_ADMIN_PASSWORD
-signup_status=$(curl -s -o "$LOG_DIR/admin-seed.log" -w '%{http_code}' -X POST "$GATEWAY_URL/api/v1/members" \
-  -H 'Content-Type: application/json' \
-  -d "{\"email\":\"$E2E_ADMIN_EMAIL\",\"password\":\"$E2E_ADMIN_PASSWORD\",\"name\":\"E2E Admin\",\"role\":\"USER\"}") || signup_status=000
-[[ $signup_status == 201 ]] || { printf '관리자 seed 가입 실패(HTTP %s). 로그: %s/admin-seed.log\n' "$signup_status" "$LOG_DIR" >&2; exit 1; }
-promoted=$(set -a; source .env; set +a
-  docker compose exec -T postgres psql -U "$TICKETING_POSTGRES_USER" -d "$TICKETING_POSTGRES_DB" -v ON_ERROR_STOP=1 -qtA \
-    -c "UPDATE member.member SET role='ADMIN' WHERE email='$E2E_ADMIN_EMAIL' RETURNING 1" 2>> "$LOG_DIR/admin-seed.log") || promoted=
-[[ $promoted == 1 ]] || { printf '관리자 seed 승격 실패. 로그: %s/admin-seed.log\n' "$LOG_DIR" >&2; exit 1; }
+if $CAPTURE_STACK; then
+  GATEWAY_URL="$GATEWAY_URL" ./scripts/dev/seed-demo.sh
+else
+  # 관리자 seed: ADMIN은 가입으로 얻을 수 없으므로(ADR 0034) 가입한 회원을 DB에서 승격한다. 앱 코드에는 E2E 전용 경로를 두지 않는다.
+  E2E_ADMIN_EMAIL="e2e-admin-$(date +%s)-$RANDOM$RANDOM@example.com"
+  E2E_ADMIN_PASSWORD=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')
+  export E2E_ADMIN_EMAIL E2E_ADMIN_PASSWORD
+  signup_status=$(curl -s -o "$LOG_DIR/admin-seed.log" -w '%{http_code}' -X POST "$GATEWAY_URL/api/v1/members" \
+    -H 'Content-Type: application/json' \
+    -d "{\"email\":\"$E2E_ADMIN_EMAIL\",\"password\":\"$E2E_ADMIN_PASSWORD\",\"name\":\"E2E Admin\",\"role\":\"USER\"}") || signup_status=000
+  [[ $signup_status == 201 ]] || { printf '관리자 seed 가입 실패(HTTP %s). 로그: %s/admin-seed.log\n' "$signup_status" "$LOG_DIR" >&2; exit 1; }
+  promoted=$(set -a; source .env; set +a
+    docker compose exec -T postgres psql -U "$TICKETING_POSTGRES_USER" -d "$TICKETING_POSTGRES_DB" -v ON_ERROR_STOP=1 -qtA \
+      -c "UPDATE member.member SET role='ADMIN' WHERE email='$E2E_ADMIN_EMAIL' RETURNING 1" 2>> "$LOG_DIR/admin-seed.log") || promoted=
+  [[ $promoted == 1 ]] || { printf '관리자 seed 승격 실패. 로그: %s/admin-seed.log\n' "$LOG_DIR" >&2; exit 1; }
+fi
 if $WEB; then
   if [[ ! -d web/node_modules ]]; then
     (cd web && pnpm install --frozen-lockfile) > "$LOG_DIR/web.log" 2>&1 || { echo "web 설치 실패: $LOG_DIR/web.log" >&2; exit 1; }
@@ -270,6 +284,11 @@ if $WEB; then
     fi
     sleep 1
   done
+  if $CAPTURE_STACK; then
+    printf '캡처용 웹: %s\n' "$WEB_URL"
+    if ! $KEEP; then wait -n "${PIDS[@]}"; fi
+    exit 0
+  fi
   args=()
   if [[ -n $TEST_PATTERN ]]; then args=(-g "$TEST_PATTERN"); fi
   if (cd web && E2E_WEB_URL="$WEB_URL" E2E_GATEWAY_URL="$GATEWAY_URL" pnpm e2e "${args[@]}") > "$LOG_DIR/web-e2e.log" 2>&1; then

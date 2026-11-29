@@ -62,7 +62,7 @@
 | [0046](0046-attested-client-ip.md) | 비회원 요청의 클라이언트 IP 신뢰 경계 | 수락 |
 | [0047](0047-openapi-codegen-for-bff-boundary.md) | HTTP API 계약을 OpenAPI 스펙으로 추출하고 BFF 경계 zod 스키마를 생성 | 합의 |
 | [0048](0048-ai-dev-workflow-pipeline.md) | Claude Code·Codex 공용 반자율 개발 파이프라인 | 합의 |
-| [0049](0049-ui-redesign-direction.md) | web UI 개편 방향과 디자인 시스템 구성 | 합의 |
+| [0049](0049-ui-redesign-direction.md) | web UI 개편 방향과 디자인 시스템 구성 | 대체됨 (0057) |
 | [0050](0050-poster-storage-minio-presigned.md) | 공연 포스터 저장소와 presigned URL 업로드 | 합의 |
 | [0051](0051-settlement-database-cutover.md) | 정산 전용 DB의 점검 창 전환과 기존 배치 실행 이력 보존 | 합의 |
 | [0052](0052-admin-intervention-states.md) | 관리자 개입 상태: 공연 판매 중지와 회원 이용 정지 | 합의 |
@@ -70,3 +70,4 @@
 | [0054](0054-admin-force-cancel-and-performance-cancel.md) | 관리자 예매 강제 취소와 공연 취소 Saga | 합의 |
 | [0055](0055-operational-alerting-and-async-flow-observability.md) | 운영 알림과 비동기 흐름 관측 | 합의 |
 | [0056](0056-container-images-per-module.md) | 공통 JVM Dockerfile과 web standalone 이미지로 앱별 컨테이너 빌드 | 합의 |
+| [0057](0057-editorial-ui.md) | 오픈석 전 화면의 편집형 디자인 | 합의 |

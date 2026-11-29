@@ -169,7 +169,7 @@ async function Bookings({ searchParams }: { searchParams: SearchParams }) {
                 label: '예매 번호',
                 cell: (booking) => (
                   <Link
-                    className="text-brand underline"
+                    className="inline-flex min-h-11 min-w-11 items-center rounded-control text-brand underline"
                     href={`/admin/bookings/${booking.bookingId}`}
                   >
                     #{booking.bookingId}

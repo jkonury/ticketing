@@ -33,6 +33,15 @@ export default defineConfig({
   },
   projects: [
     {
+      name: 'compact',
+      use: {
+        viewport: { width: 320, height: 720 },
+        deviceScaleFactor: 1,
+        isMobile: true,
+        hasTouch: true,
+      },
+    },
+    {
       name: 'mobile',
       use: {
         viewport: { width: 390, height: 844 },

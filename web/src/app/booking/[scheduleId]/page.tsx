@@ -1,7 +1,8 @@
 import { notFound } from 'next/navigation';
 import { ApiError } from '@/lib/problem';
 import { BookingFlow } from '@/features/booking/booking-flow';
-import { getSchedule, getSeats } from '@/server/api/catalog';
+import { getPerformance, getSchedule, getSeats } from '@/server/api/catalog';
+import { optional } from '@/server/aggregate/section';
 import { requireUser } from '@/server/auth/require-user';
 
 export default async function Page({
@@ -20,5 +21,14 @@ export default async function Page({
     if (error instanceof ApiError && error.status === 404) notFound();
     throw error;
   });
-  return <BookingFlow schedule={schedule} seats={seats} />;
+  const details = await optional(getPerformance(schedule.performanceId));
+  const performance =
+    details.status === 'ok'
+      ? {
+          id: details.data.id,
+          venueName: details.data.venueName,
+          posterUrl: details.data.posterUrl,
+        }
+      : undefined;
+  return <BookingFlow schedule={{ ...schedule, performance }} seats={seats} />;
 }

@@ -4,7 +4,7 @@ import { Card } from '@/components/ui/card';
 
 export default function SignupPage() {
   return (
-    <Page narrow className="md:pt-16">
+    <Page narrow>
       <Card padding="lg">
         <PageHeader title="회원 가입" />
         <AuthForm mode="signup" />
