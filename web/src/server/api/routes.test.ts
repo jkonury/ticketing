@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/problem';
+import { NextRequest } from 'next/server';
+import { proxy } from '@/proxy';
+import { GET as bookingGet } from '@/app/api/bookings/[id]/route';
 import { gateway } from './gateway-client';
 import { createSseTicket } from './member';
 import { POST as ticketPost } from '@/app/api/streams/tickets/route';
@@ -39,6 +42,54 @@ beforeEach(() => {
   });
 });
 describe('브라우저 API', () => {
+  it('예매 상세는 회차 ID와 결제 요청 시각을 전달한다', async () => {
+    const paymentRequestedAt = '2026-01-01T00:00:00Z';
+    vi.mocked(gateway.call).mockResolvedValue({
+      bookingId: 7,
+      scheduleId: 5,
+      status: 'PENDING',
+      paymentRequestedAt,
+      expiresAt: '2026-01-01T00:05:00Z',
+      listAmount: 10000,
+      discountAmount: 0,
+      payableAmount: 10000,
+    });
+
+    const response = await bookingGet(
+      new Request('http://localhost:13000/api/bookings/7'),
+      { params: Promise.resolve({ id: '7' }) },
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      scheduleId: 5,
+      paymentRequestedAt,
+    });
+  });
+
+  it('조회할 수 없는 예매는 결제 페이지와 BFF 상세에서 404로 응답한다', async () => {
+    vi.mocked(gateway.call).mockRejectedValue(
+      new ApiError(404, 'BOOKING_NOT_FOUND'),
+    );
+    const request = new NextRequest(
+      'http://localhost:13000/bookings/7/payment',
+      {
+        headers: { cookie: 'ticketing_session=session-id' },
+      },
+    );
+
+    expect((await proxy(request)).status).toBe(404);
+    const response = await bookingGet(
+      new Request('http://localhost:13000/api/bookings/7'),
+      { params: Promise.resolve({ id: '7' }) },
+    );
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({
+      status: 404,
+      code: 'BOOKING_NOT_FOUND',
+    });
+  });
+
   it('다른 Origin의 변경 요청을 거부한다', async () => {
     const response = await bookingPost(
       request('/api/bookings', {}, 'https://evil.test'),

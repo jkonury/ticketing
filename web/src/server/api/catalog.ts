@@ -49,13 +49,13 @@ export function getPerformances(
     cache: { revalidateSeconds: 30 },
   });
 }
-export function getPerformance(id: number) {
+export function getPerformance(id: number, timeoutMs = 3000) {
   return gateway.call({
     path: `/api/v1/performances/${id}`,
     schema: performanceSchema,
     auth: 'none',
     cache: { revalidateSeconds: 30 },
-    timeoutMs: 3000,
+    timeoutMs,
   });
 }
 export function getSeats(id: number) {
@@ -65,11 +65,12 @@ export function getSeats(id: number) {
     auth: 'none',
   });
 }
-export function getSchedule(id: number) {
+export function getSchedule(id: number, timeoutMs = 3000) {
   return gateway.call({
     path: `/api/v1/schedules/${id}`,
     schema: zScheduleDetail,
     auth: 'none',
+    timeoutMs,
   });
 }
 export function createVenue(body: unknown) {

@@ -37,6 +37,7 @@ export function CouponPanel({
   const [selected, setSelected] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [resumeReservation] = useState(amount.coupon?.state === 'RESERVING');
   const pollGeneration = useRef(0);
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>(
     'loading',
@@ -63,40 +64,50 @@ export function CouponPanel({
       if (!signal.aborted) setLoadState('error');
     }
   }, []);
+  const fail = useCallback(
+    (error: unknown) => {
+      const code = codeOf(error);
+      if (code === 'SESSION_EXPIRED') onSessionExpired();
+      setMessage(couponError(code));
+    },
+    [onSessionExpired],
+  );
+  const pollResult = useCallback(
+    async (generation: number) => {
+      try {
+        for (let attempt = 0; attempt < POLL_MAX_ATTEMPTS; attempt++) {
+          await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
+          if (pollGeneration.current !== generation) return;
+          const next = amountSchema.parse(
+            await call(`/api/bookings/${bookingId}`, 'GET'),
+          );
+          if (pollGeneration.current !== generation) return;
+          onAmount(next);
+          if (next.coupon?.state !== 'RESERVING') return;
+        }
+        setMessage(
+          '쿠폰 적용 결과를 기다리고 있어요. 쿠폰을 해제하고 정가로 결제할 수 있어요.',
+        );
+      } catch (error) {
+        if (pollGeneration.current === generation) fail(error);
+      }
+    },
+    [bookingId, fail, onAmount],
+  );
   const couponPanelRef = useCallback(
     (element: HTMLFieldSetElement | null) => {
       if (!element) return;
       const controller = new AbortController();
       couponLoad.current = controller;
       queueMicrotask(() => void loadCoupons(controller.signal));
-      return () => controller.abort();
+      if (resumeReservation) void pollResult(++pollGeneration.current);
+      return () => {
+        controller.abort();
+        pollGeneration.current++;
+      };
     },
-    [loadCoupons],
+    [loadCoupons, pollResult, resumeReservation],
   );
-  const fail = (error: unknown) => {
-    const code = codeOf(error);
-    if (code === 'SESSION_EXPIRED') onSessionExpired();
-    setMessage(couponError(code));
-  };
-  async function pollResult(generation: number) {
-    try {
-      for (let attempt = 0; attempt < POLL_MAX_ATTEMPTS; attempt++) {
-        await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
-        if (pollGeneration.current !== generation) return;
-        const next = amountSchema.parse(
-          await call(`/api/bookings/${bookingId}`, 'GET'),
-        );
-        if (pollGeneration.current !== generation) return;
-        onAmount(next);
-        if (next.coupon?.state !== 'RESERVING') return;
-      }
-      setMessage(
-        '쿠폰 적용 결과를 기다리고 있어요. 쿠폰을 해제하고 정가로 결제할 수 있어요.',
-      );
-    } catch (error) {
-      if (pollGeneration.current === generation) fail(error);
-    }
-  }
   async function apply() {
     if (!selected) return;
     setBusy(true);
@@ -200,13 +211,13 @@ export function CouponPanel({
             쿠폰 적용
           </Button>
         </div>
-      ) : (
+      ) : !coupon || coupon.state === 'REJECTED' ? (
         <EmptyState
           className="py-6"
           title="사용할 수 있는 쿠폰이 없어요"
           description="정가로 결제할 수 있어요."
         />
-      )}
+      ) : null}
       {coupon && (
         <div>
           <Button

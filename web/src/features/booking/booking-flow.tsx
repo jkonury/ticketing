@@ -1,19 +1,17 @@
 'use client';
 
 import { useCallback, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { Page, PageHeader } from '@/components/layout/page';
 import { formatSeoul } from '@/lib/datetime';
 import {
   call,
   type Admission,
-  type Booking,
   type Schedule,
   type Seat,
 } from './booking-shared';
-import { BookingDone } from './booking-done';
 import { Queue } from './queue';
 import { Seats } from './seats';
-import { Payment } from './payment';
 
 export type { Seat } from './booking-shared';
 
@@ -25,8 +23,7 @@ export function BookingFlow({
   seats: Seat[];
 }) {
   const [admission, setAdmission] = useState<Admission | null>(null);
-  const [booking, setBooking] = useState<Booking | null>(null);
-  const [done, setDone] = useState(false);
+  const router = useRouter();
   const [queueVersion, setQueueVersion] = useState(0);
   const pendingLeave = useRef<{
     scheduleId: number;
@@ -54,37 +51,20 @@ export function BookingFlow({
   );
   const reset = () => {
     setAdmission(null);
-    setBooking(null);
     setQueueVersion((value) => value + 1);
   };
-  if (done && booking) {
-    return (
-      <Page ref={bookingPageRef}>
-        <BookingDone schedule={schedule} booking={booking} />
-      </Page>
-    );
-  }
-
   return (
     <Page ref={bookingPageRef}>
       <PageHeader
         title={schedule.performanceTitle}
         description={formatSeoul(schedule.startsAt)}
       />
-      {booking ? (
-        <div className="stage-enter">
-          <Payment
-            booking={booking}
-            onDone={() => setDone(true)}
-            onReset={reset}
-          />
-        </div>
-      ) : admission ? (
+      {admission ? (
         <Seats
           scheduleId={schedule.id}
           seats={seats}
           admission={admission}
-          onBooking={setBooking}
+          onBooking={(id) => router.push(`/bookings/${id}/payment`)}
           onReset={reset}
         />
       ) : (
