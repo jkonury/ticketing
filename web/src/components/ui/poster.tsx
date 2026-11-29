@@ -39,8 +39,8 @@ export interface PosterProps {
   title: string;
   /** 포스터 이미지가 있으면 생성형 대신 쓴다. */
   imageUrl?: string | null;
-  /** 주변에 동일한 공연명이 있으면 시각 요소로만 표시한다. */
-  decorative?: boolean;
+  /** 주변에 공연명이 있으면 기본 포스터에서 제목을 생략한다. */
+  hideFallbackTitle?: boolean;
   eager?: boolean;
   className?: string;
 }
@@ -49,7 +49,7 @@ export function Poster({
   id,
   title,
   imageUrl,
-  decorative = false,
+  hideFallbackTitle = false,
   eager = false,
   className,
 }: PosterProps) {
@@ -67,7 +67,7 @@ export function Poster({
         // eslint-disable-next-line @next/next/no-img-element -- 객체 저장소 공개 주소는 배포 설정으로 정한다.
         <img
           src={imageUrl}
-          alt={decorative ? '' : title}
+          alt={title}
           loading={eager ? 'eager' : 'lazy'}
           decoding="async"
           className="size-full object-cover"
@@ -80,7 +80,7 @@ export function Poster({
               patterns[(hash >>> 8) % patterns.length],
             )}
           />
-          {!decorative && (
+          {!hideFallbackTitle && (
             <div className="absolute inset-x-0 bottom-0 bg-linear-to-t from-fg/85 to-transparent px-3 pt-8 pb-3">
               <p className="line-clamp-3 text-body font-extrabold break-keep wrap-anywhere text-white">
                 {title}

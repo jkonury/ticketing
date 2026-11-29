@@ -27,7 +27,7 @@ export function PerformanceDetail({ view }: { view: PerformanceDetailView }) {
           id={view.id}
           title={view.title}
           imageUrl={view.posterUrl}
-          decorative
+          hideFallbackTitle
           eager
           className="rounded-card sm:row-span-2"
         />

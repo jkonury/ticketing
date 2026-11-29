@@ -111,7 +111,7 @@ export default async function Home({
                     id={item.id}
                     title={item.title}
                     imageUrl={item.posterUrl}
-                    decorative
+                    hideFallbackTitle
                     className="rounded-card"
                   />
                   <div className="flex flex-col gap-1 pt-3">
