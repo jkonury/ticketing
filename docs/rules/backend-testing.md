@@ -90,4 +90,10 @@ E2E·부하 테스트는 `build`·`check`에 포함되지 않는다. 다른 Grad
   - 스크립트가 실행마다 관리자(ADMIN) 계정을 가입시킨 뒤 DB에서 승격하고, `E2E_ADMIN_EMAIL`·`E2E_ADMIN_PASSWORD`로 전달한다. 앱 코드에는 E2E 전용 경로가 없다.
   - 로그는 `build/e2e/logs/`에 저장한다.
 - 부하 테스트: `scripts/loadtest/run.sh`(k6)와 Gatling(`loadtest/gatling/README.md`). 프로세스는 fake-pg, core, realtime, Gateway, payment(18085)이며 실행마다 `ensure-payment-db.sh`로 `payment_db`를 준비한다. 결과는 `build/loadtest/runs/`에 저장한다. 절차는 [부하 테스트 런북](../performance/loadtest-runbook.md)을 따른다.
-- `main` 대상 PR마다 `.github/workflows/ci.yml`의 `backend E2E` 잡이 실행 ID와 시도 번호가 붙은 Compose 프로젝트에서 `./scripts/e2e/run.sh --saga-recovery`를 실행한다. 성공한 JUnit 결과는 artifact `backend-e2e-results`, 실패 로그와 결과는 `backend-e2e-logs`에서 확인한다. 같은 워크플로의 `web E2E + 화면 캡처` 잡은 `run.sh --web`으로 웹 E2E를 실행한 뒤, `run.sh --capture-stack --keep`으로 시연 스택을 띄워 `pnpm capture`의 결과를 artifact `ui-capture`로 남긴다. 부하 테스트는 별도로 실행한다.
+- CI는 `main` 대상 PR을 열거나 다시 열 때, 커밋을 푸시할 때, 라벨을 붙일 때 실행된다. PR에서는 문서 검사를 항상 실행한다. 나머지 잡은 [CI 워크플로](../../.github/workflows/ci.yml)의 `changes` 잡을 기준으로 선택한다.
+  - 백엔드 모듈, 빌드 설정, 이미지 구성, OpenAPI 계약 변경은 백엔드 검사와 이미지 빌드를 실행한다.
+  - 백엔드 앱 코드와 공통 기동 설정 변경은 두 E2E 잡을 실행한다. 백엔드 E2E 테스트 변경은 백엔드 E2E를, 웹 변경은 웹 검사와 웹 E2E를, 시연 데이터 변경은 웹 E2E를 실행한다. OpenAPI 계약 변경은 웹 검사도 실행한다.
+  - 관측성 설정과 검사 스크립트 변경은 관측성 잡을 실행한다.
+  - PR에 `ci:full` 라벨이 있거나 워크플로 파일이 바뀌면 모든 잡이 실행된다.
+- `main`에 푸시되면 백엔드 검사와 이미지 빌드를 실행해 Gradle 캐시를 갱신한다. 이후 PR 실행에서 이 캐시를 읽는다.
+- `backend E2E` 잡은 실행 ID와 시도 번호가 붙은 Compose 프로젝트에서 `./scripts/e2e/run.sh --saga-recovery`를 실행한다. 성공한 JUnit 결과는 artifact `backend-e2e-results`, 실패 로그와 결과는 `backend-e2e-logs`에서 확인한다. `web E2E + 화면 캡처` 잡은 `run.sh --web`으로 웹 E2E를 실행한 뒤, `run.sh --capture-stack --keep`으로 시연 스택을 띄워 `pnpm capture`의 결과를 artifact `ui-capture`로 남긴다. 부하 테스트는 별도로 실행한다.
