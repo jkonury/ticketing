@@ -119,7 +119,9 @@ export const zBookingDetailResponse = z.object({
   expiresAt: z.iso.datetime({ offset: true }),
   listAmount: z.number(),
   payableAmount: z.number(),
+  paymentRequestedAt: z.iso.datetime({ offset: true }).nullish(),
   performanceTitle: z.string(),
+  scheduleId: z.int(),
   seats: z.array(zBookingSeatResponse),
   startsAt: z.iso.datetime({ offset: true }),
   status: z.string(),
@@ -137,6 +139,8 @@ export const zBookingResponse = z.object({
 export const zBookingSummaryResponse = z.object({
   bookingId: z.int(),
   createdAt: z.iso.datetime({ offset: true }),
+  expiresAt: z.iso.datetime({ offset: true }),
+  paymentRequestedAt: z.iso.datetime({ offset: true }).nullish(),
   performanceId: z.int(),
   performanceTitle: z.string(),
   seatCount: z

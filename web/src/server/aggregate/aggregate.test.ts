@@ -106,6 +106,7 @@ describe('화면 조합', () => {
           seatCount: 1,
           totalAmount: 20,
           createdAt: '시간',
+          expiresAt: '2026-11-12T00:05:00Z',
         },
       ],
       nextCursor: null,

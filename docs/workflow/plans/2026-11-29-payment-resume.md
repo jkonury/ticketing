@@ -46,7 +46,7 @@ approved_at: 2026-11-29T23:50:09+09:00
 
 ### T1. core 예매 응답 필드 추가
 
-- [ ] 완료
+- [x] 완료
 - Blocked by: 없음
 - 변경 범위와 제약: `BookingController`의 `BookingSummaryResponse`에 `expiresAt`·`paymentRequestedAt`, `BookingDetailResponse`에 `scheduleId`·`paymentRequestedAt`을 추가한다. 조회 결과(`BookingSummaryView`, `BookingDetailView`)와 jOOQ 조회에 필요한 컬럼을 더한다. 필드 추가만 하고 기존 필드는 유지한다. 스펙과 BFF 생성 코드를 갱신한다.
 - 테스트 경계와 선례: HTTP 공개 경계. `BookingReadApiIntegrationTests`에 결제 요청 전·후 예매의 새 필드 값을 검증한다.
