@@ -127,7 +127,7 @@ approved_at: 2026-11-29T23:47:24+09:00
 
 ### T4. Gateway 예매 생성의 기간 판정
 
-- [ ] 완료
+- [x] 완료
 - Blocked by: T2
 - 변경 범위와 제약:
   - `AdmissionTokenFilter`의 토큰 경로는 바꾸지 않는다.

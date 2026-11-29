@@ -19,6 +19,7 @@ import org.springframework.web.server.ServerWebExchange
 import reactor.core.publisher.Flux
 import reactor.core.publisher.Mono
 import tools.jackson.databind.json.JsonMapper
+import java.time.Clock
 
 private const val ADMISSION_HEADER = "X-Admission-Token"
 
@@ -28,48 +29,89 @@ class AdmissionTokenFilter(
     private val jsonMapper: JsonMapper,
     private val properties: GatewayProperties,
     private val registry: MeterRegistry,
+    private val clock: Clock,
 ) : GatewayFilter {
     override fun filter(exchange: ServerWebExchange, chain: GatewayFilterChain): Mono<Void> {
         val token = exchange.request.headers.getFirst(ADMISSION_HEADER)?.takeIf { it.isNotBlank() }
-            ?: return exchange.writeProblem(HttpStatus.FORBIDDEN, "ADMISSION_TOKEN_REQUIRED", "입장 토큰이 필요합니다.")
+        val decision = if (token == null) {
+            val requestedAt = clock.millis()
+            validateBody(exchange, chain) { scheduleId -> decideWindow(scheduleId, requestedAt) }
+        } else {
+            validateToken(exchange, chain, token)
+        }
+        return decision.onErrorResume(QueuePolicyReadException::class.java) {
+            exchange.writeProblem(HttpStatus.SERVICE_UNAVAILABLE, "QUEUE_POLICY_UNAVAILABLE", "대기열 정보를 확인할 수 없습니다.")
+        }
+    }
+
+    private fun validateToken(exchange: ServerWebExchange, chain: GatewayFilterChain, token: String): Mono<Void> {
         val memberId = exchange.getAttribute<Long>(GatewayAttributes.MEMBER_ID)
         return redis.opsForHash<String, String>().entries("queue:admission:$token").collectMap({ it.key }, { it.value })
             .timedStage(registry, "admission-redis")
+            .onErrorMap(::QueuePolicyReadException)
             .flatMap { fields ->
-                if (fields["memberId"]?.toLongOrNull() != memberId || memberId == null || fields["scheduleId"]?.toLongOrNull() == null) {
+                val scheduleId = fields["scheduleId"]?.toLongOrNull()
+                if (memberId == null || fields["memberId"]?.toLongOrNull() != memberId || scheduleId == null) {
                     invalidToken(exchange)
                 } else {
-                    validateBody(exchange, chain, fields.getValue("scheduleId").toLong())
+                    validateBody(exchange, chain) { requestedSchedule ->
+                        Mono.just(if (requestedSchedule == scheduleId) AdmissionDecision.ALLOW else AdmissionDecision.INVALID)
+                    }
                 }
             }
     }
 
-    internal fun validateBody(exchange: ServerWebExchange, chain: GatewayFilterChain, scheduleId: Long): Mono<Void> =
-        DataBufferUtils.join(exchange.request.body, properties.bookingBodyMaxBytes)
-            .timedStage(registry, "admission-body")
-            .flatMap { buffer ->
-                val limitedRequest = object : ServerHttpRequestDecorator(exchange.request) {
-                    override fun getBody(): Flux<DataBuffer> = Flux.just(buffer)
+    private fun decideWindow(scheduleId: Long, requestedAt: Long): Mono<AdmissionDecision> =
+        redis.opsForHash<String, String>().multiGet("queue:window:{$scheduleId}", listOf("startsAt", "endsAt"))
+            .map { fields: List<String?> ->
+                val (start, end) = fields
+                if (start == null && end == null) {
+                    AdmissionDecision.ALLOW
+                } else {
+                    val startsAt = start?.toLongOrNull()
+                    val endsAt = end?.toLongOrNull()
+                    check(startsAt != null && endsAt != null && startsAt < endsAt) { "유효하지 않은 대기열 적용 기간입니다." }
+                    if (requestedAt in startsAt until endsAt) AdmissionDecision.REQUIRED else AdmissionDecision.ALLOW
                 }
-                val limitedExchange = exchange.mutate().request(limitedRequest).build()
-                ServerWebExchangeUtils.cacheRequestBody(limitedExchange) { cachedRequest ->
-                    val cached = limitedExchange.getAttribute<DataBuffer>(ServerWebExchangeUtils.CACHED_REQUEST_BODY_ATTR)
-                    val bytes = cached?.let(::readBytes)
-                    val requestedSchedule = bytes?.let(::parseSchedule)
-                    when {
-                        requestedSchedule == null -> invalidBody(exchange)
+            }.timedStage(registry, "admission-window")
+            .onErrorMap(::QueuePolicyReadException)
 
-                        requestedSchedule != scheduleId -> invalidToken(exchange)
+    private fun validateBody(
+        exchange: ServerWebExchange,
+        chain: GatewayFilterChain,
+        decide: (Long) -> Mono<AdmissionDecision>,
+    ): Mono<Void> = DataBufferUtils.join(exchange.request.body, properties.bookingBodyMaxBytes)
+        .timedStage(registry, "admission-body")
+        .flatMap { buffer ->
+            val limitedRequest = object : ServerHttpRequestDecorator(exchange.request) {
+                override fun getBody(): Flux<DataBuffer> = Flux.just(buffer)
+            }
+            val limitedExchange = exchange.mutate().request(limitedRequest).build()
+            ServerWebExchangeUtils.cacheRequestBody(limitedExchange) { cachedRequest ->
+                val cached = limitedExchange.getAttribute<DataBuffer>(ServerWebExchangeUtils.CACHED_REQUEST_BODY_ATTR)
+                val bytes = cached?.let(::readBytes)
+                val requestedSchedule = bytes?.let(::parseSchedule)
+                if (requestedSchedule == null) {
+                    invalidBody(exchange).thenReturn(false)
+                } else {
+                    decide(requestedSchedule).flatMap { decision ->
+                        when (decision) {
+                            AdmissionDecision.REQUIRED ->
+                                exchange.writeProblem(HttpStatus.FORBIDDEN, "ADMISSION_TOKEN_REQUIRED", "입장 토큰이 필요합니다.")
 
-                        else -> {
-                            val request = cachedRequest.mutate().headers { it.remove(ADMISSION_HEADER) }.build()
-                            chain.filter(limitedExchange.mutate().request(request).build())
+                            AdmissionDecision.INVALID -> invalidToken(exchange)
+
+                            AdmissionDecision.ALLOW -> {
+                                val request = cachedRequest.mutate().headers { it.remove(ADMISSION_HEADER) }.build()
+                                chain.filter(limitedExchange.mutate().request(request).build())
+                            }
                         }
                     }.thenReturn(true)
                 }
-            }.switchIfEmpty(Mono.defer { invalidBody(exchange).thenReturn(false) })
-            .onErrorResume(DataBufferLimitException::class.java) { invalidBody(exchange).thenReturn(false) }
-            .then()
+            }
+        }.switchIfEmpty(Mono.defer { invalidBody(exchange).thenReturn(false) })
+        .onErrorResume(DataBufferLimitException::class.java) { invalidBody(exchange).thenReturn(false) }
+        .then()
 
     private fun parseSchedule(bytes: ByteArray): Long? = admissionSchedule(jsonMapper, bytes)
 
@@ -79,6 +121,10 @@ class AdmissionTokenFilter(
     private fun invalidBody(exchange: ServerWebExchange): Mono<Void> =
         exchange.writeProblem(HttpStatus.BAD_REQUEST, "INVALID_REQUEST_BODY", "유효하지 않은 요청 본문입니다.")
 }
+
+private enum class AdmissionDecision { ALLOW, REQUIRED, INVALID }
+
+private class QueuePolicyReadException(cause: Throwable) : RuntimeException(cause)
 
 // readPosition을 옮기지 않도록 readableByteBuffers로 복사해, 뒤 필터가 같은 버퍼를 다시 읽을 수 있게 한다.
 private fun readBytes(buffer: DataBuffer): ByteArray {

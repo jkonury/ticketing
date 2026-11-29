@@ -57,6 +57,12 @@ abstract class GatewayIntegrationTestSupport(protected val baseClient: WebTestCl
         settlement.clear()
     }
 
+    protected fun redisCommand(vararg arguments: String): String {
+        val result = TestInfrastructure.redis.execInContainer("redis-cli", *arguments)
+        check(result.exitCode == 0) { result.stderr }
+        return result.stdout.trim()
+    }
+
     protected fun token(
         subject: String = "42",
         expiresAt: Instant = Instant.now().plusSeconds(300),

@@ -2,9 +2,14 @@ package io.github.ticketing.gateway
 
 import org.springframework.boot.autoconfigure.SpringBootApplication
 import org.springframework.boot.runApplication
+import org.springframework.context.annotation.Bean
+import java.time.Clock
 
 @SpringBootApplication
-class GatewayApplication
+class GatewayApplication {
+    @Bean
+    fun clock(): Clock = Clock.systemUTC()
+}
 
 fun main(args: Array<String>) {
     runApplication<GatewayApplication>(*args)
