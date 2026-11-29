@@ -22,8 +22,8 @@ export function PerformanceDetail({ view }: { view: PerformanceDetailView }) {
         공연 목록
       </Link>
 
-      <div className="grid items-start gap-section lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
-        <div className="detail-hero stage-enter relative isolate grid overflow-hidden rounded-card p-4 sm:p-8 grid-cols-[clamp(5rem,24vw,8rem)_minmax(0,1fr)] items-start gap-x-4 gap-y-4 sm:grid-cols-[12rem_minmax(0,1fr)] sm:gap-x-8 sm:gap-y-3">
+      <div className="grid items-start gap-section lg:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)]">
+        <div className="detail-hero stage-enter relative isolate grid overflow-hidden rounded-card p-4 sm:p-8 grid-cols-[clamp(5rem,24vw,8rem)_minmax(0,1fr)] items-start gap-x-4 gap-y-4 sm:grid-cols-[12rem_minmax(0,1fr)] sm:gap-x-8 sm:gap-y-3 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:gap-y-5 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 -z-10 hidden overflow-hidden opacity-15 blur-3xl lg:block"
@@ -42,15 +42,15 @@ export function PerformanceDetail({ view }: { view: PerformanceDetailView }) {
             imageUrl={view.posterUrl}
             hideFallbackTitle
             eager
-            className="rounded-card sm:row-span-2"
+            className="rounded-card sm:row-span-2 lg:row-span-1"
           />
-          <div className="self-center sm:self-end">
+          <div className="self-center sm:self-end lg:self-center">
             {view.genre && (
               <p className="mb-2 text-caption font-bold text-brand">
                 {genreLabels[view.genre]}
               </p>
             )}
-            <h1 className="text-[clamp(1.5rem,5vw,var(--text-display))] leading-[1.12] font-extrabold tracking-tight break-keep wrap-anywhere">
+            <h1 className="text-[clamp(1.5rem,5vw,var(--text-display))] leading-[1.12] font-extrabold tracking-tight break-keep wrap-anywhere lg:text-[clamp(2rem,3vw,3rem)]">
               {view.title}
             </h1>
             <p className="mt-3 flex items-start gap-1.5 text-caption break-keep wrap-anywhere text-fg-muted sm:text-body">
@@ -58,7 +58,7 @@ export function PerformanceDetail({ view }: { view: PerformanceDetailView }) {
               {view.venue.name}
             </p>
           </div>
-          <div className="col-span-2 min-w-0 max-w-prose self-start sm:col-span-1">
+          <div className="col-span-2 min-w-0 max-w-prose self-start sm:col-span-1 lg:col-span-2">
             <p className="text-body leading-relaxed break-keep wrap-anywhere whitespace-pre-line">
               {view.description}
             </p>
@@ -76,77 +76,77 @@ export function PerformanceDetail({ view }: { view: PerformanceDetailView }) {
           </div>
         </div>
 
-        <section
-          aria-labelledby="schedules-title"
-          className="rounded-card border border-brand-line bg-brand-soft/40 p-4 md:p-6 lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1"
-        >
-          <h2 id="schedules-title" className="mb-4 text-heading font-bold">
-            예매 회차
-          </h2>
-          {view.schedules.length === 0 ? (
-            <EmptyState title="예매할 수 있는 회차가 없어요" />
-          ) : (
-            <ul className="m-0 grid list-none gap-2 p-0">
-              {view.schedules.map((schedule) => {
-                const available =
-                  view.availability.status === 'ok'
-                    ? view.availability.data.find(
-                        (item) => item.scheduleId === schedule.id,
-                      )
-                    : undefined;
-                return (
-                  <li key={schedule.id}>
-                    <Card className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-                      <div>
-                        <time
-                          dateTime={schedule.startsAt}
-                          className="font-bold tabular-nums"
-                        >
-                          {formatSeoul(schedule.startsAt)}
-                        </time>
-                        {available?.availableSeats === 0 ? (
-                          <Badge tone="danger" className="mt-1 w-fit">
-                            매진
-                          </Badge>
-                        ) : (
-                          <p className="mt-1 text-caption text-fg-muted tabular-nums">
-                            {available
-                              ? `잔여 좌석 ${available.availableSeats} / ${available.totalSeats}`
-                              : '잔여 좌석 확인 불가'}
-                          </p>
-                        )}
-                      </div>
-                      {available?.availableSeats === 0 ? (
-                        <Button disabled className="max-[374px]:w-full">
-                          예매하기
-                        </Button>
-                      ) : (
-                        <Link
-                          className={`${buttonClassName()} max-[374px]:w-full`}
-                          href={`/booking/${schedule.id}`}
-                        >
-                          예매하기
-                        </Link>
-                      )}
-                    </Card>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
-
-        {view.prices.length > 0 && (
-          <section aria-labelledby="prices-title">
-            <h2 id="prices-title" className="mb-4 text-heading font-bold">
-              좌석 가격
+        <div className="grid min-w-0 gap-section lg:sticky lg:top-24 lg:gap-5">
+          <section
+            aria-labelledby="schedules-title"
+            className="rounded-card border border-brand-line bg-brand-soft/40 p-4 md:p-6"
+          >
+            <h2 id="schedules-title" className="mb-4 text-heading font-bold">
+              예매 회차
             </h2>
-            <Card padding="none">
-              <ul className="m-0 list-none divide-y divide-line p-0">
+            {view.schedules.length === 0 ? (
+              <EmptyState title="예매할 수 있는 회차가 없어요" />
+            ) : (
+              <ul className="m-0 grid list-none gap-2 p-0">
+                {view.schedules.map((schedule) => {
+                  const available =
+                    view.availability.status === 'ok'
+                      ? view.availability.data.find(
+                          (item) => item.scheduleId === schedule.id,
+                        )
+                      : undefined;
+                  return (
+                    <li key={schedule.id}>
+                      <Card className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 lg:gap-x-3">
+                        <div>
+                          <time
+                            dateTime={schedule.startsAt}
+                            className="font-bold tabular-nums"
+                          >
+                            {formatSeoul(schedule.startsAt)}
+                          </time>
+                          {available?.availableSeats === 0 ? (
+                            <Badge tone="danger" className="mt-1 w-fit">
+                              매진
+                            </Badge>
+                          ) : (
+                            <p className="mt-1 text-caption text-fg-muted tabular-nums">
+                              {available
+                                ? `잔여 좌석 ${available.availableSeats} / ${available.totalSeats}`
+                                : '잔여 좌석 확인 불가'}
+                            </p>
+                          )}
+                        </div>
+                        {available?.availableSeats === 0 ? (
+                          <Button disabled className="max-[374px]:w-full">
+                            예매하기
+                          </Button>
+                        ) : (
+                          <Link
+                            className={`${buttonClassName()} max-[374px]:w-full`}
+                            href={`/booking/${schedule.id}`}
+                          >
+                            예매하기
+                          </Link>
+                        )}
+                      </Card>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+
+          {view.prices.length > 0 && (
+            <section aria-labelledby="prices-title">
+              <h2 id="prices-title" className="mb-3 text-heading font-bold">
+                좌석 가격
+              </h2>
+              <ul className="m-0 grid list-none grid-cols-2 gap-2 p-0 sm:grid-cols-4 lg:grid-cols-2">
                 {view.prices.map((price) => (
                   <li
                     key={price.grade}
-                    className="flex items-center justify-between gap-4 px-4 py-3"
+                    className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2 rounded-pill border border-line bg-surface px-3 py-1.5 text-caption wrap-anywhere"
                   >
                     <span className="text-fg-muted">{price.grade}</span>
                     <span className="font-bold tabular-nums">
@@ -155,9 +155,9 @@ export function PerformanceDetail({ view }: { view: PerformanceDetailView }) {
                   </li>
                 ))}
               </ul>
-            </Card>
-          </section>
-        )}
+            </section>
+          )}
+        </div>
       </div>
     </Page>
   );
