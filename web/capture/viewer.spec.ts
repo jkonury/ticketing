@@ -81,8 +81,8 @@ test('관람객 화면과 예매 흐름', async ({ browser }, testInfo) => {
     await capture(page, testInfo, '13-payment', {
       visual: {
         mask: [
-          page.locator('main h1'),
-          page.locator('main h1 + p'),
+          page.locator('main h1:visible'),
+          page.locator('main h1 + p:visible'),
           page.getByRole('region', { name: '남은 선점 시간' }),
           page.getByRole('region', { name: '선택한 좌석' }),
           page.getByTestId('payable-amount'),
