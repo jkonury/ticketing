@@ -33,10 +33,10 @@ export function PerformanceCard({
         id={item.id}
         title={item.title}
         imageUrl={item.posterUrl}
-        hideFallbackTitle
+        typographicGenre={item.genre ?? null}
         eager={featured}
         className={
-          featured ? 'h-full min-h-44 self-stretch sm:max-h-78' : undefined
+          featured ? 'min-h-44 sm:min-h-78 sm:before:hidden' : undefined
         }
       />
       <div

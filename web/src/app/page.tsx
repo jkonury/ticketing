@@ -37,6 +37,9 @@ export default async function Home({
         page.items.find((item) => item.firstStartsAt) ??
         page.items[0])
       : undefined;
+  const items = featured
+    ? page.items.filter((item) => item.id !== featured.id)
+    : page.items;
 
   return (
     <Page className="pt-4 md:pt-6">
@@ -117,7 +120,7 @@ export default async function Home({
             </Link>
           ))}
         </nav>
-        {page.items.length === 0 ? (
+        {page.items.length === 0 && (
           <EmptyState
             title={
               genre
@@ -125,9 +128,10 @@ export default async function Home({
                 : '등록된 공연이 없어요'
             }
           />
-        ) : (
-          <ul className="m-0 grid list-none grid-cols-2 gap-3 p-0 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
-            {page.items.map((item) => (
+        )}
+        {items.length > 0 && (
+          <ul className="m-0 grid list-none grid-cols-2 gap-3 p-0 sm:grid-cols-3 sm:gap-5">
+            {items.map((item) => (
               <li key={item.id} className="min-w-0">
                 <PerformanceCard item={item} />
               </li>

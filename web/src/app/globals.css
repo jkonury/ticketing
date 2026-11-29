@@ -199,6 +199,72 @@
     );
   }
 
+  .poster-art-curtain {
+    background-image:
+      radial-gradient(
+        ellipse at 50% 12%,
+        rgb(255 255 255 / 0.45),
+        transparent 55%
+      ),
+      repeating-linear-gradient(
+        90deg,
+        transparent 0 7%,
+        rgb(255 255 255 / 0.18) 10%,
+        transparent 15%
+      );
+  }
+
+  .poster-art-grid {
+    background-image:
+      linear-gradient(rgb(255 255 255 / 0.2) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(255 255 255 / 0.2) 1px, transparent 1px),
+      radial-gradient(
+        ellipse at 68% 32%,
+        rgb(255 255 255 / 0.55),
+        transparent 60%
+      );
+    background-size:
+      12.5% 12.5%,
+      12.5% 12.5%,
+      100% 100%;
+  }
+
+  .poster-type {
+    container-type: inline-size;
+  }
+
+  .poster-type::before,
+  .poster-type > div {
+    grid-area: 1 / 1;
+  }
+
+  .poster-type::before {
+    aspect-ratio: 3 / 4;
+    content: '';
+  }
+
+  .poster-type:has(> img) > div {
+    position: absolute;
+    inset: 0;
+  }
+
+  .poster-type-title {
+    padding: 0.9em 0.65em 0.65em;
+    background: linear-gradient(
+      to top,
+      var(--color-fg),
+      rgb(20 26 51 / 0.72) 68%,
+      transparent
+    );
+    font-size: clamp(1rem, 11cqi, 2.75rem);
+    line-height: 1.12;
+    letter-spacing: -0.035em;
+  }
+
+  .poster-type > img {
+    background-color: inherit;
+  }
+
   .poster-initial {
     position: absolute;
     inset: 0;
