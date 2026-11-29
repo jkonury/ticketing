@@ -30,7 +30,7 @@ export function Seats({
 }: {
   scheduleId: number;
   seats: Seat[];
-  admission: Admission;
+  admission: Admission | null;
   onBooking: (booking: Booking) => void;
   onReset: () => void;
 }) {
@@ -121,7 +121,7 @@ export function Seats({
           await call('/api/bookings', 'POST', {
             scheduleId,
             seatIds: selected,
-            admissionToken: admission.admissionToken,
+            admissionToken: admission?.admissionToken,
             idempotencyKey: key.current,
           }),
         ),

@@ -8,8 +8,57 @@ export const zQueueResponse = z.object({
   admissionToken: z.string().nullish(),
   expiresAt: z.iso.datetime({ offset: true }).nullish(),
   position: z.int().nullish(),
-  status: z.enum(['WAITING', 'ADMITTED']),
+  status: z.enum(['WAITING', 'ADMITTED', 'NOT_REQUIRED']),
 });
+
+export const zQueueWindow = z.object({
+  endsAt: z.iso.datetime({ offset: true }),
+  startsAt: z.iso.datetime({ offset: true }),
+});
+
+export const zDeleteHeaders = z.object({
+  'X-Member-Id': z.string().optional(),
+  'X-Member-Role': z.string().optional(),
+});
+
+export const zDeletePath = z.object({
+  scheduleId: z.int(),
+});
+
+/**
+ * No Content
+ */
+export const zDeleteResponse = z.void();
+
+export const zGetHeaders = z.object({
+  'X-Member-Id': z.string().optional(),
+  'X-Member-Role': z.string().optional(),
+});
+
+export const zGetPath = z.object({
+  scheduleId: z.int(),
+});
+
+/**
+ * OK
+ */
+export const zGetResponse = zQueueWindow;
+
+export const zPutBody = zQueueWindow;
+
+export const zPutHeaders = z.object({
+  'X-Member-Id': z.string().optional(),
+  'X-Member-Role': z.string().optional(),
+});
+
+export const zPutPath = z.object({
+  scheduleId: z.int(),
+});
+
+/**
+ * OK
+ */
+export const zPutResponse = zQueueWindow;
 
 export const zEnterHeaders = z.object({
   'X-Member-Id': z.string().optional(),

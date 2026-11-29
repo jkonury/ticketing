@@ -29,7 +29,7 @@ export const admissionSchema = z.object({
   expiresAt: z.string(),
 });
 export const queueSchema = z.object({
-  status: z.enum(['WAITING', 'ADMITTED']),
+  status: z.enum(['WAITING', 'ADMITTED', 'NOT_REQUIRED']),
   position: z.number().nullish(),
   admissionToken: z.string().nullish(),
   expiresAt: z.string().nullish(),

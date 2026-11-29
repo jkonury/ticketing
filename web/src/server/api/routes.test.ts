@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/problem';
-import { gateway } from './gateway-client';
+import { createGatewayClient, gateway } from './gateway-client';
 import { createSseTicket } from './member';
 import { POST as ticketPost } from '@/app/api/streams/tickets/route';
 import { POST as claimPost } from '@/app/api/coupons/[definitionId]/claims/route';
@@ -90,6 +90,56 @@ describe('브라우저 API', () => {
         body: { scheduleId: 1, seatIds: [2] },
       }),
     );
+  });
+  it('입장 토큰 없이 예매를 생성할 때 Gateway에 토큰 헤더를 보내지 않는다', async () => {
+    const fetcher = vi.fn<typeof fetch>(async () =>
+      Response.json(
+        {
+          bookingId: 1,
+          status: 'PENDING',
+          totalAmount: 1,
+          expiresAt: '2026-12-01T00:00:00Z',
+          seats: [],
+        },
+        { status: 201 },
+      ),
+    );
+    const client = createGatewayClient({
+      fetch: fetcher,
+      baseUrl: 'http://gateway.test',
+      clock: () => 0,
+      sessionId: async () => 'session',
+      sessions: {
+        get: async () => ({
+          memberId: 1,
+          name: '예매자',
+          role: 'USER',
+          accessToken: 'access',
+          refreshToken: 'refresh',
+          accessExpiresAt: 60000,
+        }),
+        create: vi.fn(),
+        update: vi.fn(),
+        destroy: vi.fn(),
+        tryLock: vi.fn(),
+        unlock: vi.fn(),
+      },
+    });
+    vi.mocked(gateway.call).mockImplementation(client.call);
+
+    const result = await bookingPost(
+      request('/api/bookings', {
+        scheduleId: 1,
+        seatIds: [2],
+        idempotencyKey: 'key',
+      }),
+    );
+
+    expect(result.status).toBe(200);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    const outgoing = new Headers(fetcher.mock.calls[0][1]?.headers);
+    expect(outgoing.has('X-Admission-Token')).toBe(false);
+    expect(outgoing.get('Idempotency-Key')).toBe('key');
   });
   it('백엔드 detail을 노출하지 않고 좌석 충돌 ID만 전달한다', async () => {
     vi.mocked(gateway.call).mockRejectedValue(

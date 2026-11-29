@@ -179,7 +179,7 @@ approved_at: 2026-11-29T23:47:24+09:00
 
 ### T6. web 예매 흐름의 대기열 생략
 
-- [ ] 완료
+- [x] 완료
 - Blocked by: T3
 - 변경 범위와 제약:
   - `pnpm --dir web run api:generate`로 realtime 스키마를 다시 생성한다.
