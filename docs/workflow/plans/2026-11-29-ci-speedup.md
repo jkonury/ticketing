@@ -57,7 +57,7 @@ approved_at: 2026-11-29T22:20:26+09:00
 
 ### T2. Web E2E 잡을 ci.yml로 이전
 
-- [ ] 완료
+- [x] 완료
 - Blocked by: T1
 - 변경 범위와 제약
   - `web-e2e.yml`의 `web-e2e` 잡을 단계 그대로 `ci.yml`로 옮기고 `web-e2e.yml`을 지운다.
