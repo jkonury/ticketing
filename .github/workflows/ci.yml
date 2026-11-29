@@ -43,6 +43,7 @@ jobs:
                 - '{build.gradle*,settings.gradle*,gradle.properties,gradlew,gradlew.bat}'
                 - 'compose*.yaml'
                 - '.env.example'
+                - 'deploy/postgres/init/**'
               - 'scripts/image/**'
               - 'scripts/agent/test/gradle-lock.sh'
               - '.dockerignore'
@@ -51,6 +52,7 @@ jobs:
               - '{common,contract,core*,payment*,settlement*,realtime,gateway,fake-pg,e2e,loadtest/gatling}/src/main/**'
               - *build
               - 'scripts/{db,e2e}/**'
+              - 'deploy/object-storage/**'
             e2e-tests:
               - 'e2e/**'
             web:
