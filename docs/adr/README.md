@@ -71,3 +71,4 @@
 | [0055](0055-operational-alerting-and-async-flow-observability.md) | 운영 알림과 비동기 흐름 관측 | 합의 |
 | [0056](0056-container-images-per-module.md) | 공통 JVM Dockerfile과 web standalone 이미지로 앱별 컨테이너 빌드 | 합의 |
 | [0057](0057-editorial-ui.md) | 오픈석 전 화면의 편집형 디자인 | 합의 |
+| [0058](0058-schedule-queue-window.md) | 회차별 대기열 적용 기간과 realtime 소유 정책 | 합의 |

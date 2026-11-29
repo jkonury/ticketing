@@ -10,6 +10,12 @@
 3. 차례가 되면 **짧은 수명의 입장 토큰**을 발급한다.
 4. Gateway가 예매 API 요청에서 입장 토큰을 검증한다. 코어는 관여하지 않는다.
 
+대기열 적용 기간(구현 예정, [ADR 0058](../adr/0058-schedule-queue-window.md)):
+
+- 대기열은 플랫폼 관리자가 회차마다 지정한 대기열 적용 기간에만 적용한다. 정책은 realtime이 Redis에 소유하며, 정책이 없는 회차와 기간 밖에서는 입장 토큰 없이 예매를 생성한다. 아래 규칙 중 입장 토큰을 요구하는 부분은 구현 후 이 범위로 좁힌다.
+- Gateway는 토큰이 없는 예매 생성에서 본문의 회차로 기간을 조회하고, 기간 안이면 403 `ADMISSION_TOKEN_REQUIRED`, 조회 실패면 503으로 응답한다. 토큰이 있으면 기간과 관계없이 기존대로 검증한다.
+- 기간이 끝나도 남은 대기자는 계속 입장시키고, 기간 밖의 신규 등록에는 미적용 상태로 응답한다. 관리 API는 realtime의 `/api/v1/admin/queues/{scheduleId}/window`이며 Gateway가 역할 헤더를 전달한다.
+
 Gateway 규칙 ([ADR 0020](../adr/0020-gateway-verification-contracts.md)):
 
 - `/api/v1/queues/**`와 `/api/v1/streams/**`는 각각 `realtime-queues`, `realtime-streams` 라우트로 realtime에 전달한다. `POST /api/v1/bookings`는 `core-bookings-create`, `POST /api/v1/coupons/*/claims`는 `core-coupon-claims`(로그인 필수, 입장 토큰 없음), 그 밖의 `/api/v1/**`는 `core-api` 라우트로 core에 전달한다.
