@@ -69,3 +69,4 @@
 | [0053](0053-poster-storage-rustfs.md) | 개발·CI 포스터 저장소의 RustFS 전환과 벤더 중립 설정 이름 | 합의 |
 | [0054](0054-admin-force-cancel-and-performance-cancel.md) | 관리자 예매 강제 취소와 공연 취소 Saga | 합의 |
 | [0055](0055-operational-alerting-and-async-flow-observability.md) | 운영 알림과 비동기 흐름 관측 | 합의 |
+| [0056](0056-container-images-per-module.md) | 공통 JVM Dockerfile과 web standalone 이미지로 앱별 컨테이너 빌드 | 합의 |

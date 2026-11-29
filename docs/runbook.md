@@ -61,6 +61,41 @@ docker compose down -v              # 종료 + PostgreSQL 볼륨 삭제 (데이�
 4. 기존 포스터를 보존해야 하면 DB를 초기화하지 않는다. 같은 Compose 프로젝트에서 이전 Compose 설정으로 `minio` 서비스만 별도 포트에 띄워 `minio-data` 볼륨을 읽는다. S3 클라이언트로 양쪽 엔드포인트에 접속해 `posters/` 객체를 RustFS의 포스터 버킷에 복사한다. DB가 참조하는 객체 키와 원래 `Content-Type`을 유지한다. 복사가 끝나면 이전 서비스를 종료한다.
 5. 화면에서 포스터가 정상 표시되고 롤백이 필요 없어진 뒤 `docker volume ls --filter label=com.docker.compose.volume=minio-data`로 기존 프로젝트의 볼륨 이름을 확인하고 `docker volume rm <볼륨 이름>`으로 해당 볼륨만 직접 삭제한다. [ADR 0053](./adr/0053-poster-storage-rustfs.md)
 
+### 2.2 컨테이너 이미지로 기동
+
+저장소 루트에서 JDK 25, Docker Compose와 Buildx를 사용한다. `.env.example`을 참고해 `.env`를 준비하고 DB·JWT·웹훅 비밀을 로컬 값으로 설정한다.
+
+```bash
+./scripts/image/build.sh                    # JVM 앱 9개와 web
+./scripts/image/build.sh core web           # 지정한 앱만 갱신
+./scripts/image/smoke.sh
+```
+
+스모크는 임시 Compose 프로젝트에서 상시 앱 7개의 healthcheck를 기다린다. Gateway 공연 목록의 HTTP 200과 Batch 3종의 `COMPLETED`를 확인한 뒤 해당 프로젝트의 컨테이너와 볼륨을 정리한다. 실패하면 앱 로그가 출력된다.
+
+스택을 계속 띄워 두거나 Batch를 개별 실행하려면 다음 명령을 사용한다. 오버레이의 기본 프로젝트 이름은 `ticketing-apps`다. Gateway와 web의 루프백 포트는 각각 28000, 23000이며 `TICKETING_IMAGE_GATEWAY_PORT`, `TICKETING_IMAGE_WEB_PORT`로 바꿀 수 있다. 브라우저에서 web은 `http://localhost:23000`으로 접속한다.
+
+```bash
+apps=(docker compose -p ticketing-apps -f compose.yaml -f compose.apps.yaml)
+"${apps[@]}" up -d --wait
+curl -fsS http://localhost:28000/api/v1/performances
+
+target_date=$(TZ=Asia/Seoul date +%F)
+run_id=$(date +%s)
+"${apps[@]}" run --rm core-batch \
+  --spring.batch.job.name=expirePendingBookingsJob "run.id=$run_id,java.lang.Long"
+"${apps[@]}" run --rm payment-batch \
+  --spring.batch.job.name=paymentReconciliationJob \
+  "targetDate=$target_date" "run.id=$run_id,java.lang.Long"
+"${apps[@]}" run --rm settlement-batch \
+  --spring.batch.job.name=dailySettlementJob \
+  "targetDate=$target_date" "run.id=$run_id,java.lang.Long"
+
+"${apps[@]}" down
+```
+
+포스터 클라이언트의 서버 측 연결은 Compose 내부 S3 주소를 쓴다. 브라우저에서 포스터를 직접 PUT·GET하려면 브라우저가 접근할 수 있는 S3 주소를 준비해 `TICKETING_POSTER_UPLOAD_ENDPOINT`와 `TICKETING_POSTER_PUBLIC_BASE_URL`을 설정한다.
+
 ## 3. 장애 진단
 
 ### 3.1 앱이 뜨지 않는다

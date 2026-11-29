@@ -45,7 +45,7 @@ AI 개발 워크플로 작업은 별도 트랙 [workflow/roadmap.md](./workflow/
 - [x] 예매–결제 Saga 정리 (보상 흐름 재검증, 쿠폰 보상(예약 해제·사용 확정) 포함) ([검증 결과](./workflow/plans/2026-11-27-m6-booking-payment-saga.md#검증-결과))
 - [x] 인증 구조 재검토 (Spring Authorization Server 도입 여부): M6에서는 유지, SAS는 후속 (ADR 0041)
 - [x] 운영 알림과 비동기 흐름 관측: settlement 수집, kafka-exporter, Batch 상태 지표, 알림 규칙·Alertmanager, 운영 Overview·Load Test 대시보드 분리 ([ADR 0055](./adr/0055-operational-alerting-and-async-flow-observability.md))
-- [ ] 컨테이너 이미지 빌드
+- [x] 컨테이너 이미지 빌드 ([실행 계획](./workflow/plans/2026-11-29-container-images.md), [ADR 0056](./adr/0056-container-images-per-module.md))
 - [ ] k8s 매니페스트: Deployment, Service, Ingress, Batch는 CronJob
 - [ ] 실시간 앱 수평 확장(HPA) 검증
 
@@ -65,7 +65,7 @@ AI 개발 워크플로 작업은 별도 트랙 [workflow/roadmap.md](./workflow/
 
 ### 우선 처리 순서 (성능 항목 제외, 2026-11-28 정리)
 
-도입 조건을 충족한 항목을 처리 순서대로 적는다. M6 잔여 작업(컨테이너 이미지, k8s 매니페스트, HPA)과 함께 진행한다.
+도입 조건을 충족한 항목을 처리 순서대로 적는다. M6 잔여 작업(k8s 매니페스트, HPA)과 함께 진행한다.
 
 | 순서 | 항목 | 도입 시점 |
 |---|---|---|
