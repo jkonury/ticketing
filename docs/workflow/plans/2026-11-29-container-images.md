@@ -81,10 +81,11 @@ approved_at: 2026-11-29T13:23:51+09:00
 
 ### T4. 검사 연결과 CI
 
-- [ ] 완료
+- [x] 완료
 - Blocked by: T1, T2, T3
 - 변경 범위와 제약: `scripts/image/check.sh`는 Docker 데몬 없이도 가능한 정적 검사다. `docker compose -f compose.yaml -f compose.apps.yaml config -q`, `docker buildx build --check`로 두 Dockerfile 린트, `bash -n scripts/image/*.sh`를 실행한다. `verify-changed.sh`에 `docker/*|compose.apps.yaml|scripts/image/*|.dockerignore` 변경 분기를 추가해 `check.sh`를 실행하게 하고(`observability` 분기 선례), `--dry-run`이 고른 검사에 나타나게 한다. CI에는 `images` 잡을 추가해 `./scripts/image/check.sh`와 `./scripts/image/build.sh`(전체)를 실행한다. 스모크는 CI에 넣지 않는다. 잡은 `backend`의 Gradle 설정과 캐시 방식을 따른다.
 - 테스트 경계와 선례: `verify-changed.sh --dry-run`의 선택 결과와 CI 워크플로 문법이 경계다. 선례는 `observability` 분기와 잡, `scripts/observability/check.sh`다.
+- 구현 기록: Shell·Compose 검사는 Docker 데몬 없이 실행된다. `docker buildx build --check`는 BuildKit 연결이 필요해 Docker에 연결 가능한 환경에서 실행한다.
 - AC:
 
   ```bash
@@ -97,7 +98,7 @@ approved_at: 2026-11-29T13:23:51+09:00
 
 - [ ] 완료
 - Blocked by: T3, T4
-- 변경 범위와 제약: [ADR 템플릿](../../templates/adr.md)으로 `docs/adr/0056-container-images-per-module.md`를 쓰고 `docs/adr/README.md` 목록에 추가한다. ADR에는 검토한 대안(모듈별 Dockerfile 복제, Buildpacks `bootBuildImage`, Jib), 하나의 파라미터화 Dockerfile을 고른 이유, 호스트 빌드 jar 사용, 푸시 보류를 쓴다. `docs/architecture.md`에 이미지 구성과 Compose 오버레이를 반영하고, `docs/runbook.md`에 이미지 빌드·스모크·Batch 일회성 실행 절차를 추가한다. `docs/plans/m6-msa.md`의 "Dockerfile이 없다" 문구와 6단계를 현재 사실로 고치고 6단계를 완료로 표시한다. `docs/roadmap.md`의 "컨테이너 이미지 빌드"를 체크하고 이 계획을 링크한다. 설계와 달라진 점이 있으면 계획 본문도 고친다.
+- 변경 범위와 제약: [ADR 템플릿](../../templates/adr.md)으로 `0056-container-images-per-module.md`를 쓰고 `docs/adr/README.md` 목록에 추가한다. ADR에는 검토한 대안(모듈별 Dockerfile 복제, Buildpacks `bootBuildImage`, Jib), 하나의 파라미터화 Dockerfile을 고른 이유, 호스트 빌드 jar 사용, 푸시 보류를 쓴다. `docs/architecture.md`에 이미지 구성과 Compose 오버레이를 반영하고, `docs/runbook.md`에 이미지 빌드·스모크·Batch 일회성 실행 절차를 추가한다. `docs/plans/m6-msa.md`의 "Dockerfile이 없다" 문구와 6단계를 현재 사실로 고치고 6단계를 완료로 표시한다. `docs/roadmap.md`의 "컨테이너 이미지 빌드"를 체크하고 이 계획을 링크한다. 설계와 달라진 점이 있으면 계획 본문도 고친다.
 - 테스트 경계와 선례: 문서 검사(링크, 형식)가 경계다. 선례는 [ADR 0055](../../adr/0055-operational-alerting-and-async-flow-observability.md)와 같은 계열 계획의 문서 task다.
 - AC:
 
