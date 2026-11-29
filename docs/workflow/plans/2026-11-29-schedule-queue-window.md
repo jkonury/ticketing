@@ -70,7 +70,7 @@ approved_at: 2026-11-29T23:47:24+09:00
 
 ### T2. realtime 대기열 적용 기간 관리 API
 
-- [ ] 완료
+- [x] 완료
 - Blocked by: 없음
 - 변경 범위와 제약:
   - `realtime/queue`에 `QueueKeys.window`와 기간 저장소·서비스를 추가한다.

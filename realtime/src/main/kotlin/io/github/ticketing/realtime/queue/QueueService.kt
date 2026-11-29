@@ -20,6 +20,7 @@ sealed interface QueueStatus {
 }
 
 object QueueKeys {
+    fun window(scheduleId: Long) = "queue:window:{$scheduleId}"
     fun waiting(scheduleId: Long) = "queue:waiting:{$scheduleId}"
     fun seen(scheduleId: Long) = "queue:seen:{$scheduleId}"
     fun sequence(scheduleId: Long) = "queue:seq:{$scheduleId}"
@@ -37,7 +38,7 @@ class QueueService(
     private val properties: QueueProperties,
 ) {
     suspend fun enter(scheduleId: Long, memberId: Long): QueueStatus {
-        requireSchedule(scheduleId)
+        requireSchedule(redis, scheduleId)
         val registration = register(scheduleId, memberId)
         registration.admitted?.let { return it }
 
@@ -51,7 +52,7 @@ class QueueService(
      * [verifySchedule]을 끄면 회차 존재 확인(`EXISTS`)도 생략한다. 진입 시점과 하트비트에서만 확인한다.
      */
     suspend fun status(scheduleId: Long, memberId: Long, updateSeen: Boolean = true, verifySchedule: Boolean = true): QueueStatus {
-        if (verifySchedule) requireSchedule(scheduleId)
+        if (verifySchedule) requireSchedule(redis, scheduleId)
         val status = resolveQueueStatus(
             readWaiting = { waiting(scheduleId, memberId) },
             readAdmitted = { admitted(scheduleId, memberId) },
@@ -67,12 +68,6 @@ class QueueService(
             listOf(memberId.toString()),
         ).next().awaitSingle()
         meters.counter("queue.departure", "reason", "explicit").increment(removed.toDouble())
-    }
-
-    private suspend fun requireSchedule(scheduleId: Long) {
-        if (!redis.hasKey(QueueKeys.seats(scheduleId)).awaitSingle()) {
-            throw RealtimeException(HttpStatus.NOT_FOUND, "SCHEDULE_NOT_FOUND")
-        }
     }
 
     /** 입장 기록이 Gateway 키 기록 실패로 정리됐다면 한 번만 정상 등록으로 다시 진행한다. */
