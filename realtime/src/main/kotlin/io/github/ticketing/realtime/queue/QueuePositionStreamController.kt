@@ -2,13 +2,14 @@ package io.github.ticketing.realtime.queue
 
 import io.github.ticketing.realtime.support.RealtimeException
 import io.github.ticketing.realtime.support.memberId
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.springframework.http.MediaType
 import org.springframework.http.codec.ServerSentEvent
 import org.springframework.web.bind.annotation.GetMapping
@@ -28,9 +29,11 @@ class QueuePositionStreamController(private val service: QueueService, private v
         val initial = service.status(scheduleId, memberId)
         // flowOn: Redis 응답 이후의 계속(continuation)이 Lettuce I/O 스레드(연결 1개당 1스레드)에서 돌지 않게 분리한다.
         return channelFlow {
-            val heartbeat = launch {
+            val streamFinished = CompletableDeferred<Unit>()
+            launch {
                 while (true) {
-                    delay(properties.heartbeatInterval.toMillis())
+                    withTimeoutOrNull(properties.heartbeatInterval.toMillis()) { streamFinished.await() }
+                    if (streamFinished.isCompleted) break
                     try {
                         service.status(scheduleId, memberId)
                     } catch (exception: RealtimeException) {
@@ -73,7 +76,8 @@ class QueuePositionStreamController(private val service: QueueService, private v
                     }
                 }
             } finally {
-                heartbeat.cancelAndJoin()
+                // 정상 종료 시 Lettuce 추적 초기화 도중 Redis 명령이 취소되지 않도록 진행 중인 조회를 마친다.
+                streamFinished.complete(Unit)
             }
         }.flowOn(Dispatchers.Default)
     }
