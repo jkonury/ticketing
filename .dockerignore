@@ -1,2 +1,13 @@
 **
 !*/build/libs/*.jar
+!web/package.json
+!web/pnpm-lock.yaml
+!web/pnpm-workspace.yaml
+!web/next.config.ts
+!web/tsconfig.json
+!web/vitest.setup.ts
+!web/src/**
+!web/public/**
+**/.env*
+**/.git
+**/node_modules

@@ -49,10 +49,11 @@ approved_at: 2026-11-29T13:23:51+09:00
 
 ### T2. web 이미지
 
-- [ ] 완료
+- [x] 완료
 - Blocked by: 없음
 - 변경 범위와 제약: `web/next.config.ts`에 `output: 'standalone'`을 추가하고 `docker/web.Dockerfile`을 쓴다. Node는 CI와 같은 24, pnpm은 `web/package.json`의 `packageManager`를 따른다(`corepack`). 멀티 스테이지로 의존성 설치 → `pnpm run build` → `.next/standalone`과 `.next/static`, `public`만 복사한다. 비루트로 `node server.js`를 13000 포트에서 실행한다. 런타임 값(`GATEWAY_URL`, `GATEWAY_PUBLIC_URL`, `REDIS_URL`, `WEB_ORIGIN`, `TICKETING_INGRESS_PROOF`, `SESSION_COOKIE_SECURE`)은 이미지에 넣지 않고 실행 시 환경 변수로 받는다. 빌드 중 필요한 값이 있으면 CI의 더미 값 수준으로만 쓴다. `build.sh web`이 `ticketing/web:local`을 만든다. standalone 전환으로 dev(`pnpm dev`)와 `next start` 동작이 달라지지 않는지 확인한다.
 - 테스트 경계와 선례: web 기존 검사(lint, typecheck, vitest, build)와 컨테이너의 HTTP 응답이 경계다. 선례는 CI `web` 잡이다.
+- 구현 기록: Next.js 16.4.6은 standalone 설정으로 `next start`를 실행하면 경고한다. Docker 빌드에서만 `TICKETING_WEB_STANDALONE=1`로 standalone 출력을 켠다.
 - AC:
 
   ```bash
