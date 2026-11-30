@@ -10,6 +10,8 @@ import org.junit.jupiter.api.Test
 import org.springframework.data.redis.core.ReactiveStringRedisTemplate
 import org.springframework.test.web.reactive.server.WebTestClient
 import java.time.Duration
+import java.time.Instant
+import java.time.temporal.ChronoUnit
 
 class QueueApiTests(
     client: WebTestClient,
@@ -62,14 +64,17 @@ class QueueApiTests(
         val schedule = 103L
         prepareQueuedSchedule(schedule)
         val path = "/api/v1/queues/$schedule/entries"
+        val expiresAt = Instant.now().plusSeconds(600).truncatedTo(ChronoUnit.MILLIS)
         redis.opsForValue().set(QueueKeys.admitted(schedule, 1), "token", Duration.ofMinutes(10)).awaitSingle()
         redis.opsForHash<String, String>().put(QueueKeys.admission("token"), "memberId", "1").awaitSingle()
-        redis.expire(QueueKeys.admission("token"), Duration.ofMinutes(10)).awaitSingle()
+        redis.expireAt(QueueKeys.admission("token"), expiresAt).awaitSingle()
 
         clientFor(1).post().uri(path).exchange().expectStatus().isOk.expectBody()
-            .jsonPath("$.status").isEqualTo("ADMITTED").jsonPath("$.admissionToken").isEqualTo("token").jsonPath("$.expiresAt").exists()
+            .jsonPath("$.status").isEqualTo("ADMITTED").jsonPath("$.admissionToken").isEqualTo("token")
+            .jsonPath("$.expiresAt").isEqualTo(expiresAt.toString())
         clientFor(1).get().uri("$path/me").exchange().expectStatus().isOk.expectBody()
             .jsonPath("$.status").isEqualTo("ADMITTED").jsonPath("$.admissionToken").isEqualTo("token")
+            .jsonPath("$.expiresAt").isEqualTo(expiresAt.toString())
         redis.delete(QueueKeys.admission("token")).awaitSingle()
         // 준비 유예(기본 5초)를 지난 조회 키만 기록 실패로 보고 정리한다. 방금 만든 키는 QueueRaceTests가 다룬다.
         redis.opsForValue().set(QueueKeys.admitted(schedule, 1), "token", Duration.ofMinutes(9)).awaitSingle()

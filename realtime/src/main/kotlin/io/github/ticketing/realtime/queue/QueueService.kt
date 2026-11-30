@@ -129,10 +129,10 @@ class QueueService(
      * 유예가 지나도 검증 키가 없으면 기록 실패나 만료이므로 조회 키를 정리하고 항목 없음으로 판정한다.
      */
     private suspend fun admittedStatus(scheduleId: Long, memberId: Long, token: String): QueueStatus? {
-        val gatewayTtl = redis.getExpire(QueueKeys.admission(token)).awaitSingleOrNull()
+        val expiresAtMillis = redis.execute(admissionExpiryScript, listOf(QueueKeys.admission(token))).next().awaitSingle()
         val key = QueueKeys.admitted(scheduleId, memberId)
         return when {
-            gatewayTtl != null && gatewayTtl.isPositive -> QueueStatus.Admitted(token, clock.instant().plus(gatewayTtl))
+            expiresAtMillis > 0 -> QueueStatus.Admitted(token, Instant.ofEpochMilli(expiresAtMillis))
 
             isRecentlyCreated(key) -> {
                 meters.counter("queue.admission", "result", "preparing").increment()
@@ -177,6 +177,7 @@ class QueueService(
         private val registerScript = DefaultRedisScript(loadQueueScript("register.lua"), List::class.java)
         private val leaveScript = DefaultRedisScript(loadQueueScript("leave.lua"), Long::class.java)
         private val touchSeenScript = DefaultRedisScript(loadQueueScript("touch-seen.lua"), Long::class.java)
+        private val admissionExpiryScript = DefaultRedisScript(loadQueueScript("admission-expiry.lua"), Long::class.java)
     }
 }
 
