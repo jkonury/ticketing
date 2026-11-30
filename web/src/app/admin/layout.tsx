@@ -33,7 +33,7 @@ export default async function AdminLayout({
     <>
       <nav
         aria-label="관리자 메뉴"
-        className="mx-auto w-full max-w-280 px-4 pt-4 md:px-6"
+        className="mx-auto w-full max-w-page px-4 pt-4 md:px-6"
       >
         <div className="flex flex-wrap gap-x-1 border-b border-line md:gap-x-4">
           {adminLinks.map(({ href, label }) => (

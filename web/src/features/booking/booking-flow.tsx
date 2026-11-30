@@ -7,9 +7,11 @@ import { formatSeoul } from '@/lib/datetime';
 import {
   call,
   type Admission,
+  type AdmissionResetReason,
   type Schedule,
   type Seat,
 } from './booking-shared';
+import { BookingProgress } from './booking-progress';
 import { Queue } from './queue';
 import { Seats } from './seats';
 
@@ -26,7 +28,10 @@ export function BookingFlow({
     undefined,
   );
   const router = useRouter();
-  const [queueVersion, setQueueVersion] = useState(0);
+  const [queueReturn, setQueueReturn] = useState<{
+    version: number;
+    reason: AdmissionResetReason;
+  }>();
   const pendingLeave = useRef<{
     scheduleId: number;
     timer: ReturnType<typeof setTimeout>;
@@ -51,19 +56,44 @@ export function BookingFlow({
     },
     [scheduleId],
   );
-  const reset = () => {
+  const reset = (reason: AdmissionResetReason) => {
     setAdmission(undefined);
-    setQueueVersion((value) => value + 1);
+    setQueueReturn((previous) => ({
+      version: (previous?.version ?? 0) + 1,
+      reason,
+    }));
   };
   return (
-    <Page ref={bookingPageRef}>
+    <Page
+      ref={bookingPageRef}
+      width={admission === undefined ? 'page' : 'seats'}
+    >
       <PageHeader
         title={schedule.performanceTitle}
-        description={formatSeoul(schedule.startsAt)}
+        description={
+          <>
+            <time dateTime={schedule.startsAt}>
+              {formatSeoul(schedule.startsAt)}
+            </time>
+            {schedule.performance?.venueName && (
+              <>
+                {' '}
+                ·{' '}
+                <span className="wrap-anywhere">
+                  {schedule.performance.venueName}
+                </span>
+              </>
+            )}
+          </>
+        }
+      />
+      <BookingProgress
+        current={admission === undefined ? 'queue' : 'seats'}
+        className="mb-6"
       />
       {admission !== undefined ? (
         <Seats
-          scheduleId={schedule.id}
+          schedule={schedule}
           seats={seats}
           admission={admission}
           onBooking={(id) => router.push(`/bookings/${id}/payment`)}
@@ -71,11 +101,10 @@ export function BookingFlow({
         />
       ) : (
         <Queue
-          key={queueVersion}
+          key={queueReturn?.version ?? 0}
           scheduleId={schedule.id}
-          title={schedule.performanceTitle}
-          startsAt={schedule.startsAt}
           onAdmitted={setAdmission}
+          returnReason={queueReturn?.reason}
         />
       )}
     </Page>

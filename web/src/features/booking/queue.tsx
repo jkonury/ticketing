@@ -7,7 +7,6 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { InlineError, LoadingState } from '@/components/ui/feedback';
-import { formatSeoul } from '@/lib/datetime';
 import { useEventStream } from '@/features/stream/use-event-stream';
 import {
   admissionSchema,
@@ -15,6 +14,7 @@ import {
   codeOf,
   queueSchema,
   type Admission,
+  type AdmissionResetReason,
 } from './booking-shared';
 import { bookingError } from './error-messages';
 
@@ -34,14 +34,12 @@ const ANNOUNCE_INTERVAL_MS = 10_000;
 
 export function Queue({
   scheduleId,
-  title,
-  startsAt,
   onAdmitted,
+  returnReason,
 }: {
   scheduleId: number;
-  title?: string;
-  startsAt?: string;
   onAdmitted: (admission: Admission | null) => void;
+  returnReason?: AdmissionResetReason;
 }) {
   const [waiting, setWaiting] = useState(false);
   const [showQueue, setShowQueue] = useState(false);
@@ -156,6 +154,16 @@ export function Queue({
     position !== null && initial !== null ? progressOf(initial, position) : 0;
   return (
     <Card ref={queueRef} padding="lg" className="grid gap-4">
+      {returnReason && (
+        <p
+          role="status"
+          className="rounded-control bg-warning-soft p-3 text-body text-warning-strong"
+        >
+          {returnReason === 'ADMISSION_TOKEN_INVALID'
+            ? '입장 시간이 지나 대기열로 돌아왔어요'
+            : '입장이 필요해 대기열로 돌아왔어요'}
+        </p>
+      )}
       <p ref={(element) => attach(element)} role="status" className="sr-only">
         {showQueue && waiting && announced !== null
           ? `현재 대기 순번은 ${announced}번이에요. 내 앞에 ${aheadOf(announced)}명이 있어요.`
@@ -169,13 +177,6 @@ export function Queue({
               {connected ? '연결됨' : '다시 연결 중'}
             </Badge>
           </div>
-          {(title || startsAt) && (
-            <p className="text-caption text-fg-muted">
-              {title}
-              {title && startsAt ? ' · ' : ''}
-              {startsAt ? formatSeoul(startsAt) : ''}
-            </p>
-          )}
           {position === null ? (
             <LoadingState label="순번을 확인하고 있어요." className="py-4" />
           ) : (

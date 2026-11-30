@@ -96,6 +96,11 @@ test('대기 순번 화면', async ({ browser }, testInfo) => {
       timeout: 30_000,
     });
     await expect(main.page.getByText('연결됨', { exact: true })).toBeVisible();
+    await expect(
+      main.page
+        .getByRole('list', { name: '예매 진행 단계' })
+        .locator('[aria-current="step"]'),
+    ).toHaveText('대기열');
     await capture(main.page, testInfo, '20-queue');
     expectNoConsoleErrors(main.errors);
   } finally {

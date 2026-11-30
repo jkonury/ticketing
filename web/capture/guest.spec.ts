@@ -14,23 +14,42 @@ test('비로그인 화면', async ({ browser }, testInfo) => {
   const { page, errors, context } = await newWatchedPage(browser, testInfo);
   try {
     await gotoReady(page, '/');
-    // 시각 비교: 목록 카드는 공연 수·순서·제목 줄 수가 실행마다 달라 마스크 박스도 흔들리므로,
-    // 상단 소개 영역만 비교한다. 카드 배치는 캡처 이미지로 눈으로 확인한다.
+    const hero = page.locator('.catalog-hero');
+    const heading = hero.getByRole('heading', { level: 1 });
+    expect(await hero.evaluate((element) => element.clientWidth)).toBe(
+      await page.evaluate(() => document.documentElement.clientWidth),
+    );
+    expect(
+      await heading.evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return range.getClientRects().length;
+      }),
+    ).toBe(1);
+    const catalog = page.getByRole('region', { name: '공연 목록' });
+    const grid = catalog.getByRole('list');
+    const columns = testInfo.project.use.isMobile ? 2 : 4;
+    expect(await grid.getByRole('listitem').count()).toBeGreaterThanOrEqual(
+      columns,
+    );
+    expect(
+      await grid.evaluate(
+        (element) =>
+          getComputedStyle(element).gridTemplateColumns.split(' ').length,
+      ),
+    ).toBe(columns);
+    const cardTitle = grid.getByRole('heading').first();
+    await expect(cardTitle).toHaveCSS('-webkit-line-clamp', '2');
+    await expect(cardTitle).toHaveCSS('overflow-wrap', 'anywhere');
+    // 공연 수와 제목 줄 수에 따라 목록 높이가 달라 상단 소개 영역을 기준 이미지로 비교한다.
     await capture(page, testInfo, '01-home', {
       visual: {
-        target: page.locator('.catalog-hero'),
+        target: hero,
       },
     });
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await expect(page.locator('.hero-line').first()).toHaveCSS(
-      'animation-name',
-      'none',
-    );
-    await expect(page.locator('.catalog-hero-image')).toHaveCSS(
-      'animation-name',
-      'none',
-    );
     await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await expect(heading).toHaveCSS('animation-name', 'none');
+    await expect(hero.locator('img')).toHaveCSS('animation-name', 'none');
 
     await gotoPerformance(page, '라스트 발레 나이트', 'CLASSICAL');
     await capture(page, testInfo, '02-performance');

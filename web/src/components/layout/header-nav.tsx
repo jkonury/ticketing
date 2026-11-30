@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Menu } from 'lucide-react';
+import { ChevronDown, CircleUserRound } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonClassName } from '@/components/ui/button';
 import {
@@ -25,94 +25,102 @@ export interface HeaderNavProps {
   logoutAction: () => void | Promise<void>;
 }
 
-function UserName({ user }: { user: HeaderNavUser }) {
-  const badge = roleBadgeLabel(user.role);
-  return (
-    <span className="flex items-center gap-2 text-body font-semibold text-fg">
-      {user.name}
-      {badge ? <Badge tone="brand">{badge}</Badge> : null}
-    </span>
-  );
-}
-
-function linkClassName(active: boolean, extra?: string) {
+function linkClassName(active: boolean) {
   return cx(
-    'inline-flex min-h-11 items-center rounded-control px-3 text-body font-medium no-underline hover:bg-canvas hover:no-underline',
-    active ? 'text-brand' : 'text-fg',
-    extra,
+    'inline-flex min-h-11 items-center rounded-control px-1.5 text-caption font-semibold whitespace-nowrap no-underline hover:bg-canvas hover:no-underline sm:px-3 sm:text-body',
+    active ? 'bg-brand-soft text-brand-strong' : 'text-fg',
   );
 }
 
-/** 로그인 상태에 따라 헤더 오른쪽 영역을 그린다. 데스크톱은 인라인, 모바일은 시트 메뉴. */
 export function HeaderNav({ user, logoutAction }: HeaderNavProps) {
   const pathname = usePathname();
-
-  if (!user) {
-    return (
-      <Link href="/login" className={buttonClassName({ variant: 'secondary' })}>
-        로그인
-      </Link>
-    );
-  }
-
-  const links = navLinksFor(user.role);
+  const links = user ? navLinksFor(user.role) : null;
+  const badge = user ? roleBadgeLabel(user.role) : undefined;
   const current = (href: string) => (pathname === href ? 'page' : undefined);
 
   return (
-    <>
-      <nav
-        aria-label="사용자 메뉴"
-        className="hidden items-center gap-1 md:flex"
+    <nav
+      aria-label="주 메뉴"
+      className="flex shrink-0 items-center gap-1 sm:gap-3"
+    >
+      <Link
+        href="/#performances"
+        aria-current={current('/')}
+        className={linkClassName(pathname === '/')}
       >
-        {links.map((link) => (
-          <Link
-            key={link.href}
-            href={link.href}
-            aria-current={current(link.href)}
-            className={linkClassName(pathname === link.href)}
-          >
-            {link.label}
-          </Link>
-        ))}
-        <span className="mx-2">
-          <UserName user={user} />
-        </span>
-        <form action={logoutAction}>
-          <Button type="submit" variant="secondary">
-            로그아웃
-          </Button>
-        </form>
-      </nav>
-      <div className="md:hidden">
+        공연 목록
+      </Link>
+      {links?.bookings && (
+        <Link
+          href={links.bookings.href}
+          aria-current={current(links.bookings.href)}
+          className={linkClassName(pathname === links.bookings.href)}
+        >
+          {links.bookings.label}
+        </Link>
+      )}
+      {user && links ? (
         <Sheet>
           <SheetTrigger asChild>
-            <Button variant="ghost" size="icon" aria-label="메뉴 열기">
-              <Menu aria-hidden="true" className="size-6" />
+            <Button
+              variant="ghost"
+              aria-label="계정 메뉴"
+              className="min-w-11 px-2! sm:px-3!"
+            >
+              <CircleUserRound aria-hidden="true" className="size-5 shrink-0" />
+              <span className="hidden text-fg sm:block">계정 메뉴</span>
+              <ChevronDown
+                aria-hidden="true"
+                className="hidden size-4 sm:block"
+              />
             </Button>
           </SheetTrigger>
-          <SheetContent title="메뉴" side="right">
-            <UserName user={user} />
-            <nav aria-label="모바일 메뉴" className="flex flex-col gap-1">
-              {links.map((link) => (
+          <SheetContent title="계정 메뉴" side="right">
+            <div className="flex items-start gap-2 border-b border-line pb-4">
+              <span className="min-w-0 font-semibold wrap-anywhere">
+                {user.name}
+              </span>
+              {badge && <Badge tone="brand">{badge}</Badge>}
+            </div>
+            <nav aria-label="계정 링크" className="flex flex-col gap-1">
+              {links.account.map((link) => (
                 <SheetClose asChild key={link.href}>
                   <Link
                     href={link.href}
                     aria-current={current(link.href)}
-                    className={linkClassName(pathname === link.href, 'w-full')}
+                    className={linkClassName(pathname === link.href)}
                   >
                     {link.label}
                   </Link>
                 </SheetClose>
               ))}
             </nav>
-            <form action={logoutAction}>
-              <Button type="submit" variant="secondary" fullWidth>
+            <form
+              action={logoutAction}
+              className="mt-auto border-t border-line pt-3"
+            >
+              <Button
+                type="submit"
+                variant="ghost"
+                fullWidth
+                className="text-fg-muted"
+              >
                 로그아웃
               </Button>
             </form>
           </SheetContent>
         </Sheet>
-      </div>
-    </>
+      ) : (
+        <Link
+          href="/login"
+          className={cx(
+            buttonClassName({ variant: 'secondary' }),
+            'px-3! text-caption! whitespace-nowrap sm:px-5! sm:text-body!',
+          )}
+        >
+          로그인
+        </Link>
+      )}
+    </nav>
   );
 }

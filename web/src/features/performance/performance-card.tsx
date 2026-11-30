@@ -25,9 +25,9 @@ export function PerformanceCard({
     <Link
       href={`/performances/${item.id}`}
       className={cx(
-        'catalog-card group grid h-full min-w-0 overflow-hidden rounded-card border bg-surface text-fg no-underline hover:no-underline',
+        'group grid h-full min-w-0 overflow-hidden rounded-card border bg-surface text-fg no-underline hover:shadow-overlay hover:no-underline focus-visible:shadow-overlay',
         featured &&
-          'grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-start gap-3 border-brand-line/60 p-3 sm:gap-4 sm:p-4 lg:items-center',
+          'grid-cols-[minmax(0,5.25rem)_minmax(0,1fr)] items-center gap-3 border-brand-line/60 p-3 sm:grid-cols-[minmax(0,8rem)_minmax(0,1fr)] sm:gap-6 sm:p-4',
         !featured && 'grid-rows-[auto_1fr] border-line',
       )}
     >
@@ -53,9 +53,8 @@ export function PerformanceCard({
         )}
         <h3
           className={cx(
-            'text-body leading-tight font-extrabold break-keep wrap-anywhere group-hover:text-brand sm:text-heading',
-            featured &&
-              'line-clamp-2 text-heading sm:line-clamp-3 sm:text-title',
+            'line-clamp-2 text-body leading-tight font-extrabold break-keep wrap-anywhere group-hover:text-brand sm:text-heading',
+            featured && 'text-heading sm:text-title',
           )}
         >
           {item.title}

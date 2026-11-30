@@ -12,10 +12,32 @@ import {
 } from 'react';
 import { Button } from '@/components/ui/button';
 import { cx } from '@/lib/cx';
-import type { Seat, SeatStatus } from './booking-shared';
+import { seatName, type Seat, type SeatStatus } from './booking-shared';
 
 export const won = (value: number) => `${value.toLocaleString('ko-KR')}원`;
 const rowOrder = new Intl.Collator('ko-KR', { numeric: true });
+const gradeOrder = new Intl.Collator('ko-KR');
+const gradeColors = [
+  'bg-seat-grade-1',
+  'bg-seat-grade-2',
+  'bg-seat-grade-3',
+  'bg-seat-grade-4',
+  'bg-seat-grade-5',
+];
+
+function seatGradeColors(seats: Seat[]) {
+  const prices = new Map(seats.map((seat) => [seat.grade, seat.price]));
+  return [...prices]
+    .sort(
+      ([gradeA, priceA], [gradeB, priceB]) =>
+        priceB - priceA || gradeOrder.compare(gradeA, gradeB),
+    )
+    .map(([grade, price], index) => ({
+      grade,
+      price,
+      color: gradeColors[index % gradeColors.length],
+    }));
+}
 
 export function statusText(status: SeatStatus | undefined) {
   return status === 'AVAILABLE'
@@ -27,12 +49,17 @@ export function statusText(status: SeatStatus | undefined) {
         : '확인 중';
 }
 
-export function seatLabel(seat: Seat, status: SeatStatus | undefined) {
-  return `${seat.section}구역 ${seat.row}열 ${seat.number}번, ${seat.grade}석 ${won(seat.price)}, ${statusText(status)}`;
+export function seatLabel(
+  seat: Seat,
+  status: SeatStatus | undefined,
+  selected = false,
+) {
+  const label = selected ? '내 선택' : statusText(status);
+  return `${seatName(seat)}, ${seat.grade}석 ${won(seat.price)}, ${label}`;
 }
 
 function seatTip(seat: Seat) {
-  return `${seat.section}구역 ${seat.row}열 ${seat.number}번 · ${seat.grade} ${won(seat.price)}`;
+  return `${seatName(seat)} · ${seat.grade} ${won(seat.price)}`;
 }
 
 function Mark({ kind }: { kind: 'check' | 'x' }) {
@@ -58,13 +85,15 @@ function chipClass(
   status: SeatStatus | undefined,
   selected: boolean,
   flashing: boolean,
+  gradeColor?: string,
 ) {
-  if (selected) return 'border-brand bg-brand text-on-brand';
+  if (selected)
+    return 'border-2 border-brand-strong bg-brand text-on-brand ring-2 ring-on-brand/50 ring-inset';
   if (status === 'AVAILABLE')
-    return 'border-line-strong bg-seat-available text-fg hover:border-brand';
+    return cx('border-line-strong text-fg hover:border-brand', gradeColor);
   if (status === 'HELD')
     return cx(
-      'cursor-not-allowed border-seat-held-stripe bg-seat-held text-warning-strong',
+      'cursor-not-allowed border-seat-held-stripe bg-seat-held text-fg',
       'bg-[repeating-linear-gradient(135deg,var(--color-seat-held-stripe)_0_2px,transparent_2px_6px)]',
       flashing && 'ring-2 ring-warning ring-offset-1 motion-safe:animate-pulse',
     );
@@ -99,6 +128,7 @@ type SeatNavigation = {
   focusSeat: (element: HTMLButtonElement) => void;
   moveSeat: (event: KeyboardEvent<HTMLButtonElement>, id: number) => void;
 };
+type SeatColors = ReadonlyMap<string, string>;
 
 function revealSeat(button: HTMLButtonElement) {
   const viewport = button.closest<HTMLElement>('[data-seat-viewport]');
@@ -115,9 +145,12 @@ function revealSeat(button: HTMLButtonElement) {
   const right =
     viewport.getBoundingClientRect().right - (remaining > 1 ? 24 : focusSpace);
   const top = Math.max(65, header.getBoundingClientRect().bottom) + focusSpace;
-  const bottom =
-    window.innerHeight -
-    (window.matchMedia('(min-width: 64rem)').matches ? focusSpace : 96);
+  const summaryHeight = window.matchMedia('(min-width: 64rem)').matches
+    ? 0
+    : parseFloat(
+        getComputedStyle(button).getPropertyValue('--seat-summary-height'),
+      ) || 0;
+  const bottom = window.innerHeight - summaryHeight - focusSpace;
   if (seat.left < left) viewport.scrollBy(seat.left - left, 0);
   else if (seat.right > right) viewport.scrollBy(seat.right - right, 0);
   if (seat.bottom > bottom) window.scrollBy(0, seat.bottom - bottom);
@@ -125,7 +158,7 @@ function revealSeat(button: HTMLButtonElement) {
 }
 
 export function SeatGrid({ seats, ...state }: { seats: Seat[] } & SeatState) {
-  const { sections, lines, positions } = useMemo(() => {
+  const { sections, lines, positions, grades, colors } = useMemo(() => {
     const sections: SeatSectionLayout[] = [];
     for (const seat of seats) {
       let section = sections.find((item) => item.section === seat.section);
@@ -152,8 +185,26 @@ export function SeatGrid({ seats, ...state }: { seats: Seat[] } & SeatState) {
         positions.set(seat.seatId, { line, column }),
       );
     });
-    return { sections, lines, positions };
+    const grades = seatGradeColors(seats);
+    const colors = new Map(grades.map(({ grade, color }) => [grade, color]));
+    return { sections, lines, positions, grades, colors };
   }, [seats]);
+  const availableCounts = useMemo(
+    () =>
+      sections.map(({ rows }) => {
+        let known = false;
+        let count = 0;
+        for (const row of rows) {
+          for (const seat of row.seats) {
+            const status = state.statuses[seat.seatId];
+            if (status) known = true;
+            if (status === 'AVAILABLE') count++;
+          }
+        }
+        return known ? count : null;
+      }),
+    [sections, state.statuses],
+  );
   const refs = useRef(new Map<number, HTMLButtonElement>());
   const tabStop = useRef<HTMLButtonElement | null>(null);
   const pendingFocus = useRef<number | null>(null);
@@ -268,6 +319,8 @@ export function SeatGrid({ seats, ...state }: { seats: Seat[] } & SeatState) {
         >
           {sections.map((layout, index) => {
             const selected = active === layout;
+            const count = availableCounts[index];
+            const labelId = `${tabId}-label-${index}`;
             return (
               <Button
                 key={layout.section}
@@ -277,28 +330,51 @@ export function SeatGrid({ seats, ...state }: { seats: Seat[] } & SeatState) {
                 aria-selected={selected}
                 aria-controls={`${tabId}-panel-${index}`}
                 tabIndex={selected ? 0 : -1}
-                className="min-w-11 px-2 text-caption wrap-anywhere"
+                className="min-w-11 px-2! py-1! text-caption wrap-anywhere"
                 onFocus={() => setSection(layout.section)}
                 onClick={() => setSection(layout.section)}
                 onKeyDown={(event) => moveTab(event, index)}
               >
-                {layout.section}구역
+                <span className="grid min-w-0 justify-items-center">
+                  <span id={labelId}>{layout.section}구역</span>{' '}
+                  <span className="font-normal tabular-nums">
+                    {count === null
+                      ? '좌석 수 확인 중'
+                      : `선택 가능 ${count}석`}
+                  </span>
+                </span>
               </Button>
             );
           })}
         </div>
+      )}
+      {grades.length > 0 && (
+        <ul
+          aria-label="좌석 등급과 가격"
+          className="flex flex-wrap gap-x-4 gap-y-1 text-caption text-fg-muted"
+        >
+          {grades.map(({ grade, price, color }) => (
+            <Legend
+              key={grade}
+              name={`${grade} ${won(price)}`}
+              status="AVAILABLE"
+              color={color}
+            />
+          ))}
+        </ul>
       )}
       {sections.map((layout, index) => (
         <div
           key={layout.section}
           id={`${tabId}-panel-${index}`}
           role="tabpanel"
-          aria-labelledby={`${tabId}-tab-${index}`}
+          aria-labelledby={`${tabId}-label-${index}`}
           hidden={active !== layout}
         >
           {active === layout && (
             <SeatSection
               layout={layout}
+              colors={colors}
               firstId={firstId}
               registerSeat={registerSeat}
               focusSeat={focusSeat}
@@ -309,7 +385,6 @@ export function SeatGrid({ seats, ...state }: { seats: Seat[] } & SeatState) {
         </div>
       ))}
       <ul className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-caption text-fg-muted">
-        <Legend name="선택 가능" status="AVAILABLE" />
         <Legend name="내 선택" status="AVAILABLE" selected />
         <Legend name="다른 사용자 선점" status="HELD" />
         <Legend name="판매됨" status="SOLD" />
@@ -321,21 +396,11 @@ export function SeatGrid({ seats, ...state }: { seats: Seat[] } & SeatState) {
 function SeatSection({
   layout,
   ...props
-}: { layout: SeatSectionLayout } & SeatState & SeatNavigation) {
+}: { layout: SeatSectionLayout; colors: SeatColors } & SeatState &
+  SeatNavigation) {
   const { section, rows } = layout;
   const [tip, setTip] = useState<Seat | null>(null);
   const [scroll, setScroll] = useState<'none' | 'more' | 'end'>('none');
-  const grades = useMemo(
-    () => [
-      ...new Map(
-        rows
-          .flatMap((row) => row.seats)
-          .map((seat) => [seat.grade, seat.price]),
-      ),
-    ],
-    [rows],
-  );
-
   const measureScroll = useCallback((element: HTMLDivElement) => {
     const maxScroll = element.scrollWidth - element.clientWidth;
     if (maxScroll <= 1) setScroll('none');
@@ -361,9 +426,6 @@ function SeatSection({
     >
       <div className="sticky top-[57px] z-20 -mx-3 rounded-t-control border-b border-line bg-surface px-3 py-2 md:top-[65px]">
         <p className="text-body font-semibold text-fg">{section}구역</p>
-        <p className="text-caption text-fg-muted">
-          {grades.map(([grade, price]) => `${grade} ${won(price)}`).join(' · ')}
-        </p>
         {scroll !== 'none' && (
           <p className="text-caption text-fg-muted">좌우로 밀어 보세요.</p>
         )}
@@ -394,6 +456,7 @@ function SeatSection({
 
 const SeatRows = memo(function SeatRows({
   rows,
+  colors,
   onTip,
   statuses,
   selected,
@@ -406,12 +469,13 @@ const SeatRows = memo(function SeatRows({
   moveSeat,
 }: {
   rows: SeatRow[];
+  colors: SeatColors;
   onTip: (seat: Seat) => void;
 } & SeatState &
   SeatNavigation) {
   const columnCount = Math.max(...rows.map((row) => row.seats.length));
   return (
-    <div className="grid w-max min-w-full grid-cols-[max-content_minmax(0,1fr)] items-center gap-x-1">
+    <div className="grid w-max min-w-full grid-cols-[max-content_minmax(0,1fr)] items-center gap-x-1 [--seat-size:2.75rem] lg:[--seat-size:1.75rem]">
       {rows.map(({ row, seats }) => (
         <div
           key={row}
@@ -426,46 +490,26 @@ const SeatRows = memo(function SeatRows({
           <div
             className="grid gap-1 pb-1"
             style={{
-              gridTemplateColumns: `repeat(${columnCount}, 2.75rem)`,
+              gridTemplateColumns: `repeat(${columnCount}, var(--seat-size))`,
             }}
           >
-            {seats.map((seat) => {
-              const status = statuses[seat.seatId];
-              const isSelected = selected.includes(seat.seatId);
-              const available = interactive && status === 'AVAILABLE';
-              return (
-                <button
-                  key={seat.seatId}
-                  ref={(element) => registerSeat(seat.seatId, element)}
-                  type="button"
-                  aria-label={seatLabel(seat, status)}
-                  aria-pressed={isSelected}
-                  aria-disabled={!isSelected && !available}
-                  tabIndex={seat.seatId === firstId ? 0 : -1}
-                  className={cx(
-                    chipBase,
-                    'aspect-square min-w-0 scroll-mt-44 scroll-mb-24 lg:scroll-mb-4',
-                    chipClass(status, isSelected, flashing.has(seat.seatId)),
-                  )}
-                  onFocus={(event) => {
-                    focusSeat(event.currentTarget);
-                    onTip(seat);
-                  }}
-                  onMouseEnter={() => onTip(seat)}
-                  onKeyDown={(event) => moveSeat(event, seat.seatId)}
-                  onClick={() => {
-                    onTip(seat);
-                    if (isSelected || available) onToggle(seat);
-                  }}
-                >
-                  {isSelected ? (
-                    <Mark kind="check" />
-                  ) : status === 'SOLD' ? (
-                    <Mark kind="x" />
-                  ) : null}
-                </button>
-              );
-            })}
+            {seats.map((seat) => (
+              <SeatChip
+                key={seat.seatId}
+                seat={seat}
+                status={statuses[seat.seatId]}
+                selected={selected.includes(seat.seatId)}
+                flashing={flashing.has(seat.seatId)}
+                interactive={interactive}
+                gradeColor={colors.get(seat.grade)}
+                entryPoint={seat.seatId === firstId}
+                registerSeat={registerSeat}
+                focusSeat={focusSeat}
+                moveSeat={moveSeat}
+                onTip={onTip}
+                onToggle={onToggle}
+              />
+            ))}
           </div>
         </div>
       ))}
@@ -473,14 +517,74 @@ const SeatRows = memo(function SeatRows({
   );
 });
 
+const SeatChip = memo(function SeatChip({
+  seat,
+  status,
+  selected,
+  flashing,
+  interactive,
+  gradeColor,
+  entryPoint,
+  registerSeat,
+  focusSeat,
+  moveSeat,
+  onTip,
+  onToggle,
+}: {
+  seat: Seat;
+  status: SeatStatus | undefined;
+  selected: boolean;
+  flashing: boolean;
+  interactive: boolean;
+  gradeColor: string | undefined;
+  entryPoint: boolean;
+  onTip: (seat: Seat) => void;
+  onToggle: (seat: Seat) => void;
+} & Pick<SeatNavigation, 'registerSeat' | 'focusSeat' | 'moveSeat'>) {
+  const enabled = interactive && (selected || status === 'AVAILABLE');
+  return (
+    <button
+      ref={(element) => registerSeat(seat.seatId, element)}
+      type="button"
+      aria-label={seatLabel(seat, status, selected)}
+      aria-pressed={selected}
+      aria-disabled={!enabled}
+      tabIndex={entryPoint ? 0 : -1}
+      className={cx(
+        chipBase,
+        'aspect-square min-w-0 scroll-mt-44 scroll-mb-[calc(var(--seat-summary-height,8rem)+1rem)] focus-visible:z-1 lg:scroll-mb-4',
+        chipClass(status, selected, flashing, gradeColor),
+      )}
+      onFocus={(event) => {
+        focusSeat(event.currentTarget);
+        onTip(seat);
+      }}
+      onMouseEnter={() => onTip(seat)}
+      onKeyDown={(event) => moveSeat(event, seat.seatId)}
+      onClick={() => {
+        onTip(seat);
+        if (enabled) onToggle(seat);
+      }}
+    >
+      {selected ? (
+        <Mark kind="check" />
+      ) : status === 'SOLD' ? (
+        <Mark kind="x" />
+      ) : null}
+    </button>
+  );
+});
+
 function Legend({
   name,
   status,
   selected = false,
+  color,
 }: {
   name: string;
   status: SeatStatus;
   selected?: boolean;
+  color?: string;
 }) {
   return (
     <li className="flex items-center gap-1.5">
@@ -489,7 +593,7 @@ function Legend({
         className={cx(
           chipBase,
           'size-5 cursor-default',
-          chipClass(status, selected, false),
+          chipClass(status, selected, false, color),
         )}
       >
         {selected ? (

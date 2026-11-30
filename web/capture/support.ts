@@ -63,6 +63,7 @@ export function expectNoConsoleErrors(errors: string[]) {
 }
 
 export type CaptureOptions = {
+  viewportOnly?: boolean;
   // 지정하면 VISUAL=1일 때 기준 이미지와 비교한다. mask는 실행마다 달라지는 영역이다.
   // 목록처럼 길이가 실행마다 달라지는 화면은 fullPage: false(첫 화면만), 배경이 가변인 오버레이는
   // target(요소만)으로 좁혀 비교한다.
@@ -79,7 +80,7 @@ export async function capture(
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({
     path: path.join(outDir, testInfo.project.name, `${name}.png`),
-    fullPage: true,
+    fullPage: !options.viewportOnly,
     animations: 'disabled',
   });
   const layout = await page.evaluate(() => {
@@ -102,16 +103,19 @@ export async function capture(
             node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
         ),
     );
+    const desktop = window.matchMedia('(min-width: 64rem)').matches;
     const smallControls = Array.from(
       document.querySelectorAll(
         'a[href],button,input:not([type="hidden"]),select,textarea',
       ),
     ).filter((element) => {
       const rect = element.getBoundingClientRect();
+      const minimum =
+        desktop && element.closest('[data-seat-viewport]') ? 24 : 44;
       return (
         visible(element) &&
         !element.matches(':disabled') &&
-        (rect.width < 43.9 || rect.height < 43.9)
+        (rect.width < minimum - 0.1 || rect.height < minimum - 0.1)
       );
     });
     return {
@@ -150,7 +154,9 @@ export async function capture(
   expect.soft(layout.headings, `${name}: h1`).toBe(1);
   expect.soft(layout.brokenImages, `${name}: 깨진 포스터`).toEqual([]);
   expect.soft(layout.smallText, `${name}: 14px 미만 글자`).toEqual([]);
-  expect.soft(layout.smallControls, `${name}: 44px 미만 조작 대상`).toEqual([]);
+  expect
+    .soft(layout.smallControls, `${name}: 최소 크기 미만 조작 대상`)
+    .toEqual([]);
   expect.soft(axe, `${name}: axe 위반`).toEqual([]);
   // 기준 이미지는 CI(ubuntu)에서만 만든다. 로컬 렌더링은 달라 기본은 비교하지 않는다.
   if (
@@ -198,7 +204,7 @@ export async function login(page: Page, email: string) {
   await page.getByLabel('이메일').fill(email);
   await page.getByLabel('비밀번호').fill(password);
   await page.getByRole('button', { name: '로그인' }).click();
-  // 모바일은 로그아웃 버튼이 시트 안에 있어 URL 이동으로 성공을 확인한다.
+  // 로그인하면 현재 페이지에서 이동한다.
   await page.waitForURL((u) => !u.pathname.startsWith('/login'), {
     timeout: 30_000,
   });

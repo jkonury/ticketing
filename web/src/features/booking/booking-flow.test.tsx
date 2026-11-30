@@ -18,6 +18,7 @@ const stream = vi.hoisted(() => ({
   onDisconnect: () => {},
   beforeReconnect: async (_signal: AbortSignal) => {},
   close: vi.fn(),
+  restart: vi.fn(),
   handlers: {} as Record<string, (data: unknown, id: string | null) => void>,
 }));
 const router = vi.hoisted(() => ({ push: vi.fn() }));
@@ -43,7 +44,7 @@ vi.mock('@/features/stream/use-event-stream', () => ({
     return {
       state: stream.state,
       close: stream.close,
-      restart: vi.fn(),
+      restart: stream.restart,
       attach: vi.fn(),
     };
   },
@@ -60,6 +61,7 @@ const schedule = {
   id: 1,
   performanceTitle: '공연',
   startsAt: '2027-01-01T10:00:00Z',
+  performance: { id: 1, venueName: '오픈 스테이지' },
 };
 function response(data: unknown, status = 200) {
   return { ok: status < 400, status, json: async () => data };
@@ -68,6 +70,7 @@ describe('예매 흐름', () => {
   beforeEach(() => {
     stream.state = 'open';
     stream.close.mockClear();
+    stream.restart.mockClear();
     router.push.mockClear();
     vi.stubGlobal(
       'fetch',
@@ -92,7 +95,7 @@ describe('예매 흐름', () => {
   });
   async function openSeats(layout = seats) {
     render(<BookingFlow schedule={schedule} seats={layout} />);
-    await screen.findByText('좌석 선택');
+    await screen.findByRole('heading', { name: '좌석 선택' });
     act(() =>
       stream.handlers.snapshot(
         {
@@ -105,11 +108,32 @@ describe('예매 흐름', () => {
       ),
     );
   }
-  it('바로 입장하면 대기열을 표시하지 않는다', async () => {
+  it('대기열이 적용되지 않아도 완료로 표시하고 좌석 선택을 현재 단계로 알린다', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      response({ status: 'NOT_REQUIRED' }) as Response,
+    );
     render(<BookingFlow schedule={schedule} seats={seats} />);
-    expect(screen.queryByText('대기열')).not.toBeInTheDocument();
-    await screen.findByText('좌석 선택');
-    expect(screen.queryByText('대기열')).not.toBeInTheDocument();
+
+    const progress = within(
+      screen.getByRole('list', { name: '예매 진행 단계' }),
+    );
+    const steps = progress.getAllByRole('listitem');
+    expect(steps.map((step) => step.textContent)).toEqual([
+      '대기열',
+      '좌석 선택',
+      '결제',
+      '예매 완료',
+    ]);
+    expect(steps[0]).toHaveAttribute('aria-current', 'step');
+    expect(screen.getByRole('heading', { name: '공연' })).toBeVisible();
+    expect(screen.getByText('2027. 1. 1. 오후 7:00')).toBeVisible();
+    expect(screen.getByText('오픈 스테이지')).toBeVisible();
+
+    await screen.findByRole('heading', { name: '좌석 선택' });
+    expect(screen.queryByRole('heading', { name: '대기열' })).toBeNull();
+    expect(steps[0]).toHaveTextContent('대기열 완료');
+    expect(steps[0]).not.toHaveAttribute('aria-current');
+    expect(steps[1]).toHaveAttribute('aria-current', 'step');
   });
   it('Strict Mode에서 화면을 열 때는 대기열을 유지하고 실제로 떠날 때 이탈한다', async () => {
     const { unmount } = render(
@@ -117,7 +141,7 @@ describe('예매 흐름', () => {
         <BookingFlow schedule={schedule} seats={seats} />
       </StrictMode>,
     );
-    await screen.findByText('좌석 선택');
+    await screen.findByRole('heading', { name: '좌석 선택' });
     const leave = ['/api/queues/1/entries/me', { method: 'DELETE' }];
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(fetch).not.toHaveBeenCalledWith(...leave);
@@ -140,13 +164,19 @@ describe('예매 흐름', () => {
         name: 'A구역 3열 5번, R석 10,000원, 선택 가능',
       }),
     ).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      '최대 4석까지 선택할 수 있어요.',
+    );
     act(() => stream.handlers.seat({ seatIds: [1], status: 'HELD' }, '1-0'));
     expect(
       screen.getByRole('button', {
         name: 'A구역 3열 1번, R석 10,000원, 선점됨',
       }),
     ).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.getByRole('alert')).toHaveTextContent('다른 사용자');
+    expect(screen.getByRole('alert')).toHaveTextContent('A구역 3열 1번');
+    expect(
+      screen.getByRole('button', { name: /A구역 3열 2번.*내 선택/ }),
+    ).toHaveAttribute('aria-pressed', 'true');
   });
   it('구역을 바꿔도 선택한 좌석과 합계를 유지한다', async () => {
     await openSeats([
@@ -155,24 +185,28 @@ describe('예매 흐름', () => {
     ]);
     const firstSeat = { name: /A구역 3열 1번.*선택 가능/ };
     fireEvent.click(screen.getByRole('button', firstSeat));
-    fireEvent.click(screen.getByRole('tab', { name: 'B구역' }));
+    fireEvent.click(screen.getByRole('tab', { name: /^B구역/ }));
     fireEvent.click(
       screen.getByRole('button', { name: /B구역 3열 1번.*선택 가능/ }),
     );
     expect(screen.getByText('30,000원')).toBeInTheDocument();
     fireEvent.click(
-      screen.getByRole('button', { name: '선택한 좌석 보기 2석' }),
+      screen.getByRole('button', { name: '선택한 좌석 보기 2 / 4석' }),
     );
     const summary = within(screen.getByRole('dialog', { name: '선택한 좌석' }));
     expect(summary.getByText('A구역 3열 1번')).toBeVisible();
     expect(summary.getByText('B구역 3열 1번')).toBeVisible();
     expect(summary.getByText('30,000원')).toBeVisible();
-    fireEvent.click(summary.getByRole('button', { name: '닫기' }));
-    fireEvent.click(screen.getByRole('tab', { name: 'A구역' }));
-    expect(screen.getByRole('button', firstSeat)).toHaveAttribute(
-      'aria-pressed',
-      'true',
+    fireEvent.click(
+      summary.getByRole('button', { name: 'B구역 3열 1번 해제' }),
     );
+    expect(summary.queryByText('B구역 3열 1번')).toBeNull();
+    expect(summary.getByText('10,000원', { exact: true })).toBeVisible();
+    fireEvent.click(summary.getByRole('button', { name: '닫기' }));
+    fireEvent.click(screen.getByRole('tab', { name: /^A구역/ }));
+    expect(
+      screen.getByRole('button', { name: /A구역 3열 1번.*내 선택/ }),
+    ).toHaveAttribute('aria-pressed', 'true');
   });
   it('예매를 생성하면 결제 경로로 이동한다', async () => {
     vi.mocked(fetch).mockImplementation((path) => {
@@ -203,11 +237,76 @@ describe('예매 흐름', () => {
         name: 'A구역 3열 1번, R석 10,000원, 선택 가능',
       }),
     );
-    fireEvent.click(screen.getByRole('button', { name: '예매하기' }));
+    fireEvent.click(screen.getByRole('button', { name: '1석 예매하기' }));
     await vi.waitFor(() =>
       expect(router.push).toHaveBeenCalledWith('/bookings/4/payment'),
     );
     expect(screen.queryByRole('heading', { name: /^결제$/ })).toBeNull();
+  });
+  it('선점 응답에 포함된 좌석 이름을 알리고 남은 좌석은 새 멱등 키로 제출한다', async () => {
+    await openSeats();
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(
+        response({ code: 'SEAT_ALREADY_HELD', seatIds: [1] }, 409) as Response,
+      )
+      .mockResolvedValueOnce(response({ bookingId: 4 }) as Response);
+    fireEvent.click(
+      screen.getByRole('button', { name: /A구역 3열 1번.*선택 가능/ }),
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: /A구역 3열 2번.*선택 가능/ }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: '2석 예매하기' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('A구역 3열 1번');
+    expect(
+      screen.getByRole('button', { name: /A구역 3열 2번.*내 선택/ }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: '1석 예매하기' }));
+    await vi.waitFor(() =>
+      expect(router.push).toHaveBeenCalledWith('/bookings/4/payment'),
+    );
+    const [first, second] = vi
+      .mocked(fetch)
+      .mock.calls.filter(([path]) => path === '/api/bookings')
+      .map(([, request]) => JSON.parse(String(request?.body)));
+    expect(first.seatIds).toEqual([1, 2]);
+    expect(second.seatIds).toEqual([2]);
+    expect(second.idempotencyKey).not.toBe(first.idempotencyKey);
+  });
+  it('좌석 확보 중 중복 제출을 막고 같은 선택으로 재시도할 때 멱등 키를 유지한다', async () => {
+    await openSeats();
+    const firstRequest = Promise.withResolvers<Response>();
+    vi.mocked(fetch)
+      .mockReturnValueOnce(firstRequest.promise)
+      .mockResolvedValueOnce(response({ bookingId: 4 }) as Response);
+
+    expect(
+      screen.getByRole('button', { name: '좌석을 선택해 주세요' }),
+    ).toBeDisabled();
+    fireEvent.click(
+      screen.getByRole('button', { name: /A구역 3열 1번.*선택 가능/ }),
+    );
+    const submit = screen.getByRole('button', { name: '1석 예매하기' });
+    fireEvent.click(submit);
+    expect(
+      screen.getByRole('button', { name: '좌석을 확보하고 있어요' }),
+    ).toBeDisabled();
+    fireEvent.click(submit);
+    expect(
+      vi.mocked(fetch).mock.calls.filter(([path]) => path === '/api/bookings'),
+    ).toHaveLength(1);
+
+    firstRequest.reject(new Error('연결 끊김'));
+    await screen.findByRole('alert');
+    fireEvent.click(submit);
+    await vi.waitFor(() =>
+      expect(router.push).toHaveBeenCalledWith('/bookings/4/payment'),
+    );
+    const requests = vi
+      .mocked(fetch)
+      .mock.calls.filter(([path]) => path === '/api/bookings');
+    expect(requests).toHaveLength(2);
+    expect(requests[1][1]?.body).toBe(requests[0][1]?.body);
   });
   it.each([
     {
@@ -237,7 +336,7 @@ describe('예매 흐름', () => {
         name: 'A구역 3열 1번, R석 10,000원, 선택 가능',
       }),
     );
-    fireEvent.click(screen.getByRole('button', { name: '예매하기' }));
+    fireEvent.click(screen.getByRole('button', { name: '1석 예매하기' }));
     const submit = vi
       .mocked(fetch)
       .mock.calls.find(([path]) => path === '/api/bookings');
@@ -247,6 +346,12 @@ describe('예매 흐름', () => {
     expect(
       await screen.findByText('내 앞에 1명이 있어요', {}, { timeout: 3000 }),
     ).toBeInTheDocument();
+    const message =
+      code === 'ADMISSION_TOKEN_INVALID'
+        ? '입장 시간이 지나 대기열로 돌아왔어요'
+        : '입장이 필요해 대기열로 돌아왔어요';
+    expect(screen.getAllByText(message)).toHaveLength(1);
+    expect(screen.getByText(message)).toHaveAttribute('role', 'status');
   });
   it.each(['2000-01-01', '2090-01-01'])(
     '기기 시각이 %s여도 서버 기준 만료 경계에서 결제를 막고 안내한다',
@@ -322,7 +427,7 @@ describe('예매 흐름', () => {
   it('좌석 최초 연결과 단절 후 새 스냅샷을 기다리며 제출을 막는다', () => {
     stream.state = 'connecting';
     const props = {
-      scheduleId: 1,
+      schedule,
       seats,
       admission: {
         admissionToken: 'opaque',
@@ -332,9 +437,8 @@ describe('예매 흐름', () => {
       onReset: vi.fn(),
     };
     const view = render(<Seats {...props} />);
-    expect(
-      screen.getByText('좌석 정보를 확인하고 있습니다.'),
-    ).toBeInTheDocument();
+    const status = screen.getByText('좌석 현황을 확인하고 있어요.');
+    expect(status).toHaveAttribute('role', 'status');
     stream.state = 'open';
     view.rerender(<Seats {...props} />);
     act(() =>
@@ -348,24 +452,37 @@ describe('예매 흐름', () => {
         name: 'A구역 3열 1번, R석 10,000원, 선택 가능',
       }),
     );
-    expect(screen.getByRole('button', { name: '예매하기' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: '1석 예매하기' })).toBeEnabled();
+    expect(status).toHaveTextContent('실시간 좌석 현황');
     act(() => stream.onDisconnect());
     stream.state = 'reconnecting';
     view.rerender(<Seats {...props} />);
-    expect(
-      screen.getByText(/표시된 정보는 오래되었을 수 있습니다/),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '예매하기' })).toBeDisabled();
+    expect(status).toHaveTextContent(
+      '실시간 좌석 현황에 다시 연결하고 있어요.',
+    );
+    const selectedSeat = screen.getByRole('button', {
+      name: /A구역 3열 1번.*내 선택/,
+    });
+    expect(selectedSeat).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(selectedSeat);
+    expect(screen.getByRole('button', { name: '1석 예매하기' })).toBeDisabled();
     stream.state = 'open';
     view.rerender(<Seats {...props} />);
-    expect(screen.getByRole('button', { name: '예매하기' })).toBeDisabled();
+    expect(status).toHaveTextContent('좌석 현황을 확인하고 있어요.');
+    expect(screen.getByRole('button', { name: '1석 예매하기' })).toBeDisabled();
     act(() =>
       stream.handlers.snapshot(
         { seats: [{ seatId: 1, status: 'AVAILABLE' }] },
         null,
       ),
     );
-    expect(screen.getByRole('button', { name: '예매하기' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: '1석 예매하기' })).toBeEnabled();
+    expect(status).toHaveTextContent('실시간 좌석 현황');
+    stream.state = 'failed';
+    view.rerender(<Seats {...props} />);
+    expect(status).toHaveTextContent('실시간 좌석 현황을 연결하지 못했어요.');
+    fireEvent.click(screen.getByRole('button', { name: '다시 연결' }));
+    expect(stream.restart).toHaveBeenCalledOnce();
   });
   it('대기열 연결 실패와 재연결 상태를 알린다', async () => {
     vi.mocked(fetch).mockResolvedValue(

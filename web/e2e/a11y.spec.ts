@@ -48,8 +48,11 @@ for (const viewport of viewports) {
       await page.getByLabel('이메일').fill(email);
       await page.getByLabel('비밀번호').fill(password);
       await page.getByRole('button', { name: '로그인' }).click();
-      // 모바일은 로그아웃이 메뉴 안에 있어 로그인 화면을 벗어났는지로 확인한다.
-      await expect(page).not.toHaveURL(/\/login/, { timeout: 20_000 });
+      await expect(page.getByRole('button', { name: '계정 메뉴' })).toBeVisible(
+        {
+          timeout: 20_000,
+        },
+      );
 
       for (const path of ['/my', '/coupons']) {
         await page.goto(path);

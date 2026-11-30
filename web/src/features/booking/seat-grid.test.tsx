@@ -4,9 +4,11 @@ import {
   fireEvent,
   render,
   screen,
+  within,
 } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SeatGrid, seatLabel } from './seat-grid';
+import { SeatSummary } from './seat-summary';
 import type { Seat, SeatStatus } from './booking-shared';
 
 const seats: Seat[] = [
@@ -53,20 +55,65 @@ const seat = (name: RegExp) => screen.getByRole('button', { name });
 
 describe('좌석 그리드', () => {
   afterEach(cleanup);
+  it('요약에서 좌석 이름과 가격을 보여 주고 확인 중에는 해제를 막는다', () => {
+    const onRemove = vi.fn();
+    const props = {
+      schedule: {
+        id: 1,
+        performanceTitle: '공연',
+        startsAt: '2027-01-01T10:00:00Z',
+      },
+      seats: [seats[0]],
+      pending: false,
+      notice: '',
+      onRemove,
+      onSubmit: vi.fn(),
+    };
+    const view = render(<SeatSummary {...props} ready={false} />);
+    const remove = screen.getByRole('button', { name: 'A구역 1열 1번 해제' });
+    expect(screen.getByText('VIP석 · 150,000원')).toBeVisible();
+    expect(remove).toBeDisabled();
+    fireEvent.click(remove);
+    expect(onRemove).not.toHaveBeenCalled();
+    view.rerender(<SeatSummary {...props} ready />);
+    fireEvent.click(remove);
+    expect(onRemove).toHaveBeenCalledExactlyOnceWith(seats[0]);
+  });
   it('좌석 레이블에 위치, 등급, 가격, 상태를 담는다', () => {
     expect(seatLabel(seats[0], 'AVAILABLE')).toBe(
       'A구역 1열 1번, VIP석 150,000원, 선택 가능',
     );
-    setup([11]);
+    setup([11], vi.fn(), [...seats, { ...seats[0], seatId: 20, row: '3' }]);
+    expect(seat(/3열 1번.*확인 중/)).toHaveAttribute('aria-disabled', 'true');
     expect(seat(/1열 2번.*선점됨/)).toHaveAttribute('aria-disabled', 'true');
     expect(seat(/1열 3번.*판매됨/)).toHaveAttribute('aria-disabled', 'true');
-    expect(seat(/2열 1번.*선택 가능/)).toHaveAttribute('aria-pressed', 'true');
+    expect(seat(/2열 1번.*내 선택/)).toHaveAttribute('aria-pressed', 'true');
     expect(seat(/1열 1번.*선택 가능/)).toHaveAttribute('aria-pressed', 'false');
   });
 
-  it('구역 머리에 등급과 가격 범례를 보여 준다', () => {
-    setup();
-    expect(screen.getByText('VIP 150,000원 · R 100,000원')).toBeInTheDocument();
+  it('회차의 등급을 가격 내림차순, 같은 가격에서는 이름순으로 표시하고 색을 재사용한다', () => {
+    setup([], vi.fn(), [
+      { ...seats[0], grade: 'R', price: 100000 },
+      { ...seats[1], grade: '나', price: 120000 },
+      { ...seats[2], grade: 'A', price: 50000 },
+      { ...seats[3], grade: 'VIP', price: 150000 },
+      { ...seats[4], grade: '가', price: 120000 },
+      { ...seats[5], grade: 'S', price: 80000, section: 'B' },
+    ]);
+    const legend = screen.getByRole('list', { name: '좌석 등급과 가격' });
+    const grades = within(legend).getAllByRole('listitem');
+    expect(grades.map((item) => item.textContent)).toEqual([
+      'VIP 150,000원',
+      '가 120,000원',
+      '나 120,000원',
+      'R 100,000원',
+      'S 80,000원',
+      'A 50,000원',
+    ]);
+    expect(grades[0].firstElementChild).toHaveClass('bg-seat-grade-1');
+    expect(grades[5].firstElementChild).toHaveClass('bg-seat-grade-1');
+    expect(seat(/1열 1번/)).toHaveClass('bg-seat-grade-4');
+    expect(seat(/2열 1번/)).toHaveClass('bg-seat-grade-1');
   });
 
   it('탭 정지는 하나이고 방향키로 행과 열을 이동한다', () => {
@@ -111,8 +158,8 @@ describe('좌석 그리드', () => {
 
   it('구역 탭과 연결된 좌석 배치 하나만 표시한다', () => {
     setup([], vi.fn(), [...seats, { ...seats[0], seatId: 30, section: 'E' }]);
-    const first = screen.getByRole('tab', { name: 'A구역', selected: true });
-    const second = screen.getByRole('tab', { name: 'E구역', selected: false });
+    const first = screen.getByRole('tab', { name: /^A구역/, selected: true });
+    const second = screen.getByRole('tab', { name: /^E구역/, selected: false });
     expect(screen.getAllByRole('tabpanel')).toHaveLength(1);
     expect(screen.getByRole('tabpanel', { name: 'A구역' }).id).toBe(
       first.getAttribute('aria-controls'),
@@ -124,10 +171,37 @@ describe('좌석 그리드', () => {
     expect(screen.queryByRole('button', { name: /A구역 1열 1번/ })).toBeNull();
   });
 
+  it('스냅샷과 변경분을 받으면 구역별 선택 가능 좌석 수를 갱신한다', () => {
+    const layout = [...seats, { ...seats[0], seatId: 30, section: 'B' }];
+    const props = {
+      seats: layout,
+      selected: [],
+      flashing: new Set<number>(),
+      interactive: true,
+      onToggle: vi.fn(),
+    };
+    const { rerender } = render(<SeatGrid {...props} statuses={{}} />);
+    const first = screen.getByRole('tab', { name: /^A구역/ });
+    const second = screen.getByRole('tab', { name: /^B구역/ });
+    expect(first).toHaveAccessibleName('A구역 좌석 수 확인 중');
+
+    rerender(
+      <SeatGrid {...props} statuses={{ ...statuses, 30: 'AVAILABLE' }} />,
+    );
+    expect(first).toHaveAccessibleName('A구역 선택 가능 4석');
+    expect(second).toHaveAccessibleName('B구역 선택 가능 1석');
+
+    rerender(
+      <SeatGrid {...props} statuses={{ ...statuses, 1: 'HELD', 30: 'SOLD' }} />,
+    );
+    expect(first).toHaveAccessibleName('A구역 선택 가능 3석');
+    expect(second).toHaveAccessibleName('B구역 선택 가능 0석');
+  });
+
   it('탭의 좌우 방향키와 좌석의 상하 방향키가 구역을 전환한다', () => {
     setup([], vi.fn(), [...seats, { ...seats[0], seatId: 30, section: 'E' }]);
-    const first = screen.getByRole('tab', { name: 'A구역' });
-    const second = screen.getByRole('tab', { name: 'E구역' });
+    const first = screen.getByRole('tab', { name: /^A구역/ });
+    const second = screen.getByRole('tab', { name: /^E구역/ });
     act(() => first.focus());
     fireEvent.keyDown(first, { key: 'ArrowRight' });
     expect(second).toHaveFocus();

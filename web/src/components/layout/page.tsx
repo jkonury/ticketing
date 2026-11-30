@@ -1,13 +1,14 @@
 import type { ReactNode, Ref } from 'react';
 import { cx } from '@/lib/cx';
 
-/** 헤더와 같은 가로 기준(max-w-280, px-4/md:px-6)을 쓰는 페이지 컨테이너. */
 export function Page({
+  width = 'page',
   narrow = false,
   className,
   children,
   ref,
 }: {
+  width?: 'page' | 'seats';
   /** 로그인·가입처럼 좁은 폼 화면 */
   narrow?: boolean;
   className?: string;
@@ -19,7 +20,8 @@ export function Page({
       ref={ref}
       className={cx(
         'mx-auto w-full px-4 py-8 md:px-6 md:py-10',
-        narrow ? 'auth-layout max-w-110' : 'max-w-280',
+        narrow && 'auth-layout max-w-110',
+        !narrow && (width === 'seats' ? 'max-w-seats' : 'max-w-page'),
         className,
       )}
     >
