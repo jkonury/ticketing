@@ -22,6 +22,8 @@ data class DailySettlementView(
 
 interface SettlementQueryUseCase {
     fun findDailySettlements(query: DailySettlementQuery): List<DailySettlementView>
+
+    fun findAdminSettlements(query: AdminSettlementQuery): AdminSettlementPage
 }
 
 class InvalidSettlementPeriodException :

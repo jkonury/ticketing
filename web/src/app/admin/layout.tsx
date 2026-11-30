@@ -4,9 +4,11 @@ import { Page, PageHeader } from '@/components/layout/page';
 import { ForbiddenError, requireAdmin } from '@/server/auth/require-admin';
 
 const adminLinks = [
+  { href: '/admin', label: '개요' },
   { href: '/admin/members', label: '회원' },
   { href: '/admin/performances', label: '공연' },
   { href: '/admin/bookings', label: '예매' },
+  { href: '/admin/settlements', label: '정산' },
   { href: '/admin/coupons', label: '쿠폰' },
   { href: '/admin/audit-logs', label: '감사 로그' },
 ];

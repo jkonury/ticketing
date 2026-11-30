@@ -10,7 +10,7 @@ const linksByRole: Record<HeaderRole, readonly NavLink[]> = {
     { href: '/coupons', label: '쿠폰' },
     { href: '/my', label: '마이페이지' },
   ],
-  ADMIN: [{ href: '/admin/members', label: '관리자' }],
+  ADMIN: [{ href: '/admin', label: '관리자' }],
   ORGANIZER: [
     { href: '/organizer', label: '주최자 대시보드' },
     { href: '/organizer/new', label: '공연 등록' },

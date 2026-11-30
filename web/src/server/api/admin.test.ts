@@ -9,6 +9,11 @@ import {
   forceCancelBooking,
   roleChangeSchema,
   getAdminBooking,
+  getAdminBookingSummary,
+  getAdminMemberSummary,
+  getAdminPerformanceSummary,
+  listAdminMembers,
+  listAdminSettlements,
   getAdminPayment,
   listAdminBookings,
   listAdminPerformances,
@@ -155,6 +160,95 @@ describe('관리자 API 호출', () => {
     vi.spyOn(gateway, 'call').mockImplementation(client.call);
     return fetch;
   }
+
+  const memberSummary = { byStatus: { ACTIVE: 4, SUSPENDED: 1 } };
+  const performanceSummary = {
+    byStatus: { ACTIVE: 2, SUSPENDED: 1, CANCELLED: 0 },
+  };
+  const bookingSummary = {
+    date: '2026-11-30',
+    byStatus: { PENDING: 2, CONFIRMED: 4, EXPIRED: 0, CANCELLED: 1 },
+  };
+
+  it('요약과 정산 목록·합계를 파싱하고 필터를 전달한다', async () => {
+    const fetch = stubGateway();
+    const totals = {
+      saleCount: 2,
+      saleAmount: 20000,
+      refundCount: 1,
+      refundAmount: 5000,
+      netAmount: 15000,
+      feeAmount: 1500,
+      payoutAmount: 13500,
+    };
+    const settlement = {
+      items: [
+        {
+          ...totals,
+          settlementDate: '2026-11-30',
+          organizerId: 2,
+          performanceId: 5,
+          feeRate: 0.1,
+        },
+      ],
+      totals,
+      nextCursor: 'next',
+    };
+    fetch
+      .mockResolvedValueOnce(Response.json(memberSummary))
+      .mockResolvedValueOnce(Response.json(performanceSummary))
+      .mockResolvedValueOnce(Response.json(bookingSummary))
+      .mockResolvedValueOnce(Response.json(settlement))
+      .mockResolvedValueOnce(Response.json({ items: [] }));
+
+    await expect(getAdminMemberSummary()).resolves.toEqual(memberSummary);
+    await expect(getAdminPerformanceSummary()).resolves.toEqual(
+      performanceSummary,
+    );
+    await expect(getAdminBookingSummary('2026-11-30')).resolves.toEqual(
+      bookingSummary,
+    );
+    await expect(
+      listAdminSettlements({
+        from: '2026-11-29',
+        to: '2026-11-30',
+        organizerId: 2,
+        performanceId: 5,
+        cursor: 'next',
+        size: 1,
+      }),
+    ).resolves.toEqual(settlement);
+    await listAdminMembers({ email: 'a@b.c', status: 'SUSPENDED', cursor: 10 });
+
+    expect(fetch.mock.calls.map(([url]) => String(url))).toEqual(
+      [
+        '/api/v1/admin/members/summary',
+        '/api/v1/admin/performances/summary',
+        '/api/v1/admin/bookings/summary?date=2026-11-30',
+        '/api/v1/admin/settlements?from=2026-11-29&to=2026-11-30&organizerId=2&performanceId=5&cursor=next&size=1',
+        '/api/v1/admin/members?email=a%40b.c&status=SUSPENDED&cursor=10',
+      ].map((path) => `http://gateway.test${path}`),
+    );
+  });
+
+  it.each([
+    [getAdminMemberSummary, memberSummary],
+    [getAdminPerformanceSummary, performanceSummary],
+    [() => getAdminBookingSummary(bookingSummary.date), bookingSummary],
+  ])(
+    '요약 응답에서 알 수 없는 상태 키를 거부한다',
+    async (getSummary, body) => {
+      const fetch = stubGateway();
+      fetch.mockResolvedValueOnce(
+        Response.json({ ...body, byStatus: { ...body.byStatus, UNKNOWN: 2 } }),
+      );
+
+      await expect(getSummary()).rejects.toMatchObject({
+        status: 502,
+        code: 'BAD_UPSTREAM_RESPONSE',
+      });
+    },
+  );
 
   it('대기열 적용 기간을 조회·설정·해제한다', async () => {
     const fetch = stubGateway();

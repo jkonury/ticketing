@@ -42,6 +42,33 @@ class AdminPerformanceIntegrationTests(
     private val owner = bearer(Role.ORGANIZER, organizerId)
 
     @Test
+    fun `관리자 공연 요약은 공연의 현재 상태별 건수를 반환한다`() {
+        performance()
+        val suspendedId = performance()
+        val cancelledId = performance()
+        val summary = mvc.get().uri("$PATH/summary").header("Authorization", admin)
+        val baselineResponse = summary.exchange()
+        assertThat(baselineResponse).hasStatus(HttpStatus.OK)
+        val baseline = json.readTree(baselineResponse.response.contentAsString).path("byStatus")
+
+        assertThat(suspendPerformance(suspendedId, "판매 점검")).hasStatus(HttpStatus.OK)
+        assertThat(cancelPerformance(cancelledId, "공연장 사정")).hasStatus(HttpStatus.OK)
+
+        assertThat(summary).hasStatus(HttpStatus.OK).bodyJson().apply {
+            extractingPath("$.byStatus.ACTIVE").convertTo(Long::class.java).isEqualTo(baseline.path("ACTIVE").asLong() - 2)
+            extractingPath("$.byStatus.SUSPENDED").convertTo(Long::class.java).isEqualTo(baseline.path("SUSPENDED").asLong() + 1)
+            extractingPath("$.byStatus.CANCELLED").convertTo(Long::class.java).isEqualTo(baseline.path("CANCELLED").asLong() + 1)
+        }
+    }
+
+    @Test
+    fun `일반 회원과 주최자는 공연 요약을 조회할 수 없다`() {
+        for (role in listOf(Role.USER, Role.ORGANIZER)) {
+            assertThat(mvc.get().uri("$PATH/summary").header("Authorization", bearer(role, organizerId))).hasStatus(HttpStatus.FORBIDDEN)
+        }
+    }
+
+    @Test
     fun `중지하면 공개 조회와 주최자 변경이 차단되고 주최자는 자기 공연을 조회할 수 있다`() {
         val performanceId = performance()
         val scheduleId = requireNotNull(

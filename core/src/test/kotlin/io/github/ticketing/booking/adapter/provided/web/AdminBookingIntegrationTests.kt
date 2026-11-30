@@ -44,6 +44,41 @@ class AdminBookingIntegrationTests(
 ) : IntegrationTestSupport() {
 
     @Test
+    fun `관리자 예매 요약은 서울 날짜 안에 생성된 예매의 현재 상태를 센다`() {
+        val memberId = uniqueId()
+        val scheduleId = schedule()
+        val start = Instant.parse("2042-07-14T15:00:00Z")
+        booking(memberId, scheduleId, "EXPIRED", start.minusSeconds(60))
+        booking(memberId, scheduleId, "PENDING", start)
+        booking(memberId, scheduleId, "CONFIRMED", start.plusSeconds(60))
+        booking(memberId, scheduleId, "PENDING", Instant.parse("2042-07-15T15:00:00Z"))
+
+        assertThat(mockMvcTester.get().uri("$PATH/summary?date=2042-07-15").header("Authorization", bearer("ADMIN")))
+            .hasStatus(HttpStatus.OK).bodyJson().apply {
+                extractingPath("$.date").isEqualTo("2042-07-15")
+                extractingPath("$.byStatus.PENDING").isEqualTo(1)
+                extractingPath("$.byStatus.CONFIRMED").isEqualTo(1)
+                extractingPath("$.byStatus.EXPIRED").isEqualTo(0)
+                extractingPath("$.byStatus.CANCELLED").isEqualTo(0)
+            }
+    }
+
+    @Test
+    fun `예매 요약 날짜가 없거나 형식이 틀리면 400이다`() {
+        for (path in listOf("$PATH/summary", "$PATH/summary?date=2042-02-30")) {
+            assertThat(mockMvcTester.get().uri(path).header("Authorization", bearer("ADMIN"))).hasStatus(HttpStatus.BAD_REQUEST)
+        }
+    }
+
+    @Test
+    fun `일반 회원과 주최자는 예매 요약을 조회할 수 없다`() {
+        for (role in listOf("USER", "ORGANIZER")) {
+            assertThat(mockMvcTester.get().uri("$PATH/summary?date=2042-07-15").header("Authorization", bearer(role)))
+                .hasStatus(HttpStatus.FORBIDDEN)
+        }
+    }
+
+    @Test
     fun `관리자는 예매 목록을 조회한다`() {
         assertThat(mockMvcTester.get().uri(PATH).header("Authorization", bearer("ADMIN")))
             .hasStatus(HttpStatus.OK)

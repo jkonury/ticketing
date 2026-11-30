@@ -5,11 +5,15 @@ import { Page, PageHeader } from '@/components/layout/page';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonClassName } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
-import { Input } from '@/components/ui/input';
+import { Input, Select } from '@/components/ui/input';
 import { RecordTable } from '@/components/ui/record-table';
 import { formatSeoul } from '@/lib/datetime';
 import { listAdminMembers } from '@/server/api/admin';
 import { withSessionRedirect } from '@/server/auth/require-user';
+import {
+  parsePositiveId,
+  readSearchParam,
+} from '@/features/admin/admin-filters';
 import { MemberActions } from '@/features/admin/member-actions';
 
 const roleLabels: Record<string, string> = {
@@ -18,7 +22,12 @@ const roleLabels: Record<string, string> = {
   ADMIN: '운영자',
 };
 
-type SearchParams = Promise<{ email?: string; cursor?: string }>;
+const statusLabels = {
+  ACTIVE: '이용 가능',
+  SUSPENDED: '이용 정지',
+};
+
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 export default function Route({
   searchParams,
@@ -33,16 +42,19 @@ export default function Route({
 }
 
 async function Members({ searchParams }: { searchParams: SearchParams }) {
-  const { email, cursor } = await searchParams;
-  const cursorNumber = cursor ? Number(cursor) : undefined;
+  const params = await searchParams;
+  const email = readSearchParam(params.email);
+  const cursor = parsePositiveId(params.cursor);
+  const status =
+    params.status === 'ACTIVE' || params.status === 'SUSPENDED'
+      ? params.status
+      : undefined;
   const page = await withSessionRedirect(() =>
-    listAdminMembers({
-      email: email || undefined,
-      cursor: Number.isFinite(cursorNumber) ? cursorNumber : undefined,
-    }),
+    listAdminMembers({ email, status, cursor }),
   );
   const next = new URLSearchParams();
   if (email) next.set('email', email);
+  if (status) next.set('status', status);
   if (page.nextCursor != null) next.set('cursor', String(page.nextCursor));
   return (
     <Page>
@@ -50,6 +62,18 @@ async function Members({ searchParams }: { searchParams: SearchParams }) {
       <form className="flex flex-wrap items-end gap-3">
         <Field label="이메일" className="w-full max-w-100">
           {(c) => <Input {...c} name="email" defaultValue={email ?? ''} />}
+        </Field>
+        <Field label="상태" className="w-34">
+          {(control) => (
+            <Select {...control} name="status" defaultValue={status ?? ''}>
+              <option value="">전체</option>
+              {Object.entries(statusLabels).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </Select>
+          )}
         </Field>
         <Button type="submit">검색</Button>
       </form>
@@ -85,7 +109,7 @@ async function Members({ searchParams }: { searchParams: SearchParams }) {
                 <Badge
                   tone={member.status === 'SUSPENDED' ? 'danger' : 'success'}
                 >
-                  {member.status === 'SUSPENDED' ? '이용 정지' : '이용 가능'}
+                  {statusLabels[member.status]}
                 </Badge>
               </div>
             ),

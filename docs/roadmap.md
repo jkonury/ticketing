@@ -61,6 +61,7 @@ AI 개발 워크플로 작업은 별도 트랙 [workflow/roadmap.md](./workflow/
 - [ ] CI 실행 시간 단축과 변경 경로별 실행. 워크플로 구현 완료, 머지 후 재측정 대기 ([실행 계획](./workflow/plans/2026-11-29-ci-speedup.md))
 - [x] 결제 재개. 결제 화면을 떠난 예매 대기를 마이페이지에서 남은 선점 시간 안에 결제 ([실행 계획](./workflow/plans/2026-11-29-payment-resume.md))
 - [x] 회차별 대기열 적용 기간. 관리자 지정 기간에만 대기열·입장 토큰 적용, 관리자 회차 화면 포함 ([실행 계획](./workflow/plans/2026-11-29-schedule-queue-window.md), [ADR 0058](./adr/0058-schedule-queue-window.md))
+- [x] 관리자 전체 정산 조회와 운영 요약 대시보드 ([실행 계획](./workflow/plans/2026-11-30-admin-settlement-dashboard.md))
 
 ## 단계와 무관한 후속 항목
 
@@ -72,9 +73,8 @@ AI 개발 워크플로 작업은 별도 트랙 [workflow/roadmap.md](./workflow/
 
 | 순서 | 항목 | 도입 시점 |
 |---|---|---|
-| 1 | 관리자 기능 후속 | 정산 전체 조회·운영 도구·대시보드. [ADR 0052](./adr/0052-admin-intervention-states.md) |
-| 2 | 실제 PG 연동 (테스트 모드) | 가짜 PG 보상 흐름 검증 완료(M6 Saga 재검증). k8s Secret 구성 이후 |
-| 3 | 판매 통계 집계 Batch | 핵심 Batch 3종(M2) 완료. settlement의 Kafka 소비 구조에 붙인다 |
+| 1 | 실제 PG 연동 (테스트 모드) | 가짜 PG 보상 흐름 검증 완료(M6 Saga 재검증). k8s Secret 구성 이후 |
+| 2 | 판매 통계 집계 Batch | 핵심 Batch 3종(M2) 완료. settlement의 Kafka 소비 구조에 붙인다 |
 | - | `coupon-claim` rate limit 수치 검증 테스트 | M5.5-3 측정 후속. 현재 값은 임시. 범위가 작아 다른 작업 사이에 처리 |
 
 ### 보류 항목
@@ -85,6 +85,7 @@ AI 개발 워크플로 작업은 별도 트랙 [workflow/roadmap.md](./workflow/
 | Spring Authorization Server (OAuth2/OIDC) | M6 완료 후 새 ADR로 검토. [ADR 0041](./adr/0041-auth-stays-in-core-sas-deferred.md) |
 | coupon MSA 분리 | M6에서는 분리하지 않음. 이후 검토 |
 | 실제 이메일/SMS 알림 | 미정 |
+| 관리자 운영 도구(이벤트 재처리 API·배치 실행) | k8s 매니페스트 완료 후 재검토, 재처리 API는 보안·감사 설계 필요([m6-msa P5](./plans/m6-msa.md#2-사전-작업)) |
 | 플랫폼 실수익 리포트 (할인 부담 반영) | 미정 |
 | 등급별 수량제 좌석 | 미정 |
 
@@ -97,4 +98,3 @@ AI 개발 워크플로 작업은 별도 트랙 [workflow/roadmap.md](./workflow/
 | Gatling hot-seats 1,000명 p95 300ms | 장기 과제. 15회 예열 독립 5회 중앙값 386ms로 모두 미달. [후속 계획](./plans/hot-seats-gatling-p95-300ms.md), [외부 예열 최종 보고](./performance/m5/12-gatling-hot-seats-p95-300ms-report.md) |
 | 콜드 p95 300ms (잠정 900ms 기준은 충족) | 장기 과제. 내부 예열 후 3회 측정 모두 300ms 미달. [계획](./plans/hot-seats-internal-warmup-cold-900ms.md), [문서 18](./performance/m5/18-warmup-traffic-mix.md). 최신 코드의 JFR 재집계와 [TCP 진단(19)](./performance/m5/19-warmup-tcp-diagnosis.md)은 미완료 |
 | B 예매 생성 p95 300ms (잠정 기준 미달) | 장기 과제. 최종 콜드 1,385ms, 워밍업 383ms. 원인 미확정. [최종 보고서](./performance/m5/11-step8-final-report.md) |
-| 관리자 기능 후속 | 정산 전체 조회, 운영 도구, 대시보드. [ADR 0052](./adr/0052-admin-intervention-states.md) |

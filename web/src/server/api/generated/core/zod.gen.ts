@@ -4,6 +4,18 @@ import 'server-only';
 
 import * as z from 'zod';
 
+export const zAdminBookingStatusCounts = z.object({
+  CANCELLED: z.int(),
+  CONFIRMED: z.int(),
+  EXPIRED: z.int(),
+  PENDING: z.int(),
+});
+
+export const zAdminBookingSummaryByDateResponse = z.object({
+  byStatus: zAdminBookingStatusCounts,
+  date: z.iso.date(),
+});
+
 export const zAdminBookingSummaryResponse = z.object({
   bookingId: z.int(),
   createdAt: z.iso.datetime({ offset: true }),
@@ -19,6 +31,21 @@ export const zAdminBookingPageResponse = z.object({
   nextCursor: z.int().nullish(),
 });
 
+export const zAdminMemberStatusCounts = z.object({
+  ACTIVE: z.int(),
+  SUSPENDED: z.int(),
+});
+
+export const zAdminMemberSummaryResponse = z.object({
+  byStatus: zAdminMemberStatusCounts,
+});
+
+export const zAdminPerformanceStatusCounts = z.object({
+  ACTIVE: z.int(),
+  CANCELLED: z.int(),
+  SUSPENDED: z.int(),
+});
+
 export const zAdminPerformanceSummary = z.object({
   createdAt: z.iso.datetime({ offset: true }),
   id: z.int(),
@@ -31,6 +58,10 @@ export const zAdminPerformanceSummary = z.object({
 export const zAdminPerformancePage = z.object({
   items: z.array(zAdminPerformanceSummary),
   nextCursor: z.int().nullish(),
+});
+
+export const zAdminPerformanceSummaryResponse = z.object({
+  byStatus: zAdminPerformanceStatusCounts,
 });
 
 export const zApplyCouponRequest = z.object({
@@ -607,6 +638,15 @@ export const zList2Query = z.object({
  */
 export const zList2Response = zAdminBookingPageResponse;
 
+export const zSummary2Query = z.object({
+  date: z.iso.date(),
+});
+
+/**
+ * OK
+ */
+export const zSummary2Response = zAdminBookingSummaryByDateResponse;
+
 export const zDetail1Path = z.object({
   id: z.int(),
 });
@@ -714,12 +754,18 @@ export const zList1Query = z.object({
   cursor: z.int().optional(),
   size: z.int().gte(1).lte(100).optional().default(20),
   email: z.string().optional(),
+  status: z.enum(['ACTIVE', 'SUSPENDED']).optional(),
 });
 
 /**
  * OK
  */
 export const zList1Response = zMemberPage;
+
+/**
+ * OK
+ */
+export const zSummary1Response = zAdminMemberSummaryResponse;
 
 export const zChangeRoleBody = zChangeRoleRequest;
 
@@ -764,6 +810,11 @@ export const zAdminPerformancesQuery = z.object({
  * OK
  */
 export const zAdminPerformancesResponse = zAdminPerformancePage;
+
+/**
+ * OK
+ */
+export const zSummaryResponse = zAdminPerformanceSummaryResponse;
 
 export const zCancelPerformanceBody = zCancelPerformanceRequest;
 

@@ -1,6 +1,10 @@
 package io.github.ticketing.settlement.adapter.required.jooq
 
+import io.github.ticketing.settlement.application.port.provided.AdminSettlementFilter
+import io.github.ticketing.settlement.application.port.provided.AdminSettlementRow
 import io.github.ticketing.settlement.application.port.provided.DailySettlementView
+import io.github.ticketing.settlement.application.port.provided.SettlementCursor
+import io.github.ticketing.settlement.application.port.provided.SettlementTotals
 import io.github.ticketing.settlement.application.port.required.DailySettlementCommandPort
 import io.github.ticketing.settlement.application.port.required.PerformanceTotals
 import io.github.ticketing.settlement.application.port.required.SettlementQueryPort
@@ -8,6 +12,7 @@ import io.github.ticketing.settlement.domain.DailySettlement
 import org.jooq.DSLContext
 import org.jooq.impl.DSL
 import org.springframework.stereotype.Repository
+import ticketing.jooq.settlement.tables.records.DailySettlementRecord
 import ticketing.jooq.settlement.tables.references.BOOKING_REFUND
 import ticketing.jooq.settlement.tables.references.BOOKING_SALE
 import ticketing.jooq.settlement.tables.references.DAILY_SETTLEMENT
@@ -25,15 +30,54 @@ class DailySettlementJooqAdapter(private val dsl: DSLContext) :
             .where(DAILY_SETTLEMENT.ORGANIZER_ID.eq(organizerId))
             .and(DAILY_SETTLEMENT.SETTLEMENT_DATE.between(from, to))
             .orderBy(DAILY_SETTLEMENT.SETTLEMENT_DATE, DAILY_SETTLEMENT.PERFORMANCE_ID)
-            .fetch { row ->
-                DailySettlementView(
-                    requireNotNull(row.settlementDate), requireNotNull(row.performanceId),
-                    requireNotNull(row.saleCount), requireNotNull(row.saleAmount),
-                    requireNotNull(row.refundCount), requireNotNull(row.refundAmount),
-                    requireNotNull(row.netAmount), requireNotNull(row.feeRate),
-                    requireNotNull(row.feeAmount), requireNotNull(row.payoutAmount),
-                )
-            }
+            .fetch { it.toView() }
+
+    override fun findAdminSettlements(filter: AdminSettlementFilter, cursor: SettlementCursor?, limit: Int): List<AdminSettlementRow> {
+        val date = DAILY_SETTLEMENT.SETTLEMENT_DATE
+        val performance = DAILY_SETTLEMENT.PERFORMANCE_ID
+        val after = cursor?.let { date.gt(it.date).or(date.eq(it.date).and(performance.gt(it.performanceId))) }
+
+        return dsl.selectFrom(DAILY_SETTLEMENT)
+            .where(filterCondition(filter).and(after ?: DSL.noCondition()))
+            .orderBy(date, performance)
+            .limit(limit)
+            .fetch { AdminSettlementRow(it.toView(), requireNotNull(it.organizerId)) }
+    }
+
+    override fun sumAdminSettlements(filter: AdminSettlementFilter): SettlementTotals {
+        val table = DAILY_SETTLEMENT
+        val totals = dsl.select(
+            DSL.sum(table.SALE_COUNT),
+            DSL.sum(table.SALE_AMOUNT),
+            DSL.sum(table.REFUND_COUNT),
+            DSL.sum(table.REFUND_AMOUNT),
+            DSL.sum(table.NET_AMOUNT),
+            DSL.sum(table.FEE_AMOUNT),
+            DSL.sum(table.PAYOUT_AMOUNT),
+        ).from(table).where(filterCondition(filter)).fetchSingle()
+
+        return SettlementTotals(
+            saleCount = totals.value1()?.toLong() ?: 0L,
+            saleAmount = totals.value2() ?: BigDecimal.ZERO,
+            refundCount = totals.value3()?.toLong() ?: 0L,
+            refundAmount = totals.value4() ?: BigDecimal.ZERO,
+            netAmount = totals.value5() ?: BigDecimal.ZERO,
+            feeAmount = totals.value6() ?: BigDecimal.ZERO,
+            payoutAmount = totals.value7() ?: BigDecimal.ZERO,
+        )
+    }
+
+    private fun filterCondition(filter: AdminSettlementFilter) = DAILY_SETTLEMENT.SETTLEMENT_DATE.between(filter.from, filter.to)
+        .and(filter.organizerId?.let { DAILY_SETTLEMENT.ORGANIZER_ID.eq(it) } ?: DSL.noCondition())
+        .and(filter.performanceId?.let { DAILY_SETTLEMENT.PERFORMANCE_ID.eq(it) } ?: DSL.noCondition())
+
+    private fun DailySettlementRecord.toView() = DailySettlementView(
+        requireNotNull(settlementDate), requireNotNull(performanceId),
+        requireNotNull(saleCount), requireNotNull(saleAmount),
+        requireNotNull(refundCount), requireNotNull(refundAmount),
+        requireNotNull(netAmount), requireNotNull(feeRate),
+        requireNotNull(feeAmount), requireNotNull(payoutAmount),
+    )
 
     override fun findPerformanceTotals(date: LocalDate, afterPerformanceId: Long?, limit: Int): List<PerformanceTotals> {
         val start = date.atStartOfDay(ZoneId.of("Asia/Seoul")).toOffsetDateTime()

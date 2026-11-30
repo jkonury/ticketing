@@ -79,6 +79,53 @@ class AdminMemberIntegrationTests(
             .exchange()
 
     @Test
+    fun `관리자 회원 요약은 회원의 현재 상태별 건수를 반환한다`() {
+        val (_, adminToken) = admin()
+        val newMember = email()
+        val organizer = email()
+        signUp(organizer, "ORGANIZER").expectStatus(HttpStatus.CREATED)
+        val summary = mockMvcTester.get().uri("/api/v1/admin/members/summary").header("Authorization", "Bearer $adminToken")
+        val baseline = json.readTree(summary.exchange().expectStatus(HttpStatus.OK).response.contentAsString).path("byStatus")
+
+        signUp(newMember).expectStatus(HttpStatus.CREATED)
+        assertThat(suspendMember(adminToken, memberId(organizer), "점검")).hasStatus(HttpStatus.OK)
+
+        assertThat(summary).hasStatus(HttpStatus.OK).bodyJson().apply {
+            extractingPath("$.byStatus.ACTIVE").convertTo(Long::class.java).isEqualTo(baseline.path("ACTIVE").asLong())
+            extractingPath("$.byStatus.SUSPENDED").convertTo(Long::class.java).isEqualTo(baseline.path("SUSPENDED").asLong() + 1)
+        }
+    }
+
+    @Test
+    fun `회원 목록은 이메일과 이용 상태를 함께 거른다`() {
+        val (_, adminToken) = admin()
+        val prefix = UUID.randomUUID().toString()
+        val activeEmail = "$prefix-active@example.com"
+        val suspendedEmail = "$prefix-suspended@example.com"
+        signUp(activeEmail).expectStatus(HttpStatus.CREATED)
+        signUp(suspendedEmail).expectStatus(HttpStatus.CREATED)
+        assertThat(suspendMember(adminToken, memberId(suspendedEmail), "점검")).hasStatus(HttpStatus.OK)
+
+        val list = mockMvcTester.get().uri("/api/v1/admin/members")
+            .param("email", prefix).param("status", "SUSPENDED").header("Authorization", "Bearer $adminToken")
+
+        assertThat(list).hasStatus(HttpStatus.OK).bodyJson()
+            .extractingPath("$.items[*].email").asArray().containsExactly(suspendedEmail)
+    }
+
+    @Test
+    fun `일반 회원과 주최자는 회원 요약을 조회할 수 없다`() {
+        for (role in listOf("USER", "ORGANIZER")) {
+            val email = email()
+            signUp(email, role).expectStatus(HttpStatus.CREATED)
+            val token = login(email)["accessToken"]
+
+            assertThat(mockMvcTester.get().uri("/api/v1/admin/members/summary").header("Authorization", "Bearer $token"))
+                .hasStatus(HttpStatus.FORBIDDEN)
+        }
+    }
+
+    @Test
     fun `가입 요청으로는 ADMIN 역할을 얻을 수 없다`() {
         assertThat(signUp(email(), "ADMIN"))
             .hasStatus(HttpStatus.BAD_REQUEST)

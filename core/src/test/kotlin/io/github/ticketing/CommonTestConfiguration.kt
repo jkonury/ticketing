@@ -37,8 +37,12 @@ class CommonTestConfiguration {
     fun eventCollector() = EventCollector()
 
     @Bean
-    fun sharedTestBeansResetter(clock: MutableClock, paymentStub: KafkaPaymentStub, expireUseCase: FailingExpireBookingUseCase) =
-        SharedTestBeansResetter(clock, paymentStub, expireUseCase)
+    fun sharedTestBeansResetter(
+        clock: MutableClock,
+        paymentStub: KafkaPaymentStub,
+        expireUseCase: FailingExpireBookingUseCase,
+        eventCollector: EventCollector,
+    ) = SharedTestBeansResetter(clock, paymentStub, expireUseCase, eventCollector)
 
     @Bean
     @Primary
@@ -49,11 +53,13 @@ class SharedTestBeansResetter(
     private val clock: MutableClock,
     private val paymentStub: KafkaPaymentStub,
     private val expireUseCase: FailingExpireBookingUseCase,
+    private val eventCollector: EventCollector,
 ) {
     fun reset() {
         clock.reset()
         paymentStub.reset()
         expireUseCase.reset()
+        eventCollector.events.clear()
     }
 }
 

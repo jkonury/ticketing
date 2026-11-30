@@ -7,6 +7,9 @@ const envSchema = z.object({
   GATEWAY_PUBLIC_URL: z.url().default('http://localhost:18000'),
   REDIS_URL: z.url().default('redis://localhost:16379'),
   WEB_ORIGIN: z.url().default('http://localhost:13000'),
+  GRAFANA_OVERVIEW_URL: z
+    .union([z.literal(''), z.url({ protocol: /^https?$/ })])
+    .optional(),
   TICKETING_INGRESS_PROOF: z
     .union([
       z.literal(''),

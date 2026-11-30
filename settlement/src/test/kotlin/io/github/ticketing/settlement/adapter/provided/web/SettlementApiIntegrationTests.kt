@@ -7,30 +7,8 @@ import org.junit.jupiter.api.Test
 import org.springframework.http.HttpStatus
 import org.springframework.test.web.servlet.assertj.MockMvcTester
 import org.springframework.test.web.servlet.assertj.MvcTestResult
-import ticketing.jooq.settlement.tables.references.DAILY_SETTLEMENT
-import java.math.BigDecimal
-import java.time.LocalDate
-import java.time.OffsetDateTime
 
 class SettlementApiIntegrationTests(private val mockMvcTester: MockMvcTester, private val dsl: DSLContext) : SettlementWebTestSupport() {
-
-    private fun insert(organizer: Long, performance: Long, date: String, platformDiscount: Long = 0) {
-        dsl.insertInto(DAILY_SETTLEMENT)
-            .set(DAILY_SETTLEMENT.SETTLEMENT_DATE, LocalDate.parse(date))
-            .set(DAILY_SETTLEMENT.PERFORMANCE_ID, performance)
-            .set(DAILY_SETTLEMENT.ORGANIZER_ID, organizer)
-            .set(DAILY_SETTLEMENT.SALE_COUNT, 3)
-            .set(DAILY_SETTLEMENT.SALE_AMOUNT, BigDecimal(300000))
-            .set(DAILY_SETTLEMENT.REFUND_COUNT, 1)
-            .set(DAILY_SETTLEMENT.REFUND_AMOUNT, BigDecimal(100000))
-            .set(DAILY_SETTLEMENT.NET_AMOUNT, BigDecimal(200000))
-            .set(DAILY_SETTLEMENT.FEE_RATE, BigDecimal("0.1000"))
-            .set(DAILY_SETTLEMENT.FEE_AMOUNT, BigDecimal(20000))
-            .set(DAILY_SETTLEMENT.PAYOUT_AMOUNT, BigDecimal(180000))
-            .set(DAILY_SETTLEMENT.PLATFORM_DISCOUNT_AMOUNT, BigDecimal(platformDiscount))
-            .set(DAILY_SETTLEMENT.CALCULATED_AT, OffsetDateTime.parse("2026-11-12T00:00:00Z"))
-            .execute()
-    }
 
     private fun get(url: String, token: String): MvcTestResult =
         mockMvcTester.get().uri(url).header("Authorization", "Bearer $token").exchange()
@@ -41,11 +19,11 @@ class SettlementApiIntegrationTests(private val mockMvcTester: MockMvcTester, pr
         val other = 1101L
         val token = token(owner)
         val base = System.nanoTime()
-        insert(owner, base + 2, "2026-11-10")
-        insert(owner, base + 1, "2026-11-10")
-        insert(owner, base + 3, "2026-11-01")
-        insert(owner, base + 4, "2026-10-31")
-        insert(other, base + 5, "2026-11-01")
+        DailySettlementFixture.insert(dsl, owner, base + 2, "2026-11-10")
+        DailySettlementFixture.insert(dsl, owner, base + 1, "2026-11-10")
+        DailySettlementFixture.insert(dsl, owner, base + 3, "2026-11-01")
+        DailySettlementFixture.insert(dsl, owner, base + 4, "2026-10-31")
+        DailySettlementFixture.insert(dsl, other, base + 5, "2026-11-01")
 
         assertThat(get("/api/v1/settlements?from=2026-11-01&to=2026-11-10", token))
             .hasStatus(HttpStatus.OK)
@@ -73,7 +51,7 @@ class SettlementApiIntegrationTests(private val mockMvcTester: MockMvcTester, pr
     fun `플랫폼 할인 부담액은 주최자 응답에 노출하지 않는다`() {
         val owner = 1102L
         val token = token(owner)
-        insert(owner, System.nanoTime(), "2026-11-05", platformDiscount = 2000)
+        DailySettlementFixture.insert(dsl, owner, System.nanoTime(), "2026-11-05", platformDiscount = 2000)
 
         assertThat(get("/api/v1/settlements?from=2026-11-01&to=2026-11-10", token))
             .hasStatus(HttpStatus.OK)

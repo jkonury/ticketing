@@ -3,9 +3,12 @@ package io.github.ticketing.booking.application.port.provided
 import io.github.ticketing.booking.domain.BookingStatus
 import java.math.BigDecimal
 import java.time.Instant
+import java.time.LocalDate
 
 interface AdminBookingQueryUseCase {
     fun list(filter: AdminBookingFilter): AdminBookingPage
+
+    fun countByStatus(date: LocalDate): Map<BookingStatus, Long>
 
     fun detail(bookingId: Long): BookingDetailView
 }

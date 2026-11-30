@@ -1,11 +1,13 @@
 package io.github.ticketing.catalog.web
 
+import com.fasterxml.jackson.annotation.JsonProperty
 import io.github.ticketing.catalog.domain.PerformanceStatus
 import io.github.ticketing.catalog.query.AdminPerformanceFilter
 import io.github.ticketing.catalog.query.AdminPerformancePage
 import io.github.ticketing.catalog.query.AdminPerformanceQueryRepository
 import io.github.ticketing.catalog.service.AdminPerformanceService
 import io.github.ticketing.catalog.service.CatalogQueryService
+import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.Valid
 import jakarta.validation.constraints.Max
 import jakarta.validation.constraints.Min
@@ -38,6 +40,18 @@ class AdminPerformanceController(private val queries: AdminPerformanceQueryRepos
         ) @Min(1) @Max(CatalogQueryService.MAX_PAGE_SIZE.toLong()) size: Int,
     ): AdminPerformancePage = queries.findPerformances(AdminPerformanceFilter(status, organizerId, title), cursor, size)
 
+    @GetMapping("/summary")
+    fun summary(): AdminPerformanceSummaryResponse {
+        val counts = queries.countByStatus()
+        return AdminPerformanceSummaryResponse(
+            AdminPerformanceStatusCounts(
+                active = counts[PerformanceStatus.ACTIVE] ?: 0L,
+                suspended = counts[PerformanceStatus.SUSPENDED] ?: 0L,
+                cancelled = counts[PerformanceStatus.CANCELLED] ?: 0L,
+            ),
+        )
+    }
+
     @PutMapping("/{id}/suspension")
     fun suspendPerformance(
         @PathVariable id: Long,
@@ -66,3 +80,12 @@ data class CancelPerformanceRequest(@field:NotBlank @field:Size(max = 200) val r
 
 data class PerformanceSuspensionResponse(val id: Long, val status: PerformanceStatus)
 data class PerformanceCancellationResponse(val id: Long, val status: PerformanceStatus)
+
+data class AdminPerformanceSummaryResponse(val byStatus: AdminPerformanceStatusCounts)
+
+@Schema(additionalProperties = Schema.AdditionalPropertiesValue.FALSE)
+data class AdminPerformanceStatusCounts(
+    @get:JsonProperty("ACTIVE") val active: Long,
+    @get:JsonProperty("SUSPENDED") val suspended: Long,
+    @get:JsonProperty("CANCELLED") val cancelled: Long,
+)

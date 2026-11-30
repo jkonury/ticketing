@@ -23,13 +23,13 @@ class SettlementController(private val queries: SettlementQueryUseCase) {
         @RequestParam(required = false) from: String?,
         @RequestParam(required = false) to: String?,
     ): List<DailySettlementResponse> {
-        val query = DailySettlementQuery(authentication.name.toLong(), parseDate(from), parseDate(to))
+        val query = DailySettlementQuery(authentication.name.toLong(), parseSettlementDate(from), parseSettlementDate(to))
         return queries.findDailySettlements(query).map(DailySettlementResponse::from)
     }
+}
 
-    private fun parseDate(value: String?): LocalDate = try {
-        LocalDate.parse(value ?: throw InvalidSettlementPeriodException())
-    } catch (exception: DateTimeParseException) {
-        throw InvalidSettlementPeriodException()
-    }
+internal fun parseSettlementDate(value: String?): LocalDate = try {
+    LocalDate.parse(value ?: throw InvalidSettlementPeriodException())
+} catch (exception: DateTimeParseException) {
+    throw InvalidSettlementPeriodException()
 }
