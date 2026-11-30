@@ -63,8 +63,11 @@ it('장르를 선택하면 해당 공연을 목록에 표시하고 추천 영역
     screen.queryByRole('region', { name: '추천 공연' }),
   ).not.toBeInTheDocument();
   expect(
-    screen.queryByRole('link', { name: '추천 공연 보기' }),
+    screen.queryByRole('link', { name: '공연 둘러보기' }),
   ).not.toBeInTheDocument();
+  expect(
+    screen.getByRole('heading', { name: '공연 목록', level: 1 }),
+  ).toBeVisible();
   expect(
     within(screen.getByRole('region', { name: '공연 목록' })).getByRole(
       'heading',

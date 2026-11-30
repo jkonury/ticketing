@@ -4,6 +4,7 @@ import {
   fireEvent,
   render,
   screen,
+  within,
 } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -159,6 +160,14 @@ describe('예매 흐름', () => {
       screen.getByRole('button', { name: /B구역 3열 1번.*선택 가능/ }),
     );
     expect(screen.getByText('30,000원')).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole('button', { name: '선택한 좌석 보기 2석' }),
+    );
+    const summary = within(screen.getByRole('dialog', { name: '선택한 좌석' }));
+    expect(summary.getByText('A구역 3열 1번')).toBeVisible();
+    expect(summary.getByText('B구역 3열 1번')).toBeVisible();
+    expect(summary.getByText('30,000원')).toBeVisible();
+    fireEvent.click(summary.getByRole('button', { name: '닫기' }));
     fireEvent.click(screen.getByRole('tab', { name: 'A구역' }));
     expect(screen.getByRole('button', firstSeat)).toHaveAttribute(
       'aria-pressed',
