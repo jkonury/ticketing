@@ -107,7 +107,7 @@ approved_at: 2026-12-01T01:21:00+09:00
 
 ### T3. 관리자 판매 통계 API (settlement)
 
-- [ ] 완료
+- [x] 완료
 - Blocked by: T2
 - 변경 범위와 제약:
   - `AdminSalesStatsController`(`@RequestMapping("/api/v1/admin/sales-stats")`, `@PreAuthorize("hasRole('ADMIN')")`)를 추가한다. 조회 포트와 jOOQ 어댑터는 기존 정산 조회 구조를 따른다.
