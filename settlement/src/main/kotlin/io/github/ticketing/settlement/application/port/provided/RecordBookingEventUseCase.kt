@@ -13,6 +13,7 @@ data class RecordSaleCommand(
     val performanceId: Long,
     val organizerId: Long,
     val scheduleId: Long,
+    val seatCount: Int,
     val amount: BigDecimal,
     val listAmount: BigDecimal,
     val discountAmount: BigDecimal,

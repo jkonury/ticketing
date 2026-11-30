@@ -215,6 +215,7 @@ erDiagram
         bigint performance_id
         bigint organizer_id
         bigint schedule_id
+        integer seat_count "기존 사본은 NULL"
         numeric(12,0) amount "결제 금액"
         numeric(12,0) list_amount "정가"
         numeric(12,0) discount_amount "쿠폰 할인액"
@@ -244,7 +245,23 @@ erDiagram
         numeric platform_discount_amount "판매 건 discount_amount 합계, ADR 0036"
         timestamptz calculated_at
     }
+    daily_sales_stats {
+        date stats_date PK
+        bigint schedule_id PK
+        bigint performance_id
+        bigint organizer_id
+        bigint sale_count
+        bigint seat_count
+        bigint unknown_seat_sale_count
+        numeric sale_amount
+        bigint refund_count
+        numeric refund_amount
+        numeric net_amount
+        timestamptz calculated_at
+    }
 ```
+
+`daily_sales_stats`는 `(performance_id, stats_date)` 인덱스로 공연별 기간 조회를 지원한다.
 
 ### coupon
 

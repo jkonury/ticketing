@@ -58,7 +58,7 @@ class DailySettlementJobTests(
     private fun sale(booking: Long, performance: Long, instant: String, amount: String = "101", discount: String = "0") {
         val list = BigDecimal(amount) + BigDecimal(discount)
         copies.insertSaleIfAbsent(
-            RecordSaleCommand(booking, performance, 987, 1, BigDecimal(amount), list, BigDecimal(discount), Instant.parse(instant)),
+            RecordSaleCommand(booking, performance, 987, 1, 1, BigDecimal(amount), list, BigDecimal(discount), Instant.parse(instant)),
             Instant.EPOCH,
         )
     }

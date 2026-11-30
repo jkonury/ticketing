@@ -73,6 +73,7 @@ ticketing:
     metrics:
       jobs:
         - dailySettlementJob
+        - dailySalesStatsJob
   event-publication:
     metrics:
       enabled: false

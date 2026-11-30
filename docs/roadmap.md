@@ -62,6 +62,7 @@ AI 개발 워크플로 작업은 별도 트랙 [workflow/roadmap.md](./workflow/
 - [x] 결제 재개. 결제 화면을 떠난 예매 대기를 마이페이지에서 남은 선점 시간 안에 결제 ([실행 계획](./workflow/plans/2026-11-29-payment-resume.md))
 - [x] 회차별 대기열 적용 기간. 관리자 지정 기간에만 대기열·입장 토큰 적용, 관리자 회차 화면 포함 ([실행 계획](./workflow/plans/2026-11-29-schedule-queue-window.md), [ADR 0058](./adr/0058-schedule-queue-window.md))
 - [x] 관리자 전체 정산 조회와 운영 요약 대시보드 ([실행 계획](./workflow/plans/2026-11-30-admin-settlement-dashboard.md))
+- [x] 판매 통계 집계 Batch와 관리자 판매 통계 화면 ([실행 계획](./workflow/plans/2026-12-01-sales-stats-batch.md), [ADR 0060](./adr/0060-sales-stats-batch-on-settlement-copies.md))
 
 ## 단계와 무관한 후속 항목
 
@@ -74,7 +75,6 @@ AI 개발 워크플로 작업은 별도 트랙 [workflow/roadmap.md](./workflow/
 | 순서 | 항목 | 도입 시점 |
 |---|---|---|
 | 1 | 실제 PG 연동 (테스트 모드) | 가짜 PG 보상 흐름 검증 완료(M6 Saga 재검증). k8s Secret 구성 이후 |
-| 2 | 판매 통계 집계 Batch | 핵심 Batch 3종(M2) 완료. settlement의 Kafka 소비 구조에 붙인다 |
 | - | `coupon-claim` rate limit 수치 검증 테스트 | M5.5-3 측정 후속. 현재 값은 임시. 범위가 작아 다른 작업 사이에 처리 |
 
 ### 보류 항목

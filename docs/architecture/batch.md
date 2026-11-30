@@ -6,6 +6,7 @@
 | Job | 소유 모듈 | 파라미터 |
 |---|---|---|
 | `dailySettlementJob` | `settlement`(앱, 실행은 `settlement-batch`) | 식별 파라미터 `targetDate` (ISO 날짜), 재실행별 식별 파라미터 `run.id` (Long) |
+| `dailySalesStatsJob` | `settlement`(앱, 실행은 `settlement-batch`) | 식별 파라미터 `targetDate` (ISO 날짜), 재실행별 식별 파라미터 `run.id` (Long) |
 | `expirePendingBookingsJob` | `booking` | 실행 구분용 식별 파라미터 `run.id` (Long) |
 | `reconcileSeatSnapshotJob` | `booking` | 실행 구분용 식별 파라미터 `run.id` (Long) |
 | `releaseStaleCouponReservationsJob` | `coupon` | 실행 구분용 식별 파라미터 `run.id` (Long). `reserved_until + reservation-release-grace`(기본 10m) 경과한 RESERVED를 잠근 뒤 기한을 재검사한다. 해당 시도를 기록하고 조건부 UPDATE로 ISSUED에 복원한다 |
@@ -20,7 +21,9 @@ Batch Job은 데이터를 소유한 모듈의 `adapter.provided.batch`에 두고
 
 - 정산은 `./gradlew :settlement-batch:bootRun --args='--spring.batch.job.name=dailySettlementJob targetDate=2026-11-10,java.time.LocalDate run.id=1,java.lang.Long'`으로 실행한다. Batch 프로필은 HTTP와 Kafka 수신을 끈다. 실패한 실행은 같은 `targetDate`와 `run.id`로 재시작한다.
 - 결제 대사 실행: `java -jar payment-batch/build/libs/payment-batch.jar --spring.batch.job.name=paymentReconciliationJob targetDate=<Asia/Seoul 날짜>`.
+- 판매 통계는 `./gradlew :settlement-batch:bootRun --args='--spring.batch.job.name=dailySalesStatsJob targetDate=2026-11-10,java.time.LocalDate run.id=1,java.lang.Long'`으로 실행한다. 성공한 날짜를 다시 계산할 때는 새 `run.id`를 사용한다.
 - core DB, `payment_db`, `settlement_db`에 각각 Flyway로 `batch` 스키마와 Spring Batch 메타데이터를 만든다.
+- 판매 통계는 KST 날짜와 회차별로 집계한다. 판매 건수·매수·정가 합은 확정일에 귀속하고, 매수가 NULL인 판매 건은 매수 미상 건수로 센다. 판매 사본이 있는 환불을 취소일에 귀속하고 해당 판매의 회차와 정가를 사용한다. 순판매액은 판매액에서 환불액을 뺀 값이다. 날짜별로 한 트랜잭션에서 기존 결과를 지우고 다시 적재한다. 관리자 조회에는 전일까지의 배치 결과가 반영된다. [ADR 0060](../adr/0060-sales-stats-batch-on-settlement-copies.md)
 - 정산일은 이벤트 시각의 Asia/Seoul 날짜다. 매출은 그날 확정 사본의 정가 합, 환불은 그날 `refundRequired=true`인 취소 중 확정 사본이 있는 예매의 정가 합이다. 수수료는 `(매출 − 환불) × 수수료율`(기본 `0.10`)이며 원 미만은 0 방향으로 절사한다. 지급액은 `매출 − 환불 − 수수료`이고 `(정산일, 공연)` 단위로 upsert한다. 실행 전에 발행·소비 지연과 DLT를 확인한다. 지연 이벤트가 영향을 준 날짜는 새 `run.id`로 재계산한다. [정산 런북](../runbook.md#10-정산-db-이전-core-db-settlement-스키마--settlement_db)
 - 결제를 요청하지 않은 `PENDING` 예매는 `expiresAt` 경과 시, 결제를 요청한 `PENDING` 예매는 `expiresAt + 유예`(설정값, 기본 30분) 경과 시 `EXPIRED`로 전환한다. 이후 도착한 결제 성공은 기존 자동 환불 경로로 처리한다.
 - 좌석 스냅샷 보정은 시작 전 회차를 대상으로 `sold_seat`와 선점 키를 기준으로 스냅샷을 다시 쓴다. 첫 보정 뒤 판매 집합을 다시 조회해 새 판매와 판매 취소 양쪽을 보정하며, 취소된 좌석에 살아 있는 선점이 있으면 HELD로 복원한다.
