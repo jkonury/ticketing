@@ -31,8 +31,9 @@ export default async function Home({
   const pageCursor =
     Number.isSafeInteger(parsed) && parsed > 0 ? parsed : undefined;
   const page = await getPerformances(pageCursor, undefined, genre);
+  const isFrontPage = !genre && !pageCursor;
   const featured =
-    !genre && !pageCursor
+    isFrontPage && page.items.length > 1
       ? (page.items.find((item) => item.posterUrl && item.firstStartsAt) ??
         page.items.find((item) => item.firstStartsAt) ??
         page.items[0])
@@ -40,71 +41,75 @@ export default async function Home({
   const items = featured
     ? page.items.filter((item) => item.id !== featured.id)
     : page.items;
+  const CatalogHeading = isFrontPage ? 'h2' : 'h1';
 
   return (
     <Page className="pt-4 md:pt-6">
-      <section className="catalog-hero relative isolate flex min-h-84 items-end overflow-hidden rounded-card px-5 py-6 text-white sm:min-h-110 sm:px-10 sm:py-10 lg:min-h-128 lg:px-12">
-        <Image
-          src="/images/auditorium.webp"
-          alt=""
-          fill
-          preload
-          sizes="(min-width: 1120px) 1072px, calc(100vw - 32px)"
-          className="catalog-hero-image -z-20 object-cover object-[39%_center] sm:object-[center_60%]"
-        />
-        <div className="max-w-2xl">
-          <h1 className="text-[clamp(2rem,6.5vw,4.5rem)] leading-[1.02] font-extrabold tracking-tight break-keep">
-            <span className="hero-line block">공연을 만나는</span>
-            <span className="hero-line block">가장 가까운 자리</span>
-          </h1>
-          <div className="mt-6 flex flex-wrap gap-2">
-            {featured && (
-              <Link
-                href={`/performances/${featured.id}`}
-                className={buttonClassName()}
-              >
-                추천 공연 보기 <ArrowRight aria-hidden="true" size={16} />
-              </Link>
-            )}
-            <a
-              href="#performances"
-              className="inline-flex min-h-11 items-center gap-2 rounded-control border border-white/55 bg-fg/65 px-3 text-caption font-semibold text-white no-underline hover:bg-fg hover:no-underline focus-visible:outline-white"
-            >
-              공연 둘러보기 <ArrowDown aria-hidden="true" size={16} />
-            </a>
-          </div>
-        </div>
-      </section>
-
-      {featured && (
-        <section
-          aria-labelledby="featured"
-          className="mt-section reveal-section lg:mt-section-wide"
+      {isFrontPage && (
+        <div
+          className={cx(
+            'grid gap-3 sm:gap-4',
+            featured && 'lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]',
+          )}
         >
-          <h2
-            id="featured"
-            className="mb-4 text-title font-extrabold tracking-tight"
-          >
-            추천 공연
-          </h2>
-          <PerformanceCard item={featured} featured />
-        </section>
+          <section className="catalog-hero relative isolate flex min-h-52 items-end self-start overflow-hidden rounded-card p-5 text-white sm:min-h-68 sm:p-8 lg:min-h-84 lg:p-9">
+            <Image
+              src="/images/auditorium.webp"
+              alt=""
+              fill
+              preload
+              sizes={
+                featured
+                  ? '(min-width: 1120px) 642px, (min-width: 1024px) 60vw, calc(100vw - 32px)'
+                  : '(min-width: 1120px) 1072px, calc(100vw - 32px)'
+              }
+              className="catalog-hero-image -z-20 object-cover object-[65%_center] sm:object-[center_60%]"
+            />
+            <div className="max-w-2xl">
+              <h1 className="text-[clamp(1.875rem,5.5vw,3.75rem)] leading-[1.06] font-extrabold tracking-tight break-keep">
+                <span className="hero-line block">공연을 만나는</span>
+                <span className="hero-line block">가장 가까운 자리</span>
+              </h1>
+              <a
+                href="#performances"
+                className="mt-4 inline-flex min-h-11 items-center gap-3 rounded-control bg-white px-4 text-caption font-bold text-fg no-underline hover:bg-brand-soft hover:no-underline focus-visible:outline-white sm:mt-6"
+              >
+                공연 둘러보기 <ArrowDown aria-hidden="true" size={16} />
+              </a>
+            </div>
+          </section>
+
+          {featured && (
+            <section
+              aria-labelledby="featured"
+              className="flex min-w-0 flex-col rounded-card border border-brand-line/60 bg-brand-soft/45 p-4 sm:p-5"
+            >
+              <h2
+                id="featured"
+                className="mb-3 text-caption font-bold text-brand-strong"
+              >
+                추천 공연
+              </h2>
+              <PerformanceCard item={featured} featured />
+            </section>
+          )}
+        </div>
       )}
 
       <section
         aria-labelledby="performances"
-        className="mt-section md:mt-section-wide lg:mt-section-major"
+        className={isFrontPage ? 'mt-section md:mt-section-wide' : undefined}
       >
-        <h2
+        <CatalogHeading
           id="performances"
           tabIndex={-1}
-          className="mb-3 scroll-mt-20 text-title font-extrabold tracking-tight md:scroll-mt-24"
+          className="mb-3 scroll-mt-20 text-title font-extrabold tracking-tight md:scroll-mt-24 md:text-[2.25rem]"
         >
           공연 목록
-        </h2>
+        </CatalogHeading>
         <nav
           aria-label="공연 장르"
-          className="mb-6 flex flex-wrap gap-1 border-b border-line pb-2 sm:gap-2"
+          className="mb-5 flex flex-wrap gap-x-0.5 border-b border-line sm:mb-6 sm:gap-x-2"
         >
           {[undefined, ...performanceGenre.options].map((option) => (
             <Link
@@ -112,8 +117,10 @@ export default async function Home({
               href={catalogHref(option)}
               aria-current={option === genre ? 'page' : undefined}
               className={cx(
-                'inline-flex min-h-11 min-w-11 items-center justify-center rounded-control px-2 text-caption font-semibold whitespace-nowrap no-underline hover:bg-brand-soft hover:text-brand-strong hover:no-underline sm:px-4',
-                option === genre ? 'bg-brand text-on-brand' : 'text-fg-muted',
+                'inline-flex min-h-11 min-w-11 items-center justify-center rounded-t-control border-b-2 px-1.5 text-caption font-semibold whitespace-nowrap no-underline hover:bg-brand-soft/50 hover:text-brand-strong hover:no-underline sm:px-4',
+                option === genre
+                  ? 'border-brand bg-brand-soft/50 text-brand-strong'
+                  : 'border-transparent text-fg-muted',
               )}
             >
               {option ? genreLabels[option] : '전체'}
@@ -143,7 +150,7 @@ export default async function Home({
             className={cx(buttonClassName({ variant: 'secondary' }), 'mt-6')}
             href={catalogHref(genre, page.nextCursor)}
           >
-            더 보기
+            다음 공연 목록 <ArrowRight aria-hidden="true" size={16} />
           </Link>
         )}
       </section>

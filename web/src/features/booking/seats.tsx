@@ -2,9 +2,11 @@
 
 import { useCallback, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { ChevronUp } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { InlineError } from '@/components/ui/feedback';
+import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { useEventStream } from '@/features/stream/use-event-stream';
 import {
   bookingSchema,
@@ -19,6 +21,29 @@ import {
 } from './booking-shared';
 import { bookingError } from './error-messages';
 import { SeatGrid, won } from './seat-grid';
+
+function SelectedSeatList({ seats }: { seats: Seat[] }) {
+  if (seats.length === 0)
+    return <p className="text-caption text-fg-muted">선택한 좌석이 없어요.</p>;
+
+  return (
+    <ul className="grid gap-1 text-caption text-fg">
+      {seats.map((seat) => (
+        <li
+          key={seat.seatId}
+          className="flex flex-wrap justify-between gap-x-3 gap-y-1"
+        >
+          <span className="wrap-anywhere">
+            {seat.section}구역 {seat.row}열 {seat.number}번
+          </span>
+          <span className="text-fg-muted tabular-nums">
+            {seat.grade} {won(seat.price)}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 export function Seats({
   scheduleId,
@@ -149,6 +174,7 @@ export function Seats({
     }
   }
   const chosen = seats.filter((seat) => selected.includes(seat.seatId));
+  const selectionCount = selected.length ? `${selected.length}석` : '선택 없음';
   const total = chosen.reduce((sum, seat) => sum + seat.price, 0);
   const byGrade = [...Map.groupBy(chosen, (seat) => seat.grade)];
   function toggle(seat: Seat) {
@@ -209,22 +235,7 @@ export function Seats({
       >
         <div className="hidden gap-3 lg:grid">
           <h3 className="text-heading font-bold text-fg">선택한 좌석</h3>
-          {chosen.length ? (
-            <ul className="grid gap-1 text-caption text-fg">
-              {chosen.map((seat) => (
-                <li key={seat.seatId} className="flex justify-between gap-2">
-                  <span>
-                    {seat.section}구역 {seat.row}열 {seat.number}번
-                  </span>
-                  <span className="text-fg-muted">
-                    {seat.grade} {won(seat.price)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-caption text-fg-muted">선택한 좌석이 없어요.</p>
-          )}
+          <SelectedSeatList seats={chosen} />
           {byGrade.length > 0 && (
             <ul className="grid gap-1 border-t border-line pt-2 text-caption text-fg-muted">
               {byGrade.map(([grade, items]) => (
@@ -242,21 +253,38 @@ export function Seats({
         </div>
         {notice && <InlineError role="alert">{notice}</InlineError>}
         <div className="flex items-center justify-between gap-3 lg:grid">
-          <p
-            aria-live="polite"
-            className="flex flex-wrap items-baseline gap-x-2 text-body font-bold text-fg lg:justify-between lg:text-heading"
-          >
-            <span>
-              {selected.length ? `${selected.length}석` : '선택 없음'}
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 text-body font-bold text-fg lg:justify-between lg:text-heading">
+            <Sheet>
+              <SheetTrigger asChild>
+                <Button
+                  variant="ghost"
+                  aria-label={`선택한 좌석 보기 ${selectionCount}`}
+                  className="gap-1 bg-brand-soft/50 px-2 text-caption lg:hidden"
+                >
+                  {selectionCount}
+                  <ChevronUp aria-hidden="true" size={16} />
+                </Button>
+              </SheetTrigger>
+              <SheetContent side="bottom" title="선택한 좌석">
+                <SelectedSeatList seats={chosen} />
+                <p className="flex justify-between gap-3 border-t border-line pt-3 font-bold tabular-nums">
+                  <span>합계</span> {won(total)}
+                </p>
+              </SheetContent>
+            </Sheet>
+            <span aria-hidden="true" className="hidden lg:inline">
+              {selectionCount}
             </span>
-            <span
-              key={`${selected.length}:${total}`}
-              className="seat-total tabular-nums"
-            >
-              <span className="sr-only">합계 </span>
-              {won(total)}
+            <span aria-live="polite" className="tabular-nums">
+              <span className="sr-only">{selected.length}석 선택, 합계 </span>
+              <span
+                key={`${selected.length}:${total}`}
+                className="seat-total inline-block"
+              >
+                {won(total)}
+              </span>
             </span>
-          </p>
+          </div>
           <Button
             className="lg:w-full"
             disabled={!ready || !selected.length || pending}
