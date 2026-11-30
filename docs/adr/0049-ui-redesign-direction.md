@@ -5,7 +5,7 @@
 - 합의일: 2026-11-26
 - 결정 주체: 사용자 합의
 - 대체: 없음
-- 대체됨·일부 변경: [ADR 0057](0057-editorial-ui.md)
+- 대체됨·일부 변경: [ADR 0057](0057-editorial-ui.md), [ADR 0059](0059-concise-booking-ui.md)(결정 4의 선택 가능·선점 표현)
 - 관련: [UI 개편 로드맵](../ui/roadmap.md), [UI 가이드](../ui-guide.md), [프런트엔드 지침](../rules/frontend.md), [ADR 0050](0050-poster-storage-minio-presigned.md)
 
 ## 배경
@@ -90,3 +90,4 @@ M4에서 만든 web 화면은 기능 검증이 목적이었다. 전체 흐름을
 ## 변경 이력
 
 - 2026-11-26: 작성·합의
+- 2026-11-30: ADR 0059가 결정 4의 선택 가능·선점 좌석 표현을 바꿈
