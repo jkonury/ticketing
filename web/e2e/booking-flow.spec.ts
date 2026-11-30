@@ -78,7 +78,7 @@ test('브라우저 예매와 좌석 전파 및 JWT 비노출', async ({
     await buyer
       .getByRole('button', { name: new RegExp(`${seat2}.*, 선택 가능`) })
       .click();
-    await buyer.getByRole('button', { name: '예매하기' }).click();
+    await buyer.getByRole('button', { name: '2석 예매하기' }).click();
     await expect(buyer).toHaveURL(/\/bookings\/\d+\/payment$/);
     await expect(
       buyer.getByRole('heading', { name: '결제', exact: true }),
@@ -156,7 +156,7 @@ test('대기열 적용 기간이 없으면 바로 좌석을 선택해 예매를 
         new URL(response.url()).pathname === '/api/bookings' &&
         response.request().method() === 'POST',
     ),
-    page.getByRole('button', { name: '예매하기' }).click(),
+    page.getByRole('button', { name: '1석 예매하기' }).click(),
   ]);
   expect(booking.ok()).toBe(true);
   expect(booking.request().postDataJSON()).not.toHaveProperty('admissionToken');
@@ -181,7 +181,7 @@ test('마이페이지에서 같은 예매의 결제를 재개해 확정한다', 
   await page
     .getByRole('button', { name: /A구역 1열 1번, A석 .*, 선택 가능/ })
     .click();
-  await page.getByRole('button', { name: '예매하기' }).click();
+  await page.getByRole('button', { name: '1석 예매하기' }).click();
   await expect(page).toHaveURL(/\/bookings\/\d+\/payment$/);
   await expect(
     page.getByRole('heading', { name: '결제', exact: true }),

@@ -2,11 +2,8 @@
 
 import { useCallback, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ChevronUp } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { InlineError } from '@/components/ui/feedback';
-import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { useEventStream } from '@/features/stream/use-event-stream';
 import {
   bookingSchema,
@@ -15,57 +12,64 @@ import {
   codeOf,
   errorSchema,
   snapshotSchema,
+  seatName,
+  SEAT_LIMIT,
+  SEAT_LIMIT_MESSAGE,
   type Admission,
+  type AdmissionResetReason,
+  type Schedule,
   type Seat,
   type SeatStatus,
 } from './booking-shared';
 import { bookingError } from './error-messages';
-import { SeatGrid, won } from './seat-grid';
+import { SeatGrid } from './seat-grid';
+import { SeatSummary } from './seat-summary';
 
-function SelectedSeatList({ seats }: { seats: Seat[] }) {
-  if (seats.length === 0)
-    return <p className="text-caption text-fg-muted">선택한 좌석이 없어요.</p>;
-
-  return (
-    <ul className="grid gap-1 text-caption text-fg">
-      {seats.map((seat) => (
-        <li
-          key={seat.seatId}
-          className="flex flex-wrap justify-between gap-x-3 gap-y-1"
-        >
-          <span className="wrap-anywhere">
-            {seat.section}구역 {seat.row}열 {seat.number}번
-          </span>
-          <span className="text-fg-muted tabular-nums">
-            {seat.grade} {won(seat.price)}
-          </span>
-        </li>
-      ))}
-    </ul>
-  );
+function conflictNotice(seats: Seat[], ids: ReadonlySet<number>) {
+  const names = seats.filter((seat) => ids.has(seat.seatId)).map(seatName);
+  return names.length
+    ? `${names.join(', ')} 좌석은 이미 선점됐거나 판매됐어요.`
+    : bookingError('SEAT_ALREADY_HELD');
 }
 
 export function Seats({
-  scheduleId,
+  schedule,
   seats,
   admission,
   onBooking,
   onReset,
 }: {
-  scheduleId: number;
+  schedule: Schedule;
   seats: Seat[];
   admission: Admission | null;
   onBooking: (bookingId: number) => void;
-  onReset: () => void;
+  onReset: (reason: AdmissionResetReason) => void;
 }) {
+  const scheduleId = schedule.id;
   const [hasSnapshot, setHasSnapshot] = useState(false);
   const [statuses, setStatuses] = useState<Record<number, SeatStatus>>({});
   const [selected, setSelected] = useState<number[]>([]);
   const [notice, setNotice] = useState('');
   const [pending, setPending] = useState(false);
   const [flashing, setFlashing] = useState<ReadonlySet<number>>(new Set());
-  const key = useRef(crypto.randomUUID());
+  const key = useRef<string | null>(null);
+  const selection = useRef<number[]>([]);
+  const submitting = useRef(false);
   const router = useRouter();
+  const updateSelection = useCallback((ids: number[]) => {
+    selection.current = ids;
+    key.current = null;
+    setSelected(ids);
+    setNotice((current) => (current === SEAT_LIMIT_MESSAGE ? '' : current));
+  }, []);
+  const removeConflicts = useCallback(
+    (ids: ReadonlySet<number>) => {
+      const current = selection.current;
+      const remaining = current.filter((id) => !ids.has(id));
+      if (remaining.length !== current.length) updateSelection(remaining);
+    },
+    [updateSelection],
+  );
   const apply = useCallback(
     (changes: { seatId: number; status: SeatStatus }[]) => {
       setStatuses((current) => ({
@@ -79,17 +83,15 @@ export function Seats({
           .filter((item) => item.status !== 'AVAILABLE')
           .map((item) => item.seatId),
       );
-      if (selected.some((id) => unavailable.has(id))) {
-        setNotice('다른 사용자가 선택한 좌석을 제외했습니다.');
-        key.current = crypto.randomUUID();
-      }
-      setSelected((current) =>
-        current.some((id) => unavailable.has(id))
-          ? current.filter((id) => !unavailable.has(id))
-          : current,
+      const conflicts = new Set(
+        selection.current.filter((id) => unavailable.has(id)),
       );
+      if (conflicts.size > 0) {
+        removeConflicts(conflicts);
+        setNotice(conflictNotice(seats, conflicts));
+      }
     },
-    [selected],
+    [removeConflicts, seats],
   );
   const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
   const clearFlashTimersRef = useCallback((element: HTMLDivElement | null) => {
@@ -140,20 +142,32 @@ export function Seats({
     },
   });
   const ready = state === 'open' && hasSnapshot;
+  const connectionStatus = ready
+    ? '실시간 좌석 현황'
+    : state === 'failed'
+      ? '실시간 좌석 현황을 연결하지 못했어요.'
+      : state === 'reconnecting'
+        ? '실시간 좌석 현황에 다시 연결하고 있어요.'
+        : '좌석 현황을 확인하고 있어요.';
   async function submit() {
+    const requested = selection.current;
+    if (!ready || requested.length === 0 || submitting.current) return;
+    submitting.current = true;
     setPending(true);
     setNotice('');
+    key.current ??= crypto.randomUUID();
     try {
       const booking = bookingSchema.parse(
         await call('/api/bookings', 'POST', {
           scheduleId,
-          seatIds: selected,
+          seatIds: requested,
           admissionToken: admission?.admissionToken,
           idempotencyKey: key.current,
         }),
       );
       onBooking(booking.bookingId);
     } catch (error) {
+      submitting.current = false;
       setPending(false);
       const code = codeOf(error);
       const parsed = errorSchema.safeParse(error);
@@ -162,7 +176,7 @@ export function Seats({
         code === 'ADMISSION_TOKEN_INVALID' ||
         code === 'ADMISSION_TOKEN_REQUIRED'
       ) {
-        onReset();
+        onReset(code);
         return;
       }
       if (
@@ -170,37 +184,62 @@ export function Seats({
         parsed.success &&
         parsed.data.seatIds
       ) {
-        const ids = parsed.data.seatIds;
-        setSelected((current) => current.filter((id) => !ids.includes(id)));
-        key.current = crypto.randomUUID();
+        const ids = new Set(parsed.data.seatIds);
+        const conflicts = new Set(requested.filter((id) => ids.has(id)));
+        removeConflicts(conflicts);
+        setNotice(conflictNotice(seats, conflicts));
+        return;
       }
       setNotice(bookingError(code));
     }
   }
   const chosen = seats.filter((seat) => selected.includes(seat.seatId));
-  const selectionCount = selected.length ? `${selected.length}석` : '선택 없음';
-  const total = chosen.reduce((sum, seat) => sum + seat.price, 0);
-  const byGrade = [...Map.groupBy(chosen, (seat) => seat.grade)];
   const toggle = useCallback(
     (seat: Seat) => {
-      const isSelected = selected.includes(seat.seatId);
-      if (!isSelected && selected.length >= 4) {
-        setNotice(bookingError('TOO_MANY_SEATS'));
+      if (submitting.current) return;
+      const current = selection.current;
+      const isSelected = current.includes(seat.seatId);
+      if (!isSelected && current.length >= SEAT_LIMIT) {
+        setNotice(SEAT_LIMIT_MESSAGE);
         return;
       }
-      setSelected(
+      updateSelection(
         isSelected
-          ? selected.filter((id) => id !== seat.seatId)
-          : [...selected, seat.seatId],
+          ? current.filter((id) => id !== seat.seatId)
+          : [...current, seat.seatId],
       );
-      key.current = crypto.randomUUID();
     },
-    [selected],
+    [updateSelection],
   );
+  const syncSummaryHeight = useCallback((element: HTMLElement | null) => {
+    const container = element?.parentElement;
+    if (!element || !container || typeof ResizeObserver === 'undefined') return;
+    const measure = () =>
+      container.style.setProperty(
+        '--seat-summary-height',
+        `${element.offsetHeight}px`,
+      );
+    const observer = new ResizeObserver(measure);
+    measure();
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      container.style.removeProperty('--seat-summary-height');
+    };
+  }, []);
+  const remove = (seat: Seat) => {
+    if (
+      !ready ||
+      submitting.current ||
+      !selection.current.includes(seat.seatId)
+    )
+      return;
+    toggle(seat);
+  };
   return (
     <div
       ref={clearFlashTimersRef}
-      className="grid grid-cols-[minmax(0,1fr)] gap-4 pb-24 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:pb-0"
+      className="grid grid-cols-[minmax(0,1fr)] gap-4 pb-[calc(var(--seat-summary-height,8rem)+1rem)] lg:grid-cols-[minmax(0,7fr)_minmax(18rem,3fr)] lg:items-start lg:pb-0"
     >
       <Card
         ref={(element) => attach(element)}
@@ -208,25 +247,16 @@ export function Seats({
         className="grid grid-cols-[minmax(0,1fr)] gap-4 overflow-visible! p-4 lg:p-6"
       >
         <h2 className="text-heading font-bold text-fg">좌석 선택</h2>
-        <p className="text-caption text-fg-muted">
-          최대 4석까지 고를 수 있어요. 좌석 현황은 참고용이고, 실제 선점 결과는
-          예매할 때 확정돼요.
-        </p>
-        {state === 'failed' ? (
-          <InlineError role="alert">
-            좌석 정보를 연결할 수 없습니다.{' '}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <p role="status" className="text-caption font-semibold text-fg-muted">
+            {connectionStatus}
+          </p>
+          {state === 'failed' && (
             <Button variant="secondary" onClick={restart}>
               다시 연결
             </Button>
-          </InlineError>
-        ) : !ready ? (
-          <p role="status" className="text-caption text-fg-muted">
-            좌석 정보를{' '}
-            {state === 'reconnecting'
-              ? '다시 연결하고 있습니다. 표시된 정보는 오래되었을 수 있습니다.'
-              : '확인하고 있습니다.'}
-          </p>
-        ) : null}
+          )}
+        </div>
         <SeatGrid
           seats={seats}
           statuses={statuses}
@@ -236,66 +266,16 @@ export function Seats({
           onToggle={toggle}
         />
       </Card>
-      <aside
-        aria-label="선택 요약"
-        className="fixed inset-x-0 bottom-0 z-30 grid gap-3 border-t border-line bg-surface p-3 shadow-bar lg:sticky lg:top-20 lg:rounded-card lg:border lg:p-5 lg:shadow-none"
-      >
-        <div className="hidden gap-3 lg:grid">
-          <h3 className="text-heading font-bold text-fg">선택한 좌석</h3>
-          <SelectedSeatList seats={chosen} />
-          {byGrade.length > 0 && (
-            <ul className="grid gap-1 border-t border-line pt-2 text-caption text-fg-muted">
-              {byGrade.map(([grade, items]) => (
-                <li key={grade} className="flex justify-between gap-2">
-                  <span>
-                    {grade}석 {items.length}석
-                  </span>
-                  <span>
-                    {won(items.reduce((sum, seat) => sum + seat.price, 0))}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-        {notice && <InlineError role="alert">{notice}</InlineError>}
-        <div className="flex items-center justify-between gap-3 lg:grid">
-          <div className="flex min-w-0 flex-wrap items-center gap-x-2 text-body font-bold text-fg lg:justify-between lg:text-heading">
-            <Sheet>
-              <SheetTrigger asChild>
-                <Button
-                  variant="ghost"
-                  aria-label={`선택한 좌석 보기 ${selectionCount}`}
-                  className="gap-1 bg-brand-soft/50 px-2 text-caption lg:hidden"
-                >
-                  {selectionCount}
-                  <ChevronUp aria-hidden="true" size={16} />
-                </Button>
-              </SheetTrigger>
-              <SheetContent side="bottom" title="선택한 좌석">
-                <SelectedSeatList seats={chosen} />
-                <p className="flex justify-between gap-3 border-t border-line pt-3 font-bold tabular-nums">
-                  <span>합계</span> {won(total)}
-                </p>
-              </SheetContent>
-            </Sheet>
-            <span aria-hidden="true" className="hidden lg:inline">
-              {selectionCount}
-            </span>
-            <span aria-live="polite" className="tabular-nums">
-              <span className="sr-only">{selected.length}석 선택, 합계 </span>
-              <span className="inline-block">{won(total)}</span>
-            </span>
-          </div>
-          <Button
-            className="lg:w-full"
-            disabled={!ready || !selected.length || pending}
-            onClick={() => void submit()}
-          >
-            {pending ? '예매 중' : '예매하기'}
-          </Button>
-        </div>
-      </aside>
+      <SeatSummary
+        schedule={schedule}
+        seats={chosen}
+        ready={ready}
+        pending={pending}
+        notice={notice}
+        onRemove={remove}
+        onSubmit={() => void submit()}
+        summaryRef={syncSummaryHeight}
+      />
     </div>
   );
 }

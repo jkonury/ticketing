@@ -45,7 +45,7 @@ async function openSeats(page: Page) {
   }
   expect(ready, '선택 가능한 VIP석 2개').toBe(true);
   await expect(
-    page.getByRole('heading', { name: '라스트 발레 나이트' }),
+    page.getByRole('heading', { name: '라스트 발레 나이트', level: 1 }),
   ).toBeVisible();
   await expect(page.getByText('새봄 콘서트홀', { exact: true })).toBeVisible();
   await expect(
@@ -80,7 +80,7 @@ test('관람객 화면과 예매 흐름', async ({ browser }, testInfo) => {
     await availableSeats.first().click();
     await expect(page.locator('[aria-pressed="true"]')).toHaveCount(2);
 
-    await page.getByRole('button', { name: '예매하기' }).click();
+    await page.getByRole('button', { name: '2석 예매하기' }).click();
     await expect(
       page.getByRole('heading', { name: '결제', exact: true }),
     ).toBeVisible();
@@ -222,6 +222,51 @@ test('좌석 구역 탭', async ({ browser }, testInfo) => {
     // 문서 전체를 캡처할 때 sticky 머리글과 요약 바를 초기 위치에 둔다.
     await page.evaluate(() => window.scrollTo(0, 0));
     await capture(page, testInfo, '12-seats');
+    const summary = page.getByRole('complementary', { name: '예매 요약' });
+    if (testInfo.project.use.isMobile) {
+      const lastSeat = panels.locator('[data-seat-viewport] button').last();
+      await page.evaluate(() =>
+        window.scrollTo(0, document.documentElement.scrollHeight),
+      );
+      await panels.locator('[data-seat-viewport]').evaluate((element) => {
+        element.scrollLeft = element.scrollWidth;
+      });
+      const seatBox = await lastSeat.boundingBox();
+      const summaryBox = await summary.boundingBox();
+      if (!seatBox || !summaryBox)
+        throw new Error('좌석과 요약 바 위치를 측정할 수 없어요.');
+      expect(seatBox.y).toBeGreaterThan(65);
+      expect(seatBox.y + seatBox.height).toBeLessThan(summaryBox.y);
+      await capture(page, testInfo, '12-seats-bottom', { viewportOnly: true });
+
+      await summary
+        .getByRole('button', { name: '선택한 좌석 보기 2 / 4석' })
+        .click();
+      const sheet = page.getByRole('dialog', { name: '선택한 좌석' });
+      const releaseButtons = sheet.getByRole('button', { name: /해제$/ });
+      await expect(releaseButtons).toHaveCount(2);
+      await capture(page, testInfo, '12-seats-sheet', { viewportOnly: true });
+      await releaseButtons.first().click();
+      await expect(releaseButtons).toHaveCount(1);
+      await sheet.getByRole('button', { name: '닫기' }).click();
+      await expect(
+        summary.getByRole('button', { name: '1석 예매하기' }),
+      ).toBeEnabled();
+    } else {
+      // 1440px 폭을 유지하면서 패널이 상단에 붙을 만큼 세로 스크롤 공간을 확보한다.
+      await page.setViewportSize({ width: 1440, height: 700 });
+      const stickyTop = await summary.evaluate((element) => {
+        const top = Number.parseFloat(getComputedStyle(element).top);
+        window.scrollBy(0, element.getBoundingClientRect().top - top + 24);
+        return top;
+      });
+      await expect
+        .poll(() =>
+          summary.evaluate((element) => element.getBoundingClientRect().top),
+        )
+        .toBeCloseTo(stickyTop, 0);
+      await capture(page, testInfo, '12-seats-sticky', { viewportOnly: true });
+    }
     expectNoConsoleErrors(errors);
   } finally {
     await context.close();

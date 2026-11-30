@@ -63,6 +63,7 @@ export function expectNoConsoleErrors(errors: string[]) {
 }
 
 export type CaptureOptions = {
+  viewportOnly?: boolean;
   // 지정하면 VISUAL=1일 때 기준 이미지와 비교한다. mask는 실행마다 달라지는 영역이다.
   // 목록처럼 길이가 실행마다 달라지는 화면은 fullPage: false(첫 화면만), 배경이 가변인 오버레이는
   // target(요소만)으로 좁혀 비교한다.
@@ -79,7 +80,7 @@ export async function capture(
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({
     path: path.join(outDir, testInfo.project.name, `${name}.png`),
-    fullPage: true,
+    fullPage: !options.viewportOnly,
     animations: 'disabled',
   });
   const layout = await page.evaluate(() => {

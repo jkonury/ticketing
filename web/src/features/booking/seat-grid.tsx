@@ -12,7 +12,7 @@ import {
 } from 'react';
 import { Button } from '@/components/ui/button';
 import { cx } from '@/lib/cx';
-import type { Seat, SeatStatus } from './booking-shared';
+import { seatName, type Seat, type SeatStatus } from './booking-shared';
 
 export const won = (value: number) => `${value.toLocaleString('ko-KR')}원`;
 const rowOrder = new Intl.Collator('ko-KR', { numeric: true });
@@ -55,11 +55,11 @@ export function seatLabel(
   selected = false,
 ) {
   const label = selected ? '내 선택' : statusText(status);
-  return `${seat.section}구역 ${seat.row}열 ${seat.number}번, ${seat.grade}석 ${won(seat.price)}, ${label}`;
+  return `${seatName(seat)}, ${seat.grade}석 ${won(seat.price)}, ${label}`;
 }
 
 function seatTip(seat: Seat) {
-  return `${seat.section}구역 ${seat.row}열 ${seat.number}번 · ${seat.grade} ${won(seat.price)}`;
+  return `${seatName(seat)} · ${seat.grade} ${won(seat.price)}`;
 }
 
 function Mark({ kind }: { kind: 'check' | 'x' }) {
@@ -145,9 +145,12 @@ function revealSeat(button: HTMLButtonElement) {
   const right =
     viewport.getBoundingClientRect().right - (remaining > 1 ? 24 : focusSpace);
   const top = Math.max(65, header.getBoundingClientRect().bottom) + focusSpace;
-  const bottom =
-    window.innerHeight -
-    (window.matchMedia('(min-width: 64rem)').matches ? focusSpace : 96);
+  const summaryHeight = window.matchMedia('(min-width: 64rem)').matches
+    ? 0
+    : parseFloat(
+        getComputedStyle(button).getPropertyValue('--seat-summary-height'),
+      ) || 0;
+  const bottom = window.innerHeight - summaryHeight - focusSpace;
   if (seat.left < left) viewport.scrollBy(seat.left - left, 0);
   else if (seat.right > right) viewport.scrollBy(seat.right - right, 0);
   if (seat.bottom > bottom) window.scrollBy(0, seat.bottom - bottom);
@@ -549,7 +552,7 @@ const SeatChip = memo(function SeatChip({
       tabIndex={entryPoint ? 0 : -1}
       className={cx(
         chipBase,
-        'aspect-square min-w-0 scroll-mt-44 scroll-mb-24 focus-visible:z-1 lg:scroll-mb-4',
+        'aspect-square min-w-0 scroll-mt-44 scroll-mb-[calc(var(--seat-summary-height,8rem)+1rem)] focus-visible:z-1 lg:scroll-mb-4',
         chipClass(status, selected, flashing, gradeColor),
       )}
       onFocus={(event) => {

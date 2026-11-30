@@ -8,6 +8,7 @@ import {
 } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SeatGrid, seatLabel } from './seat-grid';
+import { SeatSummary } from './seat-summary';
 import type { Seat, SeatStatus } from './booking-shared';
 
 const seats: Seat[] = [
@@ -54,6 +55,30 @@ const seat = (name: RegExp) => screen.getByRole('button', { name });
 
 describe('좌석 그리드', () => {
   afterEach(cleanup);
+  it('요약에서 좌석 이름과 가격을 보여 주고 확인 중에는 해제를 막는다', () => {
+    const onRemove = vi.fn();
+    const props = {
+      schedule: {
+        id: 1,
+        performanceTitle: '공연',
+        startsAt: '2027-01-01T10:00:00Z',
+      },
+      seats: [seats[0]],
+      pending: false,
+      notice: '',
+      onRemove,
+      onSubmit: vi.fn(),
+    };
+    const view = render(<SeatSummary {...props} ready={false} />);
+    const remove = screen.getByRole('button', { name: 'A구역 1열 1번 해제' });
+    expect(screen.getByText('VIP석 · 150,000원')).toBeVisible();
+    expect(remove).toBeDisabled();
+    fireEvent.click(remove);
+    expect(onRemove).not.toHaveBeenCalled();
+    view.rerender(<SeatSummary {...props} ready />);
+    fireEvent.click(remove);
+    expect(onRemove).toHaveBeenCalledExactlyOnceWith(seats[0]);
+  });
   it('좌석 레이블에 위치, 등급, 가격, 상태를 담는다', () => {
     expect(seatLabel(seats[0], 'AVAILABLE')).toBe(
       'A구역 1열 1번, VIP석 150,000원, 선택 가능',

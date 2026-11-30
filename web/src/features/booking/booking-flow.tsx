@@ -7,6 +7,7 @@ import { formatSeoul } from '@/lib/datetime';
 import {
   call,
   type Admission,
+  type AdmissionResetReason,
   type Schedule,
   type Seat,
 } from './booking-shared';
@@ -27,7 +28,10 @@ export function BookingFlow({
     undefined,
   );
   const router = useRouter();
-  const [queueVersion, setQueueVersion] = useState(0);
+  const [queueReturn, setQueueReturn] = useState<{
+    version: number;
+    reason: AdmissionResetReason;
+  }>();
   const pendingLeave = useRef<{
     scheduleId: number;
     timer: ReturnType<typeof setTimeout>;
@@ -52,9 +56,12 @@ export function BookingFlow({
     },
     [scheduleId],
   );
-  const reset = () => {
+  const reset = (reason: AdmissionResetReason) => {
     setAdmission(undefined);
-    setQueueVersion((value) => value + 1);
+    setQueueReturn((previous) => ({
+      version: (previous?.version ?? 0) + 1,
+      reason,
+    }));
   };
   return (
     <Page
@@ -86,7 +93,7 @@ export function BookingFlow({
       />
       {admission !== undefined ? (
         <Seats
-          scheduleId={schedule.id}
+          schedule={schedule}
           seats={seats}
           admission={admission}
           onBooking={(id) => router.push(`/bookings/${id}/payment`)}
@@ -94,9 +101,10 @@ export function BookingFlow({
         />
       ) : (
         <Queue
-          key={queueVersion}
+          key={queueReturn?.version ?? 0}
           scheduleId={schedule.id}
           onAdmitted={setAdmission}
+          returnReason={queueReturn?.reason}
         />
       )}
     </Page>

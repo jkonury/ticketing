@@ -14,6 +14,7 @@ import {
   codeOf,
   queueSchema,
   type Admission,
+  type AdmissionResetReason,
 } from './booking-shared';
 import { bookingError } from './error-messages';
 
@@ -34,9 +35,11 @@ const ANNOUNCE_INTERVAL_MS = 10_000;
 export function Queue({
   scheduleId,
   onAdmitted,
+  returnReason,
 }: {
   scheduleId: number;
   onAdmitted: (admission: Admission | null) => void;
+  returnReason?: AdmissionResetReason;
 }) {
   const [waiting, setWaiting] = useState(false);
   const [showQueue, setShowQueue] = useState(false);
@@ -151,6 +154,16 @@ export function Queue({
     position !== null && initial !== null ? progressOf(initial, position) : 0;
   return (
     <Card ref={queueRef} padding="lg" className="grid gap-4">
+      {returnReason && (
+        <p
+          role="status"
+          className="rounded-control bg-warning-soft p-3 text-body text-warning-strong"
+        >
+          {returnReason === 'ADMISSION_TOKEN_INVALID'
+            ? '입장 시간이 지나 대기열로 돌아왔어요'
+            : '입장이 필요해 대기열로 돌아왔어요'}
+        </p>
+      )}
       <p ref={(element) => attach(element)} role="status" className="sr-only">
         {showQueue && waiting && announced !== null
           ? `현재 대기 순번은 ${announced}번이에요. 내 앞에 ${aheadOf(announced)}명이 있어요.`

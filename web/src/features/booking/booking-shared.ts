@@ -8,6 +8,13 @@ export type Seat = {
   grade: string;
   price: number;
 };
+export const SEAT_LIMIT = 4;
+export const SEAT_LIMIT_MESSAGE = '최대 4석까지 선택할 수 있어요.';
+
+export function seatName(seat: Seat) {
+  return `${seat.section}구역 ${seat.row}열 ${seat.number}번`;
+}
+
 export type Schedule = {
   id: number;
   performanceTitle: string;
@@ -15,6 +22,8 @@ export type Schedule = {
   performance?: { id: number; venueName: string; posterUrl?: string | null };
 };
 export type Admission = { admissionToken: string; expiresAt: string };
+export type AdmissionResetReason =
+  'ADMISSION_TOKEN_INVALID' | 'ADMISSION_TOKEN_REQUIRED';
 export type Booking = {
   bookingId: number;
   expiresAt: string;
