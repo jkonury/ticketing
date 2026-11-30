@@ -34,6 +34,18 @@ export type AdminBookingPageResponse = {
   nextCursor?: number | null;
 };
 
+export type AdminBookingStatusCounts = {
+  CANCELLED: number;
+  CONFIRMED: number;
+  EXPIRED: number;
+  PENDING: number;
+};
+
+export type AdminBookingSummaryByDateResponse = {
+  byStatus: AdminBookingStatusCounts;
+  date: string;
+};
+
 export type AdminBookingSummaryResponse = {
   bookingId: number;
   createdAt: string;
@@ -67,9 +79,24 @@ export type AdminCouponResponse = {
   validUntil: string;
 };
 
+export type AdminMemberStatusCounts = {
+  ACTIVE: number;
+  SUSPENDED: number;
+};
+
+export type AdminMemberSummaryResponse = {
+  byStatus: AdminMemberStatusCounts;
+};
+
 export type AdminPerformancePage = {
   items: Array<AdminPerformanceSummary>;
   nextCursor?: number | null;
+};
+
+export type AdminPerformanceStatusCounts = {
+  ACTIVE: number;
+  CANCELLED: number;
+  SUSPENDED: number;
 };
 
 export type AdminPerformanceSummary = {
@@ -79,6 +106,10 @@ export type AdminPerformanceSummary = {
   status: 'ACTIVE' | 'SUSPENDED' | 'CANCELLED';
   title: string;
   venueName: string;
+};
+
+export type AdminPerformanceSummaryResponse = {
+  byStatus: AdminPerformanceStatusCounts;
 };
 
 export type ApplyCouponRequest = {
@@ -544,6 +575,24 @@ export type List2Responses = {
 
 export type List2Response = List2Responses[keyof List2Responses];
 
+export type Summary2Data = {
+  body?: never;
+  path?: never;
+  query: {
+    date: string;
+  };
+  url: '/api/v1/admin/bookings/summary';
+};
+
+export type Summary2Responses = {
+  /**
+   * OK
+   */
+  200: AdminBookingSummaryByDateResponse;
+};
+
+export type Summary2Response = Summary2Responses[keyof Summary2Responses];
+
 export type Detail1Data = {
   body?: never;
   path: {
@@ -735,6 +784,7 @@ export type List1Data = {
     cursor?: number;
     size?: number;
     email?: string;
+    status?: 'ACTIVE' | 'SUSPENDED';
   };
   url: '/api/v1/admin/members';
 };
@@ -747,6 +797,22 @@ export type List1Responses = {
 };
 
 export type List1Response = List1Responses[keyof List1Responses];
+
+export type Summary1Data = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/admin/members/summary';
+};
+
+export type Summary1Responses = {
+  /**
+   * OK
+   */
+  200: AdminMemberSummaryResponse;
+};
+
+export type Summary1Response = Summary1Responses[keyof Summary1Responses];
 
 export type ChangeRoleData = {
   body: ChangeRoleRequest;
@@ -825,6 +891,22 @@ export type AdminPerformancesResponses = {
 
 export type AdminPerformancesResponse =
   AdminPerformancesResponses[keyof AdminPerformancesResponses];
+
+export type SummaryData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/admin/performances/summary';
+};
+
+export type SummaryResponses = {
+  /**
+   * OK
+   */
+  200: AdminPerformanceSummaryResponse;
+};
+
+export type SummaryResponse = SummaryResponses[keyof SummaryResponses];
 
 export type CancelPerformanceData = {
   body: CancelPerformanceRequest;

@@ -111,7 +111,7 @@ approved_at: 2026-11-30T18:56:06+09:00
 
 ### T4. BFF 경계 스키마와 관리자 조회·대시보드 조합
 
-- [ ] 완료
+- [x] 완료
 - Blocked by: T1, T3
 - 변경 범위와 제약:
   - `pnpm --dir web run api:generate`로 생성 코드를 갱신한다([ADR 0047](../../adr/0047-openapi-codegen-for-bff-boundary.md)).

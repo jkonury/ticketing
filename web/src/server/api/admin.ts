@@ -4,7 +4,10 @@ import { gateway } from './gateway-client';
 import {
   zAdminBookingDetailResponse,
   zAdminBookingPageResponse,
+  zAdminBookingSummaryByDateResponse,
+  zAdminMemberSummaryResponse,
   zAdminPerformancePage,
+  zAdminPerformanceSummaryResponse,
   zAuditLogPage,
   zBookingResponse,
   zCancelPerformanceRequest,
@@ -22,8 +25,10 @@ import type {
   AdminBookingSummaryResponse,
   AdminPerformanceSummary,
   ChangeRoleRequest,
+  MemberSummary,
 } from './generated/core/types.gen';
 import { zAdminByBookingIdResponse } from './generated/payment/zod.gen';
+import { zAdminSettlementResponse } from './generated/settlement/zod.gen';
 
 import type { QueueWindow } from './generated/realtime/types.gen';
 import { zQueueWindow } from './generated/realtime/zod.gen';
@@ -47,11 +52,64 @@ export function listAdminMembers(params: {
   cursor?: number;
   size?: number;
   email?: string;
+  status?: MemberSummary['status'];
 }) {
   return gateway.call({
     path: `/api/v1/admin/members${toQuery(params)}`,
     schema: zMemberPage,
     auth: 'required',
+  });
+}
+
+const memberSummarySchema = zAdminMemberSummaryResponse.extend({
+  byStatus: zAdminMemberSummaryResponse.shape.byStatus.strict(),
+});
+
+const performanceSummarySchema = zAdminPerformanceSummaryResponse.extend({
+  byStatus: zAdminPerformanceSummaryResponse.shape.byStatus.strict(),
+});
+
+const bookingSummarySchema = zAdminBookingSummaryByDateResponse.extend({
+  byStatus: zAdminBookingSummaryByDateResponse.shape.byStatus.strict(),
+});
+
+export function getAdminMemberSummary() {
+  return gateway.call({
+    path: '/api/v1/admin/members/summary',
+    schema: memberSummarySchema,
+    auth: 'required',
+  });
+}
+
+export function getAdminPerformanceSummary() {
+  return gateway.call({
+    path: '/api/v1/admin/performances/summary',
+    schema: performanceSummarySchema,
+    auth: 'required',
+  });
+}
+
+export function getAdminBookingSummary(date: string) {
+  return gateway.call({
+    path: `/api/v1/admin/bookings/summary${toQuery({ date })}`,
+    schema: bookingSummarySchema,
+    auth: 'required',
+  });
+}
+
+export function listAdminSettlements(params: {
+  from: string;
+  to: string;
+  organizerId?: number;
+  performanceId?: number;
+  cursor?: string;
+  size?: number;
+}) {
+  return gateway.call({
+    path: `/api/v1/admin/settlements${toQuery(params)}`,
+    schema: zAdminSettlementResponse,
+    auth: 'required',
+    timeoutMs: 2000,
   });
 }
 

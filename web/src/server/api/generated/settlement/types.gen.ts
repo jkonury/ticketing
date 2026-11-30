@@ -6,6 +6,26 @@ export type ClientOptions = {
   baseUrl: `${string}://${string}` | (string & {});
 };
 
+export type AdminSettlementItemResponse = {
+  feeAmount: number;
+  feeRate: number;
+  netAmount: number;
+  organizerId: number;
+  payoutAmount: number;
+  performanceId: number;
+  refundAmount: number;
+  refundCount: number;
+  saleAmount: number;
+  saleCount: number;
+  settlementDate: string;
+};
+
+export type AdminSettlementResponse = {
+  items: Array<AdminSettlementItemResponse>;
+  nextCursor?: string | null;
+  totals: SettlementTotals;
+};
+
 export type DailySettlementResponse = {
   feeAmount: number;
   feeRate: number;
@@ -18,6 +38,40 @@ export type DailySettlementResponse = {
   saleCount: number;
   settlementDate: string;
 };
+
+export type SettlementTotals = {
+  feeAmount: number;
+  netAmount: number;
+  payoutAmount: number;
+  refundAmount: number;
+  refundCount: number;
+  saleAmount: number;
+  saleCount: number;
+};
+
+export type FindAdminSettlementsData = {
+  body?: never;
+  path?: never;
+  query: {
+    from: string;
+    to: string;
+    organizerId?: number;
+    performanceId?: number;
+    cursor?: string;
+    size?: number;
+  };
+  url: '/api/v1/admin/settlements';
+};
+
+export type FindAdminSettlementsResponses = {
+  /**
+   * OK
+   */
+  200: AdminSettlementResponse;
+};
+
+export type FindAdminSettlementsResponse =
+  FindAdminSettlementsResponses[keyof FindAdminSettlementsResponses];
 
 export type FindData = {
   body?: never;

@@ -4,6 +4,34 @@ import 'server-only';
 
 import * as z from 'zod';
 
+export const zAdminSettlementItemResponse = z.object({
+  feeAmount: z.number(),
+  feeRate: z.number(),
+  netAmount: z.number(),
+  organizerId: z.int(),
+  payoutAmount: z.number(),
+  performanceId: z.int(),
+  refundAmount: z.number(),
+  refundCount: z
+    .int()
+    .min(-2147483648, {
+      error: 'Invalid value: Expected int32 to be >= -2147483648',
+    })
+    .max(2147483647, {
+      error: 'Invalid value: Expected int32 to be <= 2147483647',
+    }),
+  saleAmount: z.number(),
+  saleCount: z
+    .int()
+    .min(-2147483648, {
+      error: 'Invalid value: Expected int32 to be >= -2147483648',
+    })
+    .max(2147483647, {
+      error: 'Invalid value: Expected int32 to be <= 2147483647',
+    }),
+  settlementDate: z.iso.date(),
+});
+
 export const zDailySettlementResponse = z.object({
   feeAmount: z.number(),
   feeRate: z.number(),
@@ -30,6 +58,36 @@ export const zDailySettlementResponse = z.object({
     }),
   settlementDate: z.iso.date(),
 });
+
+export const zSettlementTotals = z.object({
+  feeAmount: z.number(),
+  netAmount: z.number(),
+  payoutAmount: z.number(),
+  refundAmount: z.number(),
+  refundCount: z.int(),
+  saleAmount: z.number(),
+  saleCount: z.int(),
+});
+
+export const zAdminSettlementResponse = z.object({
+  items: z.array(zAdminSettlementItemResponse),
+  nextCursor: z.string().nullish(),
+  totals: zSettlementTotals,
+});
+
+export const zFindAdminSettlementsQuery = z.object({
+  from: z.string(),
+  to: z.string(),
+  organizerId: z.int().optional(),
+  performanceId: z.int().optional(),
+  cursor: z.string().optional(),
+  size: z.int().gte(1).lte(100).optional().default(50),
+});
+
+/**
+ * OK
+ */
+export const zFindAdminSettlementsResponse = zAdminSettlementResponse;
 
 export const zFindQuery = z.object({
   from: z.string().optional(),
