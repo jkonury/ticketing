@@ -204,7 +204,7 @@ export async function login(page: Page, email: string) {
   await page.getByLabel('이메일').fill(email);
   await page.getByLabel('비밀번호').fill(password);
   await page.getByRole('button', { name: '로그인' }).click();
-  // 모바일은 로그아웃 버튼이 시트 안에 있어 URL 이동으로 성공을 확인한다.
+  // 로그인하면 현재 페이지에서 이동한다.
   await page.waitForURL((u) => !u.pathname.startsWith('/login'), {
     timeout: 30_000,
   });

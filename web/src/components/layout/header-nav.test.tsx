@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HeaderNav } from './header-nav';
@@ -10,60 +10,78 @@ afterEach(cleanup);
 const noop = () => {};
 
 describe('HeaderNav', () => {
-  it('USER는 쿠폰·마이페이지 링크를 보고 역할 코드는 보지 않는다', () => {
-    render(
-      <HeaderNav user={{ name: '홍길동', role: 'USER' }} logoutAction={noop} />,
-    );
-    expect(screen.getByRole('link', { name: '쿠폰' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: '마이페이지' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
-    expect(screen.queryByText(/USER/)).not.toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: '로그아웃' }),
-    ).toBeInTheDocument();
-  });
-
-  it('ORGANIZER는 주최자 배지와 주최자 링크를 본다', () => {
-    render(
-      <HeaderNav
-        user={{ name: '기획자', role: 'ORGANIZER' }}
-        logoutAction={noop}
-      />,
-    );
-    expect(screen.getByText('주최자')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: '공연 등록' })).toHaveAttribute(
-      'href',
-      '/organizer/new',
-    );
-    expect(screen.queryByText(/ORGANIZER/)).not.toBeInTheDocument();
-  });
-
-  it('비로그인은 로그인 링크만 보인다', () => {
-    render(<HeaderNav user={null} logoutAction={noop} />);
-    expect(screen.getByRole('link', { name: '로그인' })).toHaveAttribute(
-      'href',
-      '/login',
-    );
-    expect(screen.getAllByRole('link')).toHaveLength(1);
-    expect(screen.queryByRole('button')).not.toBeInTheDocument();
-  });
-
-  it('모바일 메뉴 버튼으로 시트를 열고 링크를 누르면 닫힌다', async () => {
+  it('관람객은 헤더에서 공연 목록과 내 예매로 이동하고 계정 메뉴에서 쿠폰을 본다', async () => {
     const user = userEvent.setup();
     render(
       <HeaderNav user={{ name: '홍길동', role: 'USER' }} logoutAction={noop} />,
     );
-    await user.click(screen.getByRole('button', { name: '메뉴 열기' }));
-    const dialog = await screen.findByRole('dialog');
-    const link = Array.from(dialog.querySelectorAll('a')).find(
-      (a) => a.textContent === '쿠폰',
+    expect(screen.getByRole('link', { name: '공연 목록' })).toHaveAttribute(
+      'href',
+      '/#performances',
     );
-    expect(link).toBeDefined();
-    await user.click(link!);
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    const bookings = screen.getByRole('link', { name: '내 예매' });
+    expect(bookings).toHaveAttribute('aria-current', 'page');
+    expect(bookings).toHaveAttribute('href', '/my');
+    expect(
+      screen.queryByRole('link', { name: '쿠폰' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: '로그아웃' }),
+    ).not.toBeInTheDocument();
+
+    const trigger = screen.getByRole('button', { name: '계정 메뉴' });
+    await user.click(trigger);
+    const dialog = within(screen.getByRole('dialog', { name: '계정 메뉴' }));
+    expect(dialog.getByRole('button', { name: '로그아웃' })).toBeVisible();
+    expect(
+      dialog.queryByRole('link', { name: '관리자' }),
+    ).not.toBeInTheDocument();
+    expect(
+      dialog.queryByRole('link', { name: '공연 등록' }),
+    ).not.toBeInTheDocument();
+
+    await user.click(dialog.getByRole('link', { name: '쿠폰' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
+
+  it.each([
+    ['ORGANIZER', '주최자', '공연 등록', '/organizer/new', '관리자'],
+    ['ADMIN', '관리자', '관리자', '/admin', '공연 등록'],
+  ] as const)(
+    '%s의 계정 메뉴에 해당 역할 링크와 배지를 표시한다',
+    async (role, badge, label, href, otherLabel) => {
+      const user = userEvent.setup();
+      render(<HeaderNav user={{ name: '담당자', role }} logoutAction={noop} />);
+      expect(
+        screen.queryByRole('link', { name: '내 예매' }),
+      ).not.toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: '계정 메뉴' }));
+      const dialog = within(screen.getByRole('dialog', { name: '계정 메뉴' }));
+      expect(dialog.getByText(badge, { selector: 'span' })).toBeVisible();
+      expect(dialog.getByRole('link', { name: label })).toHaveAttribute(
+        'href',
+        href,
+      );
+      expect(
+        dialog.queryByRole('link', { name: otherLabel }),
+      ).not.toBeInTheDocument();
+      expect(
+        dialog.queryByRole('link', { name: '쿠폰' }),
+      ).not.toBeInTheDocument();
+    },
+  );
+
+  it('비로그인은 공연 목록과 로그인에 접근한다', () => {
+    render(<HeaderNav user={null} logoutAction={noop} />);
+    expect(screen.getByRole('link', { name: '공연 목록' })).toBeVisible();
+    expect(screen.getByRole('link', { name: '로그인' })).toHaveAttribute(
+      'href',
+      '/login',
     );
+    expect(screen.getAllByRole('link')).toHaveLength(2);
+    expect(
+      screen.queryByRole('button', { name: '계정 메뉴' }),
+    ).not.toBeInTheDocument();
   });
 });

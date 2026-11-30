@@ -34,7 +34,7 @@ test('결제 화면에서 쿠폰을 적용해 할인된 금액으로 결제한�
     await page.getByLabel('이메일').fill(email);
     await page.getByLabel('비밀번호').fill(password);
     await page.getByRole('button', { name: '로그인' }).click();
-    await expect(page.getByRole('button', { name: '로그아웃' })).toBeVisible();
+    await expect(page.getByRole('button', { name: '계정 메뉴' })).toBeVisible();
 
     await page.goto(`/performances/${show.performanceId}`);
     await page.getByRole('link', { name: '예매하기' }).click();
@@ -66,7 +66,7 @@ test('결제 화면에서 쿠폰을 적용해 할인된 금액으로 결제한�
       timeout: 45_000,
     });
 
-    await page.getByRole('link', { name: '마이페이지' }).last().click();
+    await page.getByRole('link', { name: '내 예매' }).click();
     await expect(
       page.getByRole('listitem').filter({ hasText: couponName }),
     ).toContainText('사용 완료', { timeout: 30_000 });

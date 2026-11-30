@@ -12,7 +12,7 @@ test('주최자가 올린 포스터를 상세와 장르별 목록에서 볼 수 
   await page.getByLabel('이메일').fill(organizer.email);
   await page.getByLabel('비밀번호').fill(organizer.password);
   await page.getByRole('button', { name: '로그인' }).click();
-  await expect(page.getByRole('button', { name: '로그아웃' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '계정 메뉴' })).toBeVisible();
 
   await page.goto('/organizer/new');
   await page.getByLabel('공연 제목').fill(title);

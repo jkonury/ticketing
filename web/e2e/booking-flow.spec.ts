@@ -10,7 +10,7 @@ async function login(page: Page, email: string, pass: string) {
   await page.getByLabel('이메일').fill(email);
   await page.getByLabel('비밀번호').fill(pass);
   await page.getByRole('button', { name: '로그인' }).click();
-  await expect(page.getByRole('button', { name: '로그아웃' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '계정 메뉴' })).toBeVisible();
 }
 
 async function signupAndLogin(page: Page) {
@@ -99,7 +99,7 @@ test('브라우저 예매와 좌석 전파 및 JWT 비노출', async ({
     await expect(buyer.getByRole('heading', { name: '예매 완료' })).toBeVisible(
       { timeout: 45_000 },
     );
-    await buyer.getByRole('link', { name: '마이페이지' }).last().click();
+    await buyer.getByRole('link', { name: '내 예매' }).click();
     const row = buyer.getByRole('listitem').filter({ hasText: show.title });
     await expect(row).toContainText('예매 확정');
     await expect(row).toContainText('결제 완료');

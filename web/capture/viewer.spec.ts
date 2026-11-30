@@ -58,21 +58,30 @@ async function openSeats(page: Page) {
 
 test('관람객 화면과 예매 흐름', async ({ browser }, testInfo) => {
   const { page, errors, context } = await newWatchedPage(browser, testInfo);
-  const isMobile = testInfo.project.use.isMobile;
   try {
     await login(page, accounts.user);
     await gotoReady(page, '/');
     await capture(page, testInfo, '10-home-loggedin');
 
-    if (isMobile) {
-      await page.getByRole('button', { name: '메뉴 열기' }).click();
-      await page.getByRole('dialog').waitFor();
-      // 시트 뒤 배경은 공연 목록이라 가변이므로 시트 요소만 비교한다.
-      await capture(page, testInfo, '11-header-menu', {
-        visual: { target: page.getByRole('dialog') },
-      });
-      await page.keyboard.press('Escape');
-    }
+    const header = page.getByRole('navigation', { name: '주 메뉴' });
+    await expect(header.getByRole('link', { name: '공연 목록' })).toBeVisible();
+    await expect(header.getByRole('link', { name: '내 예매' })).toBeVisible();
+    const account = header.getByRole('button', { name: '계정 메뉴' });
+    await account.click();
+    const accountSheet = page.getByRole('dialog', { name: '계정 메뉴' });
+    await expect(
+      accountSheet.getByRole('link', { name: '쿠폰' }),
+    ).toBeVisible();
+    await expect(
+      accountSheet.getByRole('button', { name: '로그아웃' }),
+    ).toBeVisible();
+    await capture(page, testInfo, '11-header-menu', {
+      visual: testInfo.project.use.isMobile
+        ? { target: accountSheet }
+        : undefined,
+    });
+    await page.keyboard.press('Escape');
+    await expect(account).toBeFocused();
 
     const availableSeats = await openSeats(page);
     await availableSeats.first().click();

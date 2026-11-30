@@ -30,6 +30,13 @@ it('추천 공연을 첫 페이지의 추천 영역에 한 번만 표시한다',
 
   render(await Home({ searchParams: Promise.resolve({}) }));
 
+  expect(
+    screen.getByRole('heading', { name: '공연을 만나는 자리', level: 1 }),
+  ).toBeVisible();
+  expect(screen.getByRole('link', { name: '공연 둘러보기' })).toHaveAttribute(
+    'href',
+    '#performances',
+  );
   const featuredRegion = screen.getByRole('region', { name: '추천 공연' });
   const catalog = screen.getByRole('region', { name: '공연 목록' });
   expect(
@@ -74,6 +81,27 @@ it('장르를 선택하면 해당 공연을 목록에 표시하고 추천 영역
       { name: featured.title },
     ),
   ).toBeVisible();
+});
+
+it('다음 목록은 장르와 커서를 유지하고 긴 공연명도 전체를 읽을 수 있다', async () => {
+  const title = '도시의밤을채우는음악과춤의이야기'.repeat(4);
+  vi.mocked(getPerformances).mockResolvedValue({
+    items: [{ ...featured, title, genre: 'CLASSICAL' }],
+    nextCursor: 12,
+  });
+
+  render(
+    await Home({
+      searchParams: Promise.resolve({ genre: 'CLASSICAL', cursor: '42' }),
+    }),
+  );
+
+  expect(getPerformances).toHaveBeenCalledWith(42, undefined, 'CLASSICAL');
+  expect(screen.getByRole('heading', { name: title })).toBeVisible();
+  expect(screen.getByRole('link', { name: '다음 공연 목록' })).toHaveAttribute(
+    'href',
+    '/?genre=CLASSICAL&cursor=12#performances',
+  );
 });
 
 it.each([null, '/missing.png'])(

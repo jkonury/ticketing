@@ -266,7 +266,7 @@
       rgb(20 26 51 / 0.72) 68%,
       transparent
     );
-    font-size: clamp(1rem, 11cqi, 2.75rem);
+    font-size: clamp(0.875rem, 8cqi, 1.5rem);
     line-height: 1.12;
     letter-spacing: -0.035em;
   }

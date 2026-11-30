@@ -77,7 +77,7 @@ approved_at: 2026-11-30T23:21:19+09:00
 
 ### T4. 메인과 공통 헤더
 
-- [ ] 완료
+- [x] 완료
 - Blocked by: T1
 - 변경 범위와 제약: `app/page.tsx`의 Hero를 전체 폭으로, 추천 공연을 별도 섹션의 가로형 카드로 바꾼다. 목록 4열, 공연명 2줄 제한과 긴 무공백 제목 줄바꿈, 포스터 대체 그래픽의 제목 크기 축소, 장르 탭 활성 상태를 정리한다. 커서 페이지네이션과 장르 필터, 추천 제외 규칙은 유지한다. `components/layout/`의 헤더를 `공연 목록`, `내 예매`, 계정 메뉴로 바꾸고 역할별 메뉴는 `nav-links.ts`의 기존 노출 규칙을 따른다. 로그아웃은 메뉴 안의 보조 동작으로 둔다.
 - 테스트 경계와 선례: `app/page.test.tsx`, `components/layout/header-nav.test.tsx`(역할별 메뉴 노출), `components/ui/poster.test.tsx`.
