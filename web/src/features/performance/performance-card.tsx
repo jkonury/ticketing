@@ -25,7 +25,7 @@ export function PerformanceCard({
     <Link
       href={`/performances/${item.id}`}
       className={cx(
-        'catalog-card group grid h-full min-w-0 overflow-hidden rounded-card border bg-surface text-fg no-underline hover:no-underline',
+        'group grid h-full min-w-0 overflow-hidden rounded-card border bg-surface text-fg no-underline hover:shadow-overlay hover:no-underline focus-visible:shadow-overlay',
         featured &&
           'grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-start gap-3 border-brand-line/60 p-3 sm:gap-4 sm:p-4 lg:items-center',
         !featured && 'grid-rows-[auto_1fr] border-line',

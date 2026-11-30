@@ -22,7 +22,7 @@ export function PerformanceDetail({ view }: { view: PerformanceDetailView }) {
       </Link>
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-8">
-        <div className="detail-hero stage-enter grid grid-cols-[clamp(5rem,24vw,8rem)_minmax(0,1fr)] items-center gap-4 rounded-card border border-brand-line/45 p-4 sm:grid-cols-[minmax(8rem,2fr)_minmax(0,3fr)] sm:gap-6 sm:p-6 lg:col-start-1 lg:row-start-1">
+        <div className="detail-hero grid grid-cols-[clamp(5rem,24vw,8rem)_minmax(0,1fr)] items-center gap-4 rounded-card border border-brand-line/45 p-4 sm:grid-cols-[minmax(8rem,2fr)_minmax(0,3fr)] sm:gap-6 sm:p-6 lg:col-start-1 lg:row-start-1">
           <Poster
             id={view.id}
             title={view.title}

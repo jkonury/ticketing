@@ -56,7 +56,10 @@ export function BookingFlow({
     setQueueVersion((value) => value + 1);
   };
   return (
-    <Page ref={bookingPageRef}>
+    <Page
+      ref={bookingPageRef}
+      width={admission === undefined ? 'page' : 'seats'}
+    >
       <PageHeader
         title={schedule.performanceTitle}
         description={formatSeoul(schedule.startsAt)}

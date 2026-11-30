@@ -60,15 +60,15 @@ export default async function Home({
               preload
               sizes={
                 featured
-                  ? '(min-width: 1120px) 642px, (min-width: 1024px) 60vw, calc(100vw - 32px)'
-                  : '(min-width: 1120px) 1072px, calc(100vw - 32px)'
+                  ? '(min-width: 1280px) 740px, (min-width: 1024px) 60vw, calc(100vw - 32px)'
+                  : '(min-width: 1280px) 1232px, calc(100vw - 32px)'
               }
-              className="catalog-hero-image -z-20 object-cover object-[65%_center] sm:object-[center_60%]"
+              className="-z-20 object-cover object-[65%_center] sm:object-[center_60%]"
             />
             <div className="max-w-2xl">
               <h1 className="text-[clamp(1.875rem,5.5vw,3.75rem)] leading-[1.06] font-extrabold tracking-tight break-keep">
-                <span className="hero-line block">공연을 만나는</span>
-                <span className="hero-line block">가장 가까운 자리</span>
+                <span className="block">공연을 만나는</span>
+                <span className="block">가장 가까운 자리</span>
               </h1>
               <a
                 href="#performances"

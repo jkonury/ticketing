@@ -59,14 +59,12 @@ export function PaymentScreen({
       {processing ? (
         <PaymentProcessing bookingId={booking.bookingId} onResult={setResult} />
       ) : canResumePayment({ ...booking, status }, booking.serverTime) ? (
-        <div className="stage-enter">
-          <Payment
-            booking={booking}
-            initialAmount={initialAmount}
-            onRequested={() => setRequested(true)}
-            onReset={backToSeats}
-          />
-        </div>
+        <Payment
+          booking={booking}
+          initialAmount={initialAmount}
+          onRequested={() => setRequested(true)}
+          onReset={backToSeats}
+        />
       ) : (
         <Card padding="lg" className="grid justify-items-start gap-4">
           <h2 className="text-heading font-bold">결제할 수 없어요</h2>

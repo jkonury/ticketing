@@ -64,7 +64,7 @@ function chipClass(
     return 'border-line-strong bg-seat-available text-fg hover:border-brand';
   if (status === 'HELD')
     return cx(
-      'cursor-not-allowed border-seat-held-stripe bg-seat-held text-warning-strong',
+      'cursor-not-allowed border-seat-held-stripe bg-seat-held text-fg',
       'bg-[repeating-linear-gradient(135deg,var(--color-seat-held-stripe)_0_2px,transparent_2px_6px)]',
       flashing && 'ring-2 ring-warning ring-offset-1 motion-safe:animate-pulse',
     );

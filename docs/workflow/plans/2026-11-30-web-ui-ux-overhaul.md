@@ -45,7 +45,7 @@ approved_at: 2026-11-30T23:21:19+09:00
 
 ### T1. 토큰·폭·모션 기반 정리
 
-- [ ] 완료
+- [x] 완료
 - Blocked by: 없음
 - 변경 범위와 제약: `globals.css`에 등급 색 팔레트와 선점 연회색 토큰을 추가하고 선점 앰버 토큰을 정리한다. 본문 폭 1280px(`components/layout/page.tsx`, `site-header.tsx`)과 좌석 페이지용 1440px 컨테이너를 둔다. 진입·스크롤 모션(`hero-line`, `catalog-card` 등)을 없애고 선점 강조·타이머·순번 모션은 유지한다. 다른 화면이 넓어진 폭에서 깨지지 않는지 확인한다.
 - 테스트 경계와 선례: `components/ui/primitives.test.tsx`, `app/page.test.tsx`. 기존 테스트가 그대로 통과해야 한다.

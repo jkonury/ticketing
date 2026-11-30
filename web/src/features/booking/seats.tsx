@@ -277,12 +277,7 @@ export function Seats({
             </span>
             <span aria-live="polite" className="tabular-nums">
               <span className="sr-only">{selected.length}석 선택, 합계 </span>
-              <span
-                key={`${selected.length}:${total}`}
-                className="seat-total inline-block"
-              >
-                {won(total)}
-              </span>
+              <span className="inline-block">{won(total)}</span>
             </span>
           </div>
           <Button

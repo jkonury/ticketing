@@ -21,16 +21,15 @@ test('비로그인 화면', async ({ browser }, testInfo) => {
         target: page.locator('.catalog-hero'),
       },
     });
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await expect(page.locator('.hero-line').first()).toHaveCSS(
-      'animation-name',
-      'none',
-    );
-    await expect(page.locator('.catalog-hero-image')).toHaveCSS(
-      'animation-name',
-      'none',
-    );
     await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await expect(page.locator('.catalog-hero h1 span').first()).toHaveCSS(
+      'animation-name',
+      'none',
+    );
+    await expect(page.locator('.catalog-hero img')).toHaveCSS(
+      'animation-name',
+      'none',
+    );
 
     await gotoPerformance(page, '라스트 발레 나이트', 'CLASSICAL');
     await capture(page, testInfo, '02-performance');

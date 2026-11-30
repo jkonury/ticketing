@@ -16,7 +16,7 @@ export function BookingDone({
 }) {
   return (
     <section
-      className="stage-enter mx-auto grid max-w-2xl gap-6"
+      className="mx-auto grid max-w-2xl gap-6"
       aria-labelledby="booking-done-title"
     >
       <h1
