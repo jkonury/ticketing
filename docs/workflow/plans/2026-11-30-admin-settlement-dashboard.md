@@ -84,10 +84,11 @@ approved_at: 2026-11-30T18:56:06+09:00
 
 ### T3. core 관리자 요약 API 3개와 예매 생성 시각 인덱스
 
-- [ ] 완료
+- [x] 완료
 - Blocked by: 없음
 - 변경 범위와 제약: 각 모듈의 기존 관리자 컨트롤러 구조와 `@PreAuthorize("hasRole('ADMIN')")`를 따른다. 모듈 간 호출과 스키마를 넘는 조인을 만들지 않는다(규칙 1·2). 응답은 모든 enum 값을 키로 갖고, 해당 건이 없으면 0이다.
   - member: `GET /api/v1/admin/members/summary` → `{ byStatus: { ACTIVE, SUSPENDED } }`
+    - 관리자 회원 목록에 선택적 `status` 필터를 추가한다. 이메일과 함께 적용한다.
   - catalog: `GET /api/v1/admin/performances/summary` → `{ byStatus: { ACTIVE, SUSPENDED, CANCELLED } }`
   - booking: `GET /api/v1/admin/bookings/summary?date=YYYY-MM-DD` → `{ date, byStatus: { PENDING, CONFIRMED, EXPIRED, CANCELLED } }`
     - `date`는 필수다. 그날 Asia/Seoul 00:00 이상 다음날 00:00 미만에 `created_at`이 있는 예매를 현재 상태로 센다.
@@ -144,7 +145,7 @@ approved_at: 2026-11-30T18:56:06+09:00
   - 관리자 메뉴에 `개요`(`/admin`)를 맨 앞에, `정산`(`/admin/settlements`)을 `예매` 다음에 추가한다.
   - `web/src/app/admin/page.tsx`는 T4의 조합 결과를 카드로 보여 준다.
     - 실패한 카드에는 조회 실패 문구를 표시한다.
-    - 공연·회원 카드의 상태는 각 목록의 상태 필터 링크로 연결한다.
+    - 공연·회원 카드의 상태는 각 목록의 상태 필터 링크로 연결한다. 회원 화면은 상태 검색과 페이지 이동을 지원한다.
     - Grafana 링크는 서버 환경 변수로 받고, 값이 없으면 링크를 숨긴다. 비밀 값이 아니므로 `web/.env.example`에 예시를 추가한다.
   - `web/src/app/admin/settlements/page.tsx`의 구성은 다음과 같다.
     - 기간·주최자 ID·공연 ID 필터, 기간 기본값은 최근 7일

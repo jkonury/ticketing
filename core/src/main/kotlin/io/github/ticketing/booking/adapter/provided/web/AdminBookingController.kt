@@ -1,6 +1,7 @@
 package io.github.ticketing.booking.adapter.provided.web
 
 import com.fasterxml.jackson.annotation.JsonInclude
+import com.fasterxml.jackson.annotation.JsonProperty
 import io.github.ticketing.booking.application.port.provided.AdminBookingFilter
 import io.github.ticketing.booking.application.port.provided.AdminBookingQueryUseCase
 import io.github.ticketing.booking.application.port.provided.AdminBookingSummary
@@ -18,6 +19,7 @@ import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Positive
 import jakarta.validation.constraints.Size
 import org.springdoc.core.annotations.ParameterObject
+import org.springframework.format.annotation.DateTimeFormat
 import org.springframework.security.access.prepost.PreAuthorize
 import org.springframework.security.core.Authentication
 import org.springframework.web.bind.annotation.GetMapping
@@ -26,9 +28,11 @@ import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import java.math.BigDecimal
 import java.time.Instant
+import java.time.LocalDate
 
 @RestController
 @RequestMapping("/api/v1/admin/bookings")
@@ -38,6 +42,20 @@ class AdminBookingController(private val queries: AdminBookingQueryUseCase, priv
     fun list(@Valid @ModelAttribute @ParameterObject request: AdminBookingListRequest): AdminBookingPageResponse {
         val page = queries.list(request.toFilter())
         return AdminBookingPageResponse(page.items.map(AdminBookingSummaryResponse::from), page.nextCursor)
+    }
+
+    @GetMapping("/summary")
+    fun summary(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) date: LocalDate): AdminBookingSummaryByDateResponse {
+        val counts = queries.countByStatus(date)
+        return AdminBookingSummaryByDateResponse(
+            date,
+            AdminBookingStatusCounts(
+                pending = counts[BookingStatus.PENDING] ?: 0L,
+                confirmed = counts[BookingStatus.CONFIRMED] ?: 0L,
+                expired = counts[BookingStatus.EXPIRED] ?: 0L,
+                cancelled = counts[BookingStatus.CANCELLED] ?: 0L,
+            ),
+        )
     }
 
     @GetMapping("/{id}")
@@ -71,6 +89,16 @@ data class AdminBookingListRequest(
 ) {
     fun toFilter() = AdminBookingFilter(memberId, scheduleId, performanceId, status, createdFrom, createdTo, cursor, size)
 }
+
+data class AdminBookingSummaryByDateResponse(val date: LocalDate, val byStatus: AdminBookingStatusCounts)
+
+@Schema(additionalProperties = Schema.AdditionalPropertiesValue.FALSE)
+data class AdminBookingStatusCounts(
+    @get:JsonProperty("PENDING") val pending: Long,
+    @get:JsonProperty("CONFIRMED") val confirmed: Long,
+    @get:JsonProperty("EXPIRED") val expired: Long,
+    @get:JsonProperty("CANCELLED") val cancelled: Long,
+)
 
 data class AdminBookingPageResponse(val items: List<AdminBookingSummaryResponse>, val nextCursor: Long?)
 

@@ -12,6 +12,15 @@ import java.time.Instant
 @Repository
 class AdminPerformanceQueryRepository(private val dsl: DSLContext) {
 
+    fun countByStatus(): Map<PerformanceStatus, Long> {
+        val count = DSL.count().cast(Long::class.javaObjectType)
+        return dsl.select(PERFORMANCE.STATUS, count)
+            .from(PERFORMANCE)
+            .groupBy(PERFORMANCE.STATUS)
+            .fetch { PerformanceStatus.valueOf(requireNotNull(it.value1())) to requireNotNull(it.value2()) }
+            .toMap()
+    }
+
     fun findPerformances(filter: AdminPerformanceFilter, cursor: Long?, size: Int): AdminPerformancePage {
         val conditions = listOfNotNull(
             cursor?.let { PERFORMANCE.ID.lt(it) },

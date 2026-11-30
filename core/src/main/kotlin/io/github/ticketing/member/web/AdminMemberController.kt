@@ -1,9 +1,11 @@
 package io.github.ticketing.member.web
 
+import com.fasterxml.jackson.annotation.JsonProperty
 import io.github.ticketing.member.domain.MemberStatus
 import io.github.ticketing.member.domain.Role
 import io.github.ticketing.member.query.MemberQueryRepository
 import io.github.ticketing.member.service.AdminMemberService
+import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.Valid
 import jakarta.validation.constraints.Max
 import jakarta.validation.constraints.Min
@@ -30,7 +32,19 @@ class AdminMemberController(private val queries: MemberQueryRepository, private 
         @RequestParam(required = false) cursor: Long?,
         @RequestParam(defaultValue = "$DEFAULT_PAGE_SIZE") @Min(1) @Max(MAX_PAGE_SIZE.toLong()) size: Int,
         @RequestParam(required = false) email: String?,
-    ): MemberQueryRepository.MemberPage = queries.findMembers(cursor, size, email)
+        @RequestParam(required = false) status: MemberStatus?,
+    ): MemberQueryRepository.MemberPage = queries.findMembers(cursor, size, email, status)
+
+    @GetMapping("/summary")
+    fun summary(): AdminMemberSummaryResponse {
+        val counts = queries.countByStatus()
+        return AdminMemberSummaryResponse(
+            AdminMemberStatusCounts(
+                active = counts[MemberStatus.ACTIVE] ?: 0L,
+                suspended = counts[MemberStatus.SUSPENDED] ?: 0L,
+            ),
+        )
+    }
 
     @PutMapping("/{id}/role")
     fun changeRole(@PathVariable id: Long, @RequestBody request: ChangeRoleRequest, authentication: Authentication): MemberResponse =
@@ -61,3 +75,8 @@ data class ChangeRoleRequest(val role: Role)
 data class SuspendMemberRequest(@field:NotBlank @field:Size(max = 200) val reason: String)
 
 data class MemberSuspensionResponse(val id: Long, val status: MemberStatus)
+
+data class AdminMemberSummaryResponse(val byStatus: AdminMemberStatusCounts)
+
+@Schema(additionalProperties = Schema.AdditionalPropertiesValue.FALSE)
+data class AdminMemberStatusCounts(@get:JsonProperty("ACTIVE") val active: Long, @get:JsonProperty("SUSPENDED") val suspended: Long)

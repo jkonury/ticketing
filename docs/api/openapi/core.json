@@ -80,6 +80,42 @@
         "required" : [ "items" ],
         "type" : "object"
       },
+      "AdminBookingStatusCounts" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "CANCELLED" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "CONFIRMED" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "EXPIRED" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "PENDING" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "CANCELLED", "CONFIRMED", "EXPIRED", "PENDING" ],
+        "type" : "object"
+      },
+      "AdminBookingSummaryByDateResponse" : {
+        "properties" : {
+          "byStatus" : {
+            "$ref" : "#/components/schemas/AdminBookingStatusCounts"
+          },
+          "date" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        },
+        "required" : [ "byStatus", "date" ],
+        "type" : "object"
+      },
       "AdminBookingSummaryResponse" : {
         "properties" : {
           "bookingId" : {
@@ -191,6 +227,30 @@
         "required" : [ "discountType", "discountValue", "id", "issueMode", "minOrderAmount", "name", "stats", "status", "validFrom", "validUntil" ],
         "type" : "object"
       },
+      "AdminMemberStatusCounts" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "ACTIVE" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "SUSPENDED" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "ACTIVE", "SUSPENDED" ],
+        "type" : "object"
+      },
+      "AdminMemberSummaryResponse" : {
+        "properties" : {
+          "byStatus" : {
+            "$ref" : "#/components/schemas/AdminMemberStatusCounts"
+          }
+        },
+        "required" : [ "byStatus" ],
+        "type" : "object"
+      },
       "AdminPerformancePage" : {
         "properties" : {
           "items" : {
@@ -205,6 +265,25 @@
           }
         },
         "required" : [ "items" ],
+        "type" : "object"
+      },
+      "AdminPerformanceStatusCounts" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "ACTIVE" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "CANCELLED" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "SUSPENDED" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "ACTIVE", "CANCELLED", "SUSPENDED" ],
         "type" : "object"
       },
       "AdminPerformanceSummary" : {
@@ -233,6 +312,15 @@
           }
         },
         "required" : [ "createdAt", "id", "organizerId", "status", "title", "venueName" ],
+        "type" : "object"
+      },
+      "AdminPerformanceSummaryResponse" : {
+        "properties" : {
+          "byStatus" : {
+            "$ref" : "#/components/schemas/AdminPerformanceStatusCounts"
+          }
+        },
+        "required" : [ "byStatus" ],
         "type" : "object"
       },
       "ApplyCouponRequest" : {
@@ -1695,6 +1783,33 @@
         "tags" : [ "admin-booking-controller" ]
       }
     },
+    "/api/v1/admin/bookings/summary" : {
+      "get" : {
+        "operationId" : "summary_2",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "date",
+          "required" : true,
+          "schema" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminBookingSummaryByDateResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "admin-booking-controller" ]
+      }
+    },
     "/api/v1/admin/bookings/{id}" : {
       "get" : {
         "operationId" : "detail_1",
@@ -2059,6 +2174,14 @@
           "schema" : {
             "type" : "string"
           }
+        }, {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "enum" : [ "ACTIVE", "SUSPENDED" ],
+            "type" : "string"
+          }
         } ],
         "responses" : {
           "200" : {
@@ -2066,6 +2189,24 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/MemberPage"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "admin-member-controller" ]
+      }
+    },
+    "/api/v1/admin/members/summary" : {
+      "get" : {
+        "operationId" : "summary_1",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminMemberSummaryResponse"
                 }
               }
             },
@@ -2226,6 +2367,24 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/AdminPerformancePage"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "admin-performance-controller" ]
+      }
+    },
+    "/api/v1/admin/performances/summary" : {
+      "get" : {
+        "operationId" : "summary",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminPerformanceSummaryResponse"
                 }
               }
             },

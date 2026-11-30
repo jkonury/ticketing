@@ -11,10 +11,20 @@ import java.time.Instant
 @Repository
 class MemberQueryRepository(private val dsl: DSLContext) {
 
+    fun countByStatus(): Map<MemberStatus, Long> {
+        val count = DSL.count().cast(Long::class.javaObjectType)
+        return dsl.select(MEMBER_.STATUS, count)
+            .from(MEMBER_)
+            .groupBy(MEMBER_.STATUS)
+            .fetch { MemberStatus.valueOf(requireNotNull(it.value1())) to requireNotNull(it.value2()) }
+            .toMap()
+    }
+
     /** ID 내림차순 커서 페이지. 다음 페이지 존재 여부를 알기 위해 1건 더 읽는다. */
-    fun findMembers(cursor: Long?, size: Int, email: String?): MemberPage {
+    fun findMembers(cursor: Long?, size: Int, email: String?, status: MemberStatus?): MemberPage {
         val conditions = listOfNotNull(
             cursor?.let { MEMBER_.ID.lt(it) },
+            status?.let { MEMBER_.STATUS.eq(it.name) },
             email?.takeIf { it.isNotBlank() }?.let { MEMBER_.EMAIL.containsIgnoreCase(it.trim()) },
         )
 
