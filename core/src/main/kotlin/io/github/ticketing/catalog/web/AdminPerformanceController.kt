@@ -34,11 +34,12 @@ class AdminPerformanceController(private val queries: AdminPerformanceQueryRepos
         @RequestParam(required = false) status: PerformanceStatus?,
         @RequestParam(required = false) organizerId: Long?,
         @RequestParam(required = false) title: String?,
+        @RequestParam(required = false) @Size(max = 50) ids: List<Long>?,
         @RequestParam(required = false) cursor: Long?,
         @RequestParam(
             defaultValue = "${CatalogQueryService.DEFAULT_PAGE_SIZE}",
         ) @Min(1) @Max(CatalogQueryService.MAX_PAGE_SIZE.toLong()) size: Int,
-    ): AdminPerformancePage = queries.findPerformances(AdminPerformanceFilter(status, organizerId, title), cursor, size)
+    ): AdminPerformancePage = queries.findPerformances(AdminPerformanceFilter(status, organizerId, title, ids), cursor, size)
 
     @GetMapping("/summary")
     fun summary(): AdminPerformanceSummaryResponse {

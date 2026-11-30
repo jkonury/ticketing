@@ -153,7 +153,7 @@ approved_at: 2026-12-01T01:21:00+09:00
 
 ### T5. core 관리자 공연 목록의 `ids` 필터
 
-- [ ] 완료
+- [x] 완료
 - Blocked by: 없음
 - 변경 범위와 제약:
   - `AdminPerformanceController.adminPerformances`에 선택 파라미터 `ids`를 추가한다. 반복 쿼리 파라미터로 받고 최대 50개이며, 초과하면 400이다.

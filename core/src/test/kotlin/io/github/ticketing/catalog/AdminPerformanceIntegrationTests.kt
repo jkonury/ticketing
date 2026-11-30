@@ -190,6 +190,34 @@ class AdminPerformanceIntegrationTests(
     }
 
     @Test
+    fun `관리자 공연 목록은 지정한 ID와 다른 필터를 함께 적용한다`() {
+        val first = performance()
+        val second = performance()
+        performance()
+        assertThat(suspendPerformance(second, "점검")).hasStatus(HttpStatus.OK)
+        val query = mvc.get().uri(PATH).header("Authorization", admin)
+            .param("ids", "$first", "$second", "${Long.MAX_VALUE}")
+            .param("organizerId", "$organizerId")
+
+        assertThat(query).hasStatus(HttpStatus.OK).bodyJson().apply {
+            extractingPath("$.items.length()").isEqualTo(2)
+            extractingPath("$.items[0].id").convertTo(Long::class.java).isEqualTo(second)
+            extractingPath("$.items[1].id").convertTo(Long::class.java).isEqualTo(first)
+        }
+        assertThat(query.param("status", "ACTIVE")).hasStatus(HttpStatus.OK).bodyJson().apply {
+            extractingPath("$.items.length()").isEqualTo(1)
+            extractingPath("$.items[0].id").convertTo(Long::class.java).isEqualTo(first)
+        }
+    }
+
+    @Test
+    fun `관리자 공연 목록은 ID를 최대 50개 받는다`() {
+        val ids = (1..51).map(Int::toString).toTypedArray()
+
+        assertThat(mvc.get().uri(PATH).header("Authorization", admin).param("ids", *ids)).hasStatus(HttpStatus.BAD_REQUEST)
+    }
+
+    @Test
     fun `관리자는 상태와 주최자와 제목으로 거르고 페이지를 이동한다`() {
         val tag = UUID.randomUUID().toString()
         val older = performance("첫 공연 $tag")

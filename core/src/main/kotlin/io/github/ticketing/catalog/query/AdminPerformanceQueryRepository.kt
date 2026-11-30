@@ -24,6 +24,7 @@ class AdminPerformanceQueryRepository(private val dsl: DSLContext) {
     fun findPerformances(filter: AdminPerformanceFilter, cursor: Long?, size: Int): AdminPerformancePage {
         val conditions = listOfNotNull(
             cursor?.let { PERFORMANCE.ID.lt(it) },
+            filter.ids?.let { PERFORMANCE.ID.`in`(it) },
             filter.status?.let { PERFORMANCE.STATUS.eq(it.name) },
             filter.organizerId?.let { PERFORMANCE.ORGANIZER_ID.eq(it) },
             filter.title?.trim()?.takeIf(String::isNotEmpty)?.let { PERFORMANCE.TITLE.containsIgnoreCase(it) },
@@ -60,7 +61,7 @@ class AdminPerformanceQueryRepository(private val dsl: DSLContext) {
         .fetch { requireNotNull(it[SCHEDULE.ID]) }
 }
 
-data class AdminPerformanceFilter(val status: PerformanceStatus?, val organizerId: Long?, val title: String?)
+data class AdminPerformanceFilter(val status: PerformanceStatus?, val organizerId: Long?, val title: String?, val ids: List<Long>?)
 
 data class AdminPerformanceSummary(
     val id: Long,
