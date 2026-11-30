@@ -36,3 +36,19 @@ export function readSettlementFilters(
     ...(cursor && { cursor }),
   };
 }
+
+export function readSalesStatsFilters(
+  params: Record<string, string | string[] | undefined>,
+  now = new Date(),
+) {
+  const dayInMs = 24 * 60 * 60 * 1000;
+  const yesterday = new Date(now.getTime() - dayInMs);
+  const thirtyDaysAgo = new Date(now.getTime() - 30 * dayInMs);
+  const performanceId = parsePositiveId(params.performanceId);
+
+  return {
+    from: readSearchParam(params.from).trim() || seoulDate(thirtyDaysAgo),
+    to: readSearchParam(params.to).trim() || seoulDate(yesterday),
+    ...(performanceId !== undefined && { performanceId }),
+  };
+}

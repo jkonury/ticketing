@@ -1,4 +1,6 @@
 import type { Key, ReactNode } from 'react';
+import Link from 'next/link';
+import { cx } from '@/lib/cx';
 import { EmptyState } from './feedback';
 
 interface RecordColumn<T> {
@@ -11,12 +13,14 @@ export function RecordTable<T>({
   items,
   getKey,
   rowHeading,
+  rowHref,
   columns,
 }: {
   label: string;
   items: readonly T[];
   getKey: (item: T) => Key;
   rowHeading: RecordColumn<T>;
+  rowHref?: (item: T) => string;
   columns: readonly RecordColumn<T>[];
 }) {
   if (items.length === 0) {
@@ -51,14 +55,26 @@ export function RecordTable<T>({
           <tr
             key={getKey(item)}
             role="row"
-            className="grid gap-x-4 rounded-card border border-line bg-surface px-4 py-1 sm:grid-cols-2 lg:table-row lg:rounded-none lg:border-0 lg:p-0"
+            className={cx(
+              'grid gap-x-4 rounded-card border border-line bg-surface px-4 py-1 sm:grid-cols-2 lg:table-row lg:rounded-none lg:border-0 lg:p-0',
+              rowHref && 'relative hover:bg-canvas focus-within:bg-canvas',
+            )}
           >
             <th
               role="rowheader"
               scope="row"
               className="col-span-full min-w-0 py-3 text-left font-bold wrap-anywhere lg:border-b lg:border-line lg:px-3"
             >
-              {rowHeading.cell(item)}
+              {rowHref ? (
+                <Link
+                  href={rowHref(item)}
+                  className="after:absolute after:inset-0"
+                >
+                  {rowHeading.cell(item)}
+                </Link>
+              ) : (
+                rowHeading.cell(item)
+              )}
             </th>
             {columns.map((column) => (
               <td

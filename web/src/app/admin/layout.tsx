@@ -9,6 +9,7 @@ const adminLinks = [
   { href: '/admin/performances', label: '공연' },
   { href: '/admin/bookings', label: '예매' },
   { href: '/admin/settlements', label: '정산' },
+  { href: '/admin/sales', label: '판매 통계' },
   { href: '/admin/coupons', label: '쿠폰' },
   { href: '/admin/audit-logs', label: '감사 로그' },
 ];
