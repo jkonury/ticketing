@@ -73,7 +73,7 @@ approved_at: 2026-12-01T01:21:00+09:00
 
 ### T2. 통계 테이블과 `dailySalesStatsJob`
 
-- [ ] 완료
+- [x] 완료
 - Blocked by: T1
 - 변경 범위와 제약:
   - `V5__create_daily_sales_stats.sql`로 `settlement.daily_sales_stats`를 만든다.

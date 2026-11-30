@@ -11,6 +11,7 @@ import org.springframework.batch.core.configuration.annotation.StepScope
 import org.springframework.batch.core.job.Job
 import org.springframework.batch.core.job.builder.JobBuilder
 import org.springframework.batch.core.job.parameters.InvalidJobParametersException
+import org.springframework.batch.core.job.parameters.JobParametersValidator
 import org.springframework.batch.core.repository.JobRepository
 import org.springframework.batch.core.step.Step
 import org.springframework.batch.core.step.builder.ChunkOrientedStepBuilder
@@ -26,6 +27,7 @@ import org.springframework.context.annotation.Profile
 import java.math.BigDecimal
 import java.time.Clock
 import java.time.LocalDate
+import java.time.format.DateTimeParseException
 
 @ConfigurationProperties("ticketing.settlement")
 data class SettlementProperties(val feeRate: BigDecimal = BigDecimal("0.10"), val chunkSize: Int = 100) {
@@ -41,16 +43,9 @@ data class SettlementProperties(val feeRate: BigDecimal = BigDecimal("0.10"), va
 class DailySettlementJobConfig {
     @Bean
     fun dailySettlementJob(repository: JobRepository, dailySettlementStep: Step): Job = JobBuilder("dailySettlementJob", repository)
-        .validator { parameters ->
-            val targetDate = parameters.getParameter("targetDate")
-                ?: throw InvalidJobParametersException("targetDate is required")
-            if (!targetDate.identifying()) throw InvalidJobParametersException("targetDate must be identifying")
-            try {
-                LocalDate.parse(targetDate.value().toString())
-            } catch (exception: java.time.format.DateTimeParseException) {
-                throw InvalidJobParametersException("targetDate must be an ISO date")
-            }
-        }.start(dailySettlementStep).build()
+        .validator(targetDateValidator)
+        .start(dailySettlementStep)
+        .build()
 
     @Bean
     fun dailySettlementStep(
@@ -75,7 +70,7 @@ class DailySettlementJobConfig {
         "dailySettlementReader",
         properties.chunkSize,
         PerformanceTotals::performanceId,
-    ) { after, limit -> queryPort.findPerformanceTotals(parseDate(targetDate), after, limit) }
+    ) { after, limit -> queryPort.findPerformanceTotals(parseTargetDate(targetDate), after, limit) }
 
     @Bean
     @StepScope
@@ -85,10 +80,21 @@ class DailySettlementJobConfig {
         @Value("#{jobParameters['targetDate']}") targetDate: Any,
     ): ItemProcessor<PerformanceTotals, DailySettlement> = ItemProcessor { totals ->
         DailySettlementCalculator.settle(
-            parseDate(targetDate), totals.performanceId, totals.organizerId, totals.saleCount, totals.saleAmount,
+            parseTargetDate(targetDate), totals.performanceId, totals.organizerId, totals.saleCount, totals.saleAmount,
             totals.refundCount, totals.refundAmount, FeeRate(properties.feeRate), clock.instant(), totals.platformDiscountAmount,
         )
     }
 }
 
-private fun parseDate(value: Any): LocalDate = if (value is LocalDate) value else LocalDate.parse(value.toString())
+internal val targetDateValidator = JobParametersValidator { parameters ->
+    val targetDate = parameters.getParameter("targetDate")
+        ?: throw InvalidJobParametersException("targetDate is required")
+    if (!targetDate.identifying()) throw InvalidJobParametersException("targetDate must be identifying")
+    try {
+        parseTargetDate(targetDate.value())
+    } catch (exception: DateTimeParseException) {
+        throw InvalidJobParametersException("targetDate must be an ISO date")
+    }
+}
+
+internal fun parseTargetDate(value: Any): LocalDate = if (value is LocalDate) value else LocalDate.parse(value.toString())
