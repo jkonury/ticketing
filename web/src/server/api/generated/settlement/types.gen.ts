@@ -6,6 +6,15 @@ export type ClientOptions = {
   baseUrl: `${string}://${string}` | (string & {});
 };
 
+export type AdminDailySalesStatsResponse = {
+  items: Array<DatedSalesStatsResponse>;
+  schedules: Array<ScheduleSalesStatsResponse>;
+};
+
+export type AdminPerformanceSalesStatsResponse = {
+  items: Array<PerformanceSalesStatsResponse>;
+};
+
 export type AdminSettlementItemResponse = {
   feeAmount: number;
   feeRate: number;
@@ -39,6 +48,40 @@ export type DailySettlementResponse = {
   settlementDate: string;
 };
 
+export type DatedSalesStatsResponse = {
+  date: string;
+  netAmount: number;
+  refundAmount: number;
+  refundCount: number;
+  saleAmount: number;
+  saleCount: number;
+  seatCount: number;
+  unknownSeatSaleCount: number;
+};
+
+export type PerformanceSalesStatsResponse = {
+  netAmount: number;
+  organizerId: number;
+  performanceId: number;
+  refundAmount: number;
+  refundCount: number;
+  saleAmount: number;
+  saleCount: number;
+  seatCount: number;
+  unknownSeatSaleCount: number;
+};
+
+export type ScheduleSalesStatsResponse = {
+  netAmount: number;
+  refundAmount: number;
+  refundCount: number;
+  saleAmount: number;
+  saleCount: number;
+  scheduleId: number;
+  seatCount: number;
+  unknownSeatSaleCount: number;
+};
+
 export type SettlementTotals = {
   feeAmount: number;
   netAmount: number;
@@ -48,6 +91,48 @@ export type SettlementTotals = {
   saleAmount: number;
   saleCount: number;
 };
+
+export type FindAdminDailySalesStatsData = {
+  body?: never;
+  path?: never;
+  query: {
+    from: string;
+    to: string;
+    performanceId?: number;
+  };
+  url: '/api/v1/admin/sales-stats/daily';
+};
+
+export type FindAdminDailySalesStatsResponses = {
+  /**
+   * OK
+   */
+  200: AdminDailySalesStatsResponse;
+};
+
+export type FindAdminDailySalesStatsResponse =
+  FindAdminDailySalesStatsResponses[keyof FindAdminDailySalesStatsResponses];
+
+export type RankAdminSalesStatsPerformancesData = {
+  body?: never;
+  path?: never;
+  query: {
+    from: string;
+    to: string;
+    limit?: number;
+  };
+  url: '/api/v1/admin/sales-stats/performances';
+};
+
+export type RankAdminSalesStatsPerformancesResponses = {
+  /**
+   * OK
+   */
+  200: AdminPerformanceSalesStatsResponse;
+};
+
+export type RankAdminSalesStatsPerformancesResponse =
+  RankAdminSalesStatsPerformancesResponses[keyof RankAdminSalesStatsPerformancesResponses];
 
 export type FindAdminSettlementsData = {
   body?: never;

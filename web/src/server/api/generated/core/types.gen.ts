@@ -876,6 +876,7 @@ export type AdminPerformancesData = {
     status?: 'ACTIVE' | 'SUSPENDED' | 'CANCELLED';
     organizerId?: number;
     title?: string;
+    ids?: Array<number>;
     cursor?: number;
     size?: number;
   };

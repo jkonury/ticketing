@@ -28,7 +28,11 @@ import type {
   MemberSummary,
 } from './generated/core/types.gen';
 import { zAdminByBookingIdResponse } from './generated/payment/zod.gen';
-import { zAdminSettlementResponse } from './generated/settlement/zod.gen';
+import {
+  zAdminDailySalesStatsResponse,
+  zAdminPerformanceSalesStatsResponse,
+  zAdminSettlementResponse,
+} from './generated/settlement/zod.gen';
 
 import type { QueueWindow } from './generated/realtime/types.gen';
 import { zQueueWindow } from './generated/realtime/zod.gen';
@@ -40,10 +44,15 @@ export {
   zMemberResponse as roleChangeSchema,
 };
 
-function toQuery(params: Record<string, string | number | undefined>) {
+function toQuery(
+  params: Record<string, string | number | readonly number[] | undefined>,
+) {
   const query = new URLSearchParams();
-  for (const [key, value] of Object.entries(params))
-    if (value !== undefined && value !== '') query.set(key, String(value));
+  for (const [key, value] of Object.entries(params)) {
+    if (value === undefined || value === '') continue;
+    const values = typeof value === 'object' ? value : [value];
+    for (const entry of values) query.append(key, String(entry));
+  }
   const text = query.toString();
   return text ? `?${text}` : '';
 }
@@ -108,6 +117,34 @@ export function listAdminSettlements(params: {
   return gateway.call({
     path: `/api/v1/admin/settlements${toQuery(params)}`,
     schema: zAdminSettlementResponse,
+    auth: 'required',
+    timeoutMs: 2000,
+  });
+}
+
+export type SalesStatsPeriod = { from: string; to: string };
+
+const dailySalesStatsSchema = zAdminDailySalesStatsResponse.extend({
+  schedules: zAdminDailySalesStatsResponse.shape.schedules.default([]),
+});
+
+export function listAdminDailySalesStats(
+  params: SalesStatsPeriod & { performanceId?: number },
+) {
+  return gateway.call({
+    path: `/api/v1/admin/sales-stats/daily${toQuery(params)}`,
+    schema: dailySalesStatsSchema,
+    auth: 'required',
+    timeoutMs: 2000,
+  });
+}
+
+export function listAdminPerformanceSalesStats(
+  params: SalesStatsPeriod & { limit?: number },
+) {
+  return gateway.call({
+    path: `/api/v1/admin/sales-stats/performances${toQuery(params)}`,
+    schema: zAdminPerformanceSalesStatsResponse,
     auth: 'required',
     timeoutMs: 2000,
   });
@@ -185,6 +222,7 @@ export function getAdminPayment(bookingId: number) {
 }
 
 export function listAdminPerformances(params: {
+  ids?: readonly number[];
   organizerId?: number;
   title?: string;
   status?: AdminPerformanceSummary['status'];

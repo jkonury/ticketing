@@ -59,6 +59,49 @@ export const zDailySettlementResponse = z.object({
   settlementDate: z.iso.date(),
 });
 
+export const zDatedSalesStatsResponse = z.object({
+  date: z.iso.date(),
+  netAmount: z.number(),
+  refundAmount: z.number(),
+  refundCount: z.int(),
+  saleAmount: z.number(),
+  saleCount: z.int(),
+  seatCount: z.int(),
+  unknownSeatSaleCount: z.int(),
+});
+
+export const zPerformanceSalesStatsResponse = z.object({
+  netAmount: z.number(),
+  organizerId: z.int(),
+  performanceId: z.int(),
+  refundAmount: z.number(),
+  refundCount: z.int(),
+  saleAmount: z.number(),
+  saleCount: z.int(),
+  seatCount: z.int(),
+  unknownSeatSaleCount: z.int(),
+});
+
+export const zAdminPerformanceSalesStatsResponse = z.object({
+  items: z.array(zPerformanceSalesStatsResponse),
+});
+
+export const zScheduleSalesStatsResponse = z.object({
+  netAmount: z.number(),
+  refundAmount: z.number(),
+  refundCount: z.int(),
+  saleAmount: z.number(),
+  saleCount: z.int(),
+  scheduleId: z.int(),
+  seatCount: z.int(),
+  unknownSeatSaleCount: z.int(),
+});
+
+export const zAdminDailySalesStatsResponse = z.object({
+  items: z.array(zDatedSalesStatsResponse),
+  schedules: z.array(zScheduleSalesStatsResponse),
+});
+
 export const zSettlementTotals = z.object({
   feeAmount: z.number(),
   netAmount: z.number(),
@@ -74,6 +117,29 @@ export const zAdminSettlementResponse = z.object({
   nextCursor: z.string().nullish(),
   totals: zSettlementTotals,
 });
+
+export const zFindAdminDailySalesStatsQuery = z.object({
+  from: z.string(),
+  to: z.string(),
+  performanceId: z.int().optional(),
+});
+
+/**
+ * OK
+ */
+export const zFindAdminDailySalesStatsResponse = zAdminDailySalesStatsResponse;
+
+export const zRankAdminSalesStatsPerformancesQuery = z.object({
+  from: z.string(),
+  to: z.string(),
+  limit: z.int().gte(1).lte(50).optional().default(10),
+});
+
+/**
+ * OK
+ */
+export const zRankAdminSalesStatsPerformancesResponse =
+  zAdminPerformanceSalesStatsResponse;
 
 export const zFindAdminSettlementsQuery = z.object({
   from: z.string(),

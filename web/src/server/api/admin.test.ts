@@ -12,7 +12,9 @@ import {
   getAdminBookingSummary,
   getAdminMemberSummary,
   getAdminPerformanceSummary,
+  listAdminDailySalesStats,
   listAdminMembers,
+  listAdminPerformanceSalesStats,
   listAdminSettlements,
   getAdminPayment,
   listAdminBookings,
@@ -227,6 +229,53 @@ describe('관리자 API 호출', () => {
         '/api/v1/admin/bookings/summary?date=2026-11-30',
         '/api/v1/admin/settlements?from=2026-11-29&to=2026-11-30&organizerId=2&performanceId=5&cursor=next&size=1',
         '/api/v1/admin/members?email=a%40b.c&status=SUSPENDED&cursor=10',
+      ].map((path) => `http://gateway.test${path}`),
+    );
+  });
+
+  it('판매 통계 응답을 파싱하고 공연 ID를 반복 쿼리로 보낸다', async () => {
+    const fetch = stubGateway();
+    const period = { from: '2026-11-01', to: '2026-11-10' };
+    const totals = {
+      saleCount: 2,
+      seatCount: 3,
+      unknownSeatSaleCount: 1,
+      saleAmount: 25000,
+      refundCount: 1,
+      refundAmount: 5000,
+      netAmount: 20000,
+    };
+    const daily = { items: [{ ...totals, date: period.from }] };
+    const ranking = {
+      items: [{ ...totals, performanceId: 5, organizerId: 2 }],
+    };
+    fetch
+      .mockResolvedValueOnce(Response.json(daily))
+      .mockResolvedValueOnce(Response.json({ ...daily, schedules: [] }))
+      .mockResolvedValueOnce(Response.json(ranking))
+      .mockResolvedValueOnce(Response.json({ items: [] }));
+
+    await expect(listAdminDailySalesStats(period)).resolves.toEqual({
+      ...daily,
+      schedules: [],
+    });
+    await expect(
+      listAdminDailySalesStats({ ...period, performanceId: 5 }),
+    ).resolves.toEqual({
+      ...daily,
+      schedules: [],
+    });
+    await expect(
+      listAdminPerformanceSalesStats({ ...period, limit: 4 }),
+    ).resolves.toEqual(ranking);
+    await listAdminPerformances({ ids: [5, 11], size: 2 });
+
+    expect(fetch.mock.calls.map(([url]) => String(url))).toEqual(
+      [
+        '/api/v1/admin/sales-stats/daily?from=2026-11-01&to=2026-11-10',
+        '/api/v1/admin/sales-stats/daily?from=2026-11-01&to=2026-11-10&performanceId=5',
+        '/api/v1/admin/sales-stats/performances?from=2026-11-01&to=2026-11-10&limit=4',
+        '/api/v1/admin/performances?ids=5&ids=11&size=2',
       ].map((path) => `http://gateway.test${path}`),
     );
   });

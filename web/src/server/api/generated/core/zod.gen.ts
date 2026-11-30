@@ -802,6 +802,7 @@ export const zAdminPerformancesQuery = z.object({
   status: z.enum(['ACTIVE', 'SUSPENDED', 'CANCELLED']).optional(),
   organizerId: z.int().optional(),
   title: z.string().optional(),
+  ids: z.array(z.int()).min(0).max(50).optional(),
   cursor: z.int().optional(),
   size: z.int().gte(1).lte(100).optional().default(20),
 });
