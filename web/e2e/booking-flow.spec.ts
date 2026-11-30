@@ -79,6 +79,7 @@ test('브라우저 예매와 좌석 전파 및 JWT 비노출', async ({
       .getByRole('button', { name: new RegExp(`${seat2}.*, 선택 가능`) })
       .click();
     await buyer.getByRole('button', { name: '예매하기' }).click();
+    await expect(buyer).toHaveURL(/\/bookings\/\d+\/payment$/);
     await expect(
       buyer.getByRole('heading', { name: '결제', exact: true }),
     ).toBeVisible();
@@ -92,6 +93,8 @@ test('브라우저 예매와 좌석 전파 및 JWT 비노출', async ({
         name: new RegExp(`${seat2}.*, (선점됨|판매됨)`),
       }),
     ).toBeDisabled();
+    const otherMember = await viewerContext.request.get(buyer.url());
+    expect(otherMember.status()).toBe(404);
     await buyer.getByRole('button', { name: '결제하기' }).click();
     await expect(buyer.getByRole('heading', { name: '예매 완료' })).toBeVisible(
       { timeout: 45_000 },
@@ -157,6 +160,42 @@ test('대기열 적용 기간이 없으면 바로 좌석을 선택해 예매를 
   ]);
   expect(booking.ok()).toBe(true);
   expect(booking.request().postDataJSON()).not.toHaveProperty('admissionToken');
+  await expect(page).toHaveURL(/\/bookings\/\d+\/payment$/);
+  await page.getByRole('button', { name: '결제하기' }).click();
+  await expect(page.getByRole('heading', { name: '예매 완료' })).toBeVisible({
+    timeout: 45_000,
+  });
+});
+
+test('마이페이지에서 같은 예매의 결제를 재개해 확정한다', async ({
+  page,
+  request,
+}) => {
+  const show = await seed(request);
+  await signupAndLogin(page);
+  await page.goto(`/performances/${show.performanceId}`);
+  await page.getByRole('link', { name: '예매하기' }).click();
+  await expect(page.getByRole('heading', { name: '좌석 선택' })).toBeVisible({
+    timeout: 45_000,
+  });
+  await page
+    .getByRole('button', { name: /A구역 1열 1번, A석 .*, 선택 가능/ })
+    .click();
+  await page.getByRole('button', { name: '예매하기' }).click();
+  await expect(page).toHaveURL(/\/bookings\/\d+\/payment$/);
+  await expect(
+    page.getByRole('heading', { name: '결제', exact: true }),
+  ).toBeVisible();
+  const paymentUrl = page.url();
+
+  await page.goto('/my');
+  const row = page.getByRole('listitem').filter({ hasText: show.title });
+  await expect(row).toContainText(/\d{2}:\d{2}까지 결제할 수 있어요/);
+  await row.getByRole('link', { name: '결제하기' }).click();
+  await expect(page).toHaveURL(paymentUrl);
+  await expect(
+    page.getByRole('progressbar', { name: '남은 선점 시간' }),
+  ).toBeVisible();
   await page.getByRole('button', { name: '결제하기' }).click();
   await expect(page.getByRole('heading', { name: '예매 완료' })).toBeVisible({
     timeout: 45_000,

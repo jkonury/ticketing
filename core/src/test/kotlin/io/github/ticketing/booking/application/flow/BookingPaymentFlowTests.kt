@@ -292,7 +292,7 @@ class BookingPaymentFlowTests(
 
         awaitStatus(token, id, "CANCELLED")
         payments.awaitResultsConsumedByBooking(payments.topics.paymentFailed, id, 3)
-        assertThat(collector.of(BookingCancelled::class.java) { it.bookingId == id }).hasSize(1)
+        assertThat(collector.of(BookingCancelled::class.java) { it.bookingId == id && it.scheduleId == schedule }).hasSize(1)
         assertThat(statusOf(token, id)).isEqualTo("CANCELLED")
         assertThat(soldSeatCount(id)).isZero()
     }

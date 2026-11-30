@@ -19,10 +19,8 @@ const stream = vi.hoisted(() => ({
   close: vi.fn(),
   handlers: {} as Record<string, (data: unknown, id: string | null) => void>,
 }));
-vi.mock('next/navigation', () => {
-  const router = { push: vi.fn() };
-  return { useRouter: () => router };
-});
+const router = vi.hoisted(() => ({ push: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => router }));
 vi.mock('@/features/stream/use-event-stream', () => ({
   useEventStream: ({
     request,
@@ -69,6 +67,7 @@ describe('예매 흐름', () => {
   beforeEach(() => {
     stream.state = 'open';
     stream.close.mockClear();
+    router.push.mockClear();
     vi.stubGlobal(
       'fetch',
       vi.fn().mockImplementation((path: string) =>
@@ -166,7 +165,7 @@ describe('예매 흐름', () => {
       'true',
     );
   });
-  it('결제 중 버튼을 비활성화하고 확정 결과를 표시한다', async () => {
+  it('예매를 생성하면 결제 경로로 이동한다', async () => {
     vi.mocked(fetch).mockImplementation((path) => {
       const url = String(path);
       if (url.includes('/queues/'))
@@ -187,11 +186,7 @@ describe('예매 흐름', () => {
             seats: [{ seatId: 1, label: 'A 3-1', price: 10000 }],
           }) as Response,
         );
-      if (url.endsWith('/payments'))
-        return Promise.resolve(
-          response({ status: 'PENDING' }, 202) as Response,
-        );
-      return Promise.resolve(response({ status: 'CONFIRMED' }) as Response);
+      return Promise.resolve(response(null, 204) as Response);
     });
     await openSeats();
     fireEvent.click(
@@ -200,12 +195,10 @@ describe('예매 흐름', () => {
       }),
     );
     fireEvent.click(screen.getByRole('button', { name: '예매하기' }));
-    const pay = await screen.findByRole('button', { name: '결제하기' });
-    fireEvent.click(pay);
-    expect(pay).toBeDisabled();
-    expect(
-      await screen.findByText('예매 완료', {}, { timeout: 3000 }),
-    ).toBeInTheDocument();
+    await vi.waitFor(() =>
+      expect(router.push).toHaveBeenCalledWith('/bookings/4/payment'),
+    );
+    expect(screen.queryByRole('heading', { name: /^결제$/ })).toBeNull();
   });
   it.each([
     {
@@ -258,11 +251,11 @@ describe('예매 흐름', () => {
             bookingId: 1,
             expiresAt: '2026-01-01T00:00:02Z',
             serverTime: '2026-01-01T00:00:00Z',
-            receivedAt: performance.now(),
+
             totalAmount: 1,
             seats: [],
           }}
-          onDone={vi.fn()}
+          onRequested={vi.fn()}
           onReset={onReset}
         />,
       );
@@ -292,11 +285,11 @@ describe('예매 흐름', () => {
           bookingId: 1,
           expiresAt: '2026-01-01T00:01:03Z',
           serverTime: '2026-01-01T00:00:00Z',
-          receivedAt: performance.now(),
+
           totalAmount: 1,
           seats: [],
         }}
-        onDone={vi.fn()}
+        onRequested={vi.fn()}
         onReset={vi.fn()}
       />,
     );

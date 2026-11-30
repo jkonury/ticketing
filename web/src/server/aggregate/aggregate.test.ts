@@ -106,14 +106,23 @@ describe('화면 조합', () => {
           seatCount: 1,
           totalAmount: 20,
           createdAt: '시간',
+          expiresAt: '2026-11-12T00:05:00Z',
+          paymentRequestedAt: '2026-11-12T00:03:00Z',
         },
       ],
       nextCursor: null,
     });
     vi.mocked(getPayments).mockRejectedValue(new ApiError(504));
+    const before = Date.now();
     const result = await getMyPage();
     expect(result.paymentsStatus).toBe('unavailable');
     expect(result.bookings[0].payment).toBeNull();
+    expect(result.bookings[0]).toMatchObject({
+      expiresAt: '2026-11-12T00:05:00Z',
+      paymentRequestedAt: '2026-11-12T00:03:00Z',
+    });
+    expect(Date.parse(result.serverTime)).toBeGreaterThanOrEqual(before);
+    expect(Date.parse(result.serverTime)).toBeLessThanOrEqual(Date.now());
   });
   it('대시보드 호출은 병렬이고 둘 다 실패하면 오류다', async () => {
     let release: (() => void) | undefined;

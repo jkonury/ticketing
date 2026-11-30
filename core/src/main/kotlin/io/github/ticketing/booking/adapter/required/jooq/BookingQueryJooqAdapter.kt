@@ -62,6 +62,8 @@ internal class BookingQueryJooqAdapter(private val dsl: DSLContext) : BookingQue
             seatCount,
             BOOKING.TOTAL_AMOUNT,
             BOOKING.CREATED_AT,
+            BOOKING.EXPIRES_AT,
+            BOOKING.PAYMENT_REQUESTED_AT,
         )
             .from(BOOKING)
             .join(SCHEDULE).on(SCHEDULE.SCHEDULE_ID.eq(BOOKING.SCHEDULE_ID))
@@ -80,6 +82,8 @@ internal class BookingQueryJooqAdapter(private val dsl: DSLContext) : BookingQue
                     seatCount = requireNotNull(it[seatCount]),
                     totalAmount = BigDecimal.valueOf(requireNotNull(it[BOOKING.TOTAL_AMOUNT])),
                     createdAt = requireNotNull(it[BOOKING.CREATED_AT]).toInstant(),
+                    expiresAt = requireNotNull(it[BOOKING.EXPIRES_AT]).toInstant(),
+                    paymentRequestedAt = it[BOOKING.PAYMENT_REQUESTED_AT]?.toInstant(),
                 )
             }
 
@@ -90,7 +94,7 @@ internal class BookingQueryJooqAdapter(private val dsl: DSLContext) : BookingQue
     override fun findDetail(bookingId: Long): BookingDetailView? {
         val head = dsl.select(
             BOOKING.ID, BOOKING.MEMBER_ID, BOOKING.SCHEDULE_ID, BOOKING.STATUS, BOOKING.CANCEL_REASON, SCHEDULE.PERFORMANCE_TITLE,
-            SCHEDULE.STARTS_AT, BOOKING.TOTAL_AMOUNT, BOOKING.EXPIRES_AT, BOOKING.CREATED_AT,
+            SCHEDULE.STARTS_AT, BOOKING.TOTAL_AMOUNT, BOOKING.EXPIRES_AT, BOOKING.CREATED_AT, BOOKING.PAYMENT_REQUESTED_AT,
             BOOKING.COUPON_ISSUED_ID, BOOKING.COUPON_STATE, BOOKING.DISCOUNT_AMOUNT, BOOKING.COUPON_REJECT_REASON,
         )
             .from(BOOKING)
@@ -140,6 +144,7 @@ internal class BookingQueryJooqAdapter(private val dsl: DSLContext) : BookingQue
             payableAmount = listAmount - applied,
             coupon = coupon,
             expiresAt = requireNotNull(head[BOOKING.EXPIRES_AT]).toInstant(),
+            paymentRequestedAt = head[BOOKING.PAYMENT_REQUESTED_AT]?.toInstant(),
             createdAt = requireNotNull(head[BOOKING.CREATED_AT]).toInstant(),
             seats = seats,
         )

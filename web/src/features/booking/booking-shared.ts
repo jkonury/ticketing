@@ -19,7 +19,6 @@ export type Booking = {
   bookingId: number;
   expiresAt: string;
   serverTime: string;
-  receivedAt: number;
   totalAmount: number;
   seats: { seatId: number; label: string; price: number }[];
 };
@@ -34,15 +33,7 @@ export const queueSchema = z.object({
   admissionToken: z.string().nullish(),
   expiresAt: z.string().nullish(),
 });
-export const bookingSchema = z.object({
-  bookingId: z.number(),
-  expiresAt: z.string(),
-  serverTime: z.string().datetime({ offset: true }),
-  totalAmount: z.number(),
-  seats: z.array(
-    z.object({ seatId: z.number(), label: z.string(), price: z.number() }),
-  ),
-});
+export const bookingSchema = z.object({ bookingId: z.int().positive() });
 export const errorSchema = z.object({
   code: z.string(),
   seatIds: z.array(z.number()).optional(),

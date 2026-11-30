@@ -9,7 +9,8 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Payment } from './payment';
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+const router = vi.hoisted(() => ({ push: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => router }));
 
 function response(data: unknown, status = 200) {
   return { ok: status < 400, status, json: async () => data };
@@ -18,7 +19,7 @@ const booking = {
   bookingId: 1,
   expiresAt: '2099-01-01T00:00:00Z',
   serverTime: '2098-12-31T23:00:00Z',
-  receivedAt: 0,
+
   totalAmount: 10000,
   seats: [],
 };
@@ -49,7 +50,7 @@ function setup(result: unknown) {
       return Promise.resolve(response(polled < 2 ? reserving : result));
     }),
   );
-  render(<Payment booking={booking} onDone={vi.fn()} onReset={vi.fn()} />);
+  render(<Payment booking={booking} onRequested={vi.fn()} onReset={vi.fn()} />);
 }
 async function apply() {
   fireEvent.change(await screen.findByLabelText('쿠폰 선택'), {
@@ -63,6 +64,57 @@ describe('결제 화면 쿠폰', () => {
     cleanup();
     vi.unstubAllGlobals();
   });
+  const reserved = {
+    listAmount: 10000,
+    payableAmount: 9000,
+    coupon: {
+      issuedCouponId: 7,
+      state: 'RESERVED' as const,
+      discountAmount: 1000,
+    },
+  };
+
+  it('결제 화면에 다시 들어오면 적용한 쿠폰과 할인 금액을 바로 표시한다', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response([])));
+    render(
+      <Payment
+        booking={booking}
+        initialAmount={reserved}
+        onRequested={vi.fn()}
+        onReset={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText('쿠폰 적용됨: -1,000원')).toBeInTheDocument();
+    expect(screen.getByTestId('payable-amount')).toHaveTextContent('9,000원');
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+  });
+
+  it('쿠폰 예약 중 결제 화면에 다시 들어오면 쿠폰 적용 결과를 조회한다', async () => {
+    const fetch = vi.fn((path: string) =>
+      Promise.resolve(response(path === '/api/me/coupons' ? [] : reserved)),
+    );
+    vi.stubGlobal('fetch', fetch);
+    render(
+      <Payment
+        booking={booking}
+        initialAmount={{
+          ...reserving,
+          coupon: { issuedCouponId: 7, state: 'RESERVING' },
+        }}
+        onRequested={vi.fn()}
+        onReset={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('button', { name: '결제하기' })).toBeDisabled();
+
+    expect(
+      await screen.findByText('쿠폰 적용됨: -1,000원', {}, { timeout: 3000 }),
+    ).toBeInTheDocument();
+    expect(fetch).toHaveBeenCalledWith('/api/bookings/1', { method: 'GET' });
+    expect(screen.getByRole('button', { name: '결제하기' })).toBeEnabled();
+  });
+
   it('적용 후 RESERVING 동안 결제를 막고 RESERVED가 되면 결제 금액을 보여 준다', async () => {
     setup({
       payableAmount: 9000,
@@ -113,7 +165,9 @@ describe('결제 화면 쿠폰', () => {
       return poll.promise;
     });
     vi.stubGlobal('fetch', fetch);
-    render(<Payment booking={booking} onDone={vi.fn()} onReset={vi.fn()} />);
+    render(
+      <Payment booking={booking} onRequested={vi.fn()} onReset={vi.fn()} />,
+    );
 
     await apply();
     await waitFor(
@@ -155,7 +209,9 @@ describe('결제 화면 쿠폰', () => {
         'fetch',
         vi.fn(() => pending.promise),
       );
-      render(<Payment booking={booking} onDone={vi.fn()} onReset={vi.fn()} />);
+      render(
+        <Payment booking={booking} onRequested={vi.fn()} onReset={vi.fn()} />,
+      );
       expect(
         screen.getByRole('status', { name: '쿠폰을 불러오는 중이에요' }),
       ).toBeInTheDocument();
@@ -171,7 +227,9 @@ describe('결제 화면 쿠폰', () => {
         .mockResolvedValueOnce(response({ code: 'X' }, 500))
         .mockResolvedValueOnce(response(coupons));
       vi.stubGlobal('fetch', fetch);
-      render(<Payment booking={booking} onDone={vi.fn()} onReset={vi.fn()} />);
+      render(
+        <Payment booking={booking} onRequested={vi.fn()} onReset={vi.fn()} />,
+      );
       expect(
         await screen.findByText('쿠폰을 불러오지 못했어요'),
       ).toBeInTheDocument();

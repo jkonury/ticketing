@@ -27,6 +27,8 @@ data class BookingSummaryView(
     val seatCount: Int,
     val totalAmount: BigDecimal,
     val createdAt: Instant,
+    val expiresAt: Instant,
+    val paymentRequestedAt: Instant?,
 )
 
 data class BookingPage(val items: List<BookingSummaryView>, val nextCursor: Long?)
@@ -45,6 +47,7 @@ data class BookingDetailView(
     val payableAmount: BigDecimal,
     val coupon: BookingCouponView?,
     val expiresAt: Instant,
+    val paymentRequestedAt: Instant?,
     val createdAt: Instant,
     val seats: List<BookingSeatResult>,
 )
