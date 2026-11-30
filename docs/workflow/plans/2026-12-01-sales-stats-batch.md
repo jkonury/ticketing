@@ -141,7 +141,7 @@ approved_at: 2026-12-01T01:21:00+09:00
 
 ### T4. Gateway 판매 통계 라우트
 
-- [ ] 완료
+- [x] 완료
 - Blocked by: 없음
 - 변경 범위와 제약: `GatewayRoutes`의 `settlement-api` 라우트 path에 `/api/v1/admin/sales-stats/**`를 더한다. 하위 경로가 있으므로 패턴으로 매칭하고, `core-api`보다 먼저 매칭되게 한다. rate limit과 인증 헤더 전달은 기존 정산 라우트와 같다.
 - 테스트 경계와 선례: 선례는 `GatewayRoutingTests`의 관리자 정산 라우트 테스트다. `/api/v1/admin/sales-stats/daily`와 `/api/v1/admin/sales-stats/performances` 요청이 쿼리와 인증 헤더를 유지한 채 settlement 스텁에 도달하고 core 스텁에는 가지 않는지 확인한다.
