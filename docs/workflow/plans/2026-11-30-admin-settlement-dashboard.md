@@ -72,7 +72,7 @@ approved_at: 2026-11-30T18:56:06+09:00
 
 ### T2. Gateway 관리자 정산 라우트
 
-- [ ] 완료
+- [x] 완료
 - Blocked by: 없음
 - 변경 범위와 제약: `GatewayRoutes`의 `settlement-api` 라우트 path에 `/api/v1/admin/settlements`를 더한다. 이 경로가 `core-api`보다 먼저 매칭되어야 한다. 기본 rate limit과 `Authorization` 전달은 기존 정산 라우트와 같다. 권한은 settlement 앱이 검사한다.
 - 테스트 경계와 선례: `GatewayRoutingTests`의 "정산 조회는 쿼리와 인증 헤더를 포함해 settlement 앱에 전달한다" 테스트를 선례로 삼는다. 관리자 정산 요청이 쿼리와 인증 헤더를 유지한 채 settlement 스텁에 도달하고 core 스텁에는 가지 않는지 확인한다.

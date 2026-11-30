@@ -71,7 +71,7 @@ class GatewayRoutes {
                 path("/api/v1/payments/**", "/api/v1/admin/payments").filters { filters -> filters.filter(rateLimitFilter) }
             }
             route(id = "settlement-api", order = SERVICE_ROUTE_ORDER, uri = properties.settlementUri) {
-                path("/api/v1/settlements").filters { filters -> filters.filter(rateLimitFilter) }
+                path("/api/v1/settlements", "/api/v1/admin/settlements").filters { filters -> filters.filter(rateLimitFilter) }
             }
             route(id = "realtime-streams", order = -1, uri = properties.realtimeUri) {
                 path("/api/v1/streams/**").filters { filters -> filters.filter(sseTicketFilter) }

@@ -147,6 +147,21 @@ class GatewayRoutingTests(
     }
 
     @Test
+    fun `관리자 정산 조회는 쿼리와 인증 헤더를 포함해 settlement 앱에 전달한다`() {
+        val jwt = token()
+        val query = "from=2026-11-01&to=2026-11-30&organizerId=17"
+
+        client.get().uri("/api/v1/admin/settlements?$query").headers { it.setBearerAuth(jwt) }.exchange().expectStatus().isOk
+
+        val forwarded = settlement.requests.single()
+        assertThat(forwarded.path).isEqualTo("api/v1/admin/settlements")
+        assertThat(forwarded.query).isEqualTo(query)
+        assertThat(forwarded.headers.getFirst(HttpHeaders.AUTHORIZATION)).isEqualTo("Bearer $jwt")
+        assertThat(forwarded.headers.getFirst("X-Member-Id")).isNull()
+        assertThat(core.requests).isEmpty()
+    }
+
+    @Test
     fun `예매 결제 요청은 코어에 전달한다`() {
         client.post().uri("/api/v1/bookings/1/payments").headers { it.setBearerAuth(token()) }.exchange().expectStatus().isOk
 
