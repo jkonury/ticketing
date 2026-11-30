@@ -60,6 +60,7 @@ const schedule = {
   id: 1,
   performanceTitle: '공연',
   startsAt: '2027-01-01T10:00:00Z',
+  performance: { id: 1, venueName: '오픈 스테이지' },
 };
 function response(data: unknown, status = 200) {
   return { ok: status < 400, status, json: async () => data };
@@ -92,7 +93,7 @@ describe('예매 흐름', () => {
   });
   async function openSeats(layout = seats) {
     render(<BookingFlow schedule={schedule} seats={layout} />);
-    await screen.findByText('좌석 선택');
+    await screen.findByRole('heading', { name: '좌석 선택' });
     act(() =>
       stream.handlers.snapshot(
         {
@@ -105,11 +106,32 @@ describe('예매 흐름', () => {
       ),
     );
   }
-  it('바로 입장하면 대기열을 표시하지 않는다', async () => {
+  it('대기열이 적용되지 않아도 완료로 표시하고 좌석 선택을 현재 단계로 알린다', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      response({ status: 'NOT_REQUIRED' }) as Response,
+    );
     render(<BookingFlow schedule={schedule} seats={seats} />);
-    expect(screen.queryByText('대기열')).not.toBeInTheDocument();
-    await screen.findByText('좌석 선택');
-    expect(screen.queryByText('대기열')).not.toBeInTheDocument();
+
+    const progress = within(
+      screen.getByRole('list', { name: '예매 진행 단계' }),
+    );
+    const steps = progress.getAllByRole('listitem');
+    expect(steps.map((step) => step.textContent)).toEqual([
+      '대기열',
+      '좌석 선택',
+      '결제',
+      '예매 완료',
+    ]);
+    expect(steps[0]).toHaveAttribute('aria-current', 'step');
+    expect(screen.getByRole('heading', { name: '공연' })).toBeVisible();
+    expect(screen.getByText('2027. 1. 1. 오후 7:00')).toBeVisible();
+    expect(screen.getByText('오픈 스테이지')).toBeVisible();
+
+    await screen.findByRole('heading', { name: '좌석 선택' });
+    expect(screen.queryByRole('heading', { name: '대기열' })).toBeNull();
+    expect(steps[0]).toHaveTextContent('대기열 완료');
+    expect(steps[0]).not.toHaveAttribute('aria-current');
+    expect(steps[1]).toHaveAttribute('aria-current', 'step');
   });
   it('Strict Mode에서 화면을 열 때는 대기열을 유지하고 실제로 떠날 때 이탈한다', async () => {
     const { unmount } = render(
@@ -117,7 +139,7 @@ describe('예매 흐름', () => {
         <BookingFlow schedule={schedule} seats={seats} />
       </StrictMode>,
     );
-    await screen.findByText('좌석 선택');
+    await screen.findByRole('heading', { name: '좌석 선택' });
     const leave = ['/api/queues/1/entries/me', { method: 'DELETE' }];
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(fetch).not.toHaveBeenCalledWith(...leave);
@@ -155,7 +177,7 @@ describe('예매 흐름', () => {
     ]);
     const firstSeat = { name: /A구역 3열 1번.*선택 가능/ };
     fireEvent.click(screen.getByRole('button', firstSeat));
-    fireEvent.click(screen.getByRole('tab', { name: 'B구역' }));
+    fireEvent.click(screen.getByRole('tab', { name: /^B구역/ }));
     fireEvent.click(
       screen.getByRole('button', { name: /B구역 3열 1번.*선택 가능/ }),
     );
@@ -168,11 +190,10 @@ describe('예매 흐름', () => {
     expect(summary.getByText('B구역 3열 1번')).toBeVisible();
     expect(summary.getByText('30,000원')).toBeVisible();
     fireEvent.click(summary.getByRole('button', { name: '닫기' }));
-    fireEvent.click(screen.getByRole('tab', { name: 'A구역' }));
-    expect(screen.getByRole('button', firstSeat)).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    fireEvent.click(screen.getByRole('tab', { name: /^A구역/ }));
+    expect(
+      screen.getByRole('button', { name: /A구역 3열 1번.*내 선택/ }),
+    ).toHaveAttribute('aria-pressed', 'true');
   });
   it('예매를 생성하면 결제 경로로 이동한다', async () => {
     vi.mocked(fetch).mockImplementation((path) => {

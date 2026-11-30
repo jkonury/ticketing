@@ -7,7 +7,6 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { InlineError, LoadingState } from '@/components/ui/feedback';
-import { formatSeoul } from '@/lib/datetime';
 import { useEventStream } from '@/features/stream/use-event-stream';
 import {
   admissionSchema,
@@ -34,13 +33,9 @@ const ANNOUNCE_INTERVAL_MS = 10_000;
 
 export function Queue({
   scheduleId,
-  title,
-  startsAt,
   onAdmitted,
 }: {
   scheduleId: number;
-  title?: string;
-  startsAt?: string;
   onAdmitted: (admission: Admission | null) => void;
 }) {
   const [waiting, setWaiting] = useState(false);
@@ -169,13 +164,6 @@ export function Queue({
               {connected ? '연결됨' : '다시 연결 중'}
             </Badge>
           </div>
-          {(title || startsAt) && (
-            <p className="text-caption text-fg-muted">
-              {title}
-              {title && startsAt ? ' · ' : ''}
-              {startsAt ? formatSeoul(startsAt) : ''}
-            </p>
-          )}
           {position === null ? (
             <LoadingState label="순번을 확인하고 있어요." className="py-4" />
           ) : (

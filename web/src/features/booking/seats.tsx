@@ -83,7 +83,11 @@ export function Seats({
         setNotice('다른 사용자가 선택한 좌석을 제외했습니다.');
         key.current = crypto.randomUUID();
       }
-      setSelected((current) => current.filter((id) => !unavailable.has(id)));
+      setSelected((current) =>
+        current.some((id) => unavailable.has(id))
+          ? current.filter((id) => !unavailable.has(id))
+          : current,
+      );
     },
     [selected],
   );
@@ -177,19 +181,22 @@ export function Seats({
   const selectionCount = selected.length ? `${selected.length}석` : '선택 없음';
   const total = chosen.reduce((sum, seat) => sum + seat.price, 0);
   const byGrade = [...Map.groupBy(chosen, (seat) => seat.grade)];
-  function toggle(seat: Seat) {
-    const isSelected = selected.includes(seat.seatId);
-    if (!isSelected && selected.length >= 4) {
-      setNotice(bookingError('TOO_MANY_SEATS'));
-      return;
-    }
-    setSelected(
-      isSelected
-        ? selected.filter((id) => id !== seat.seatId)
-        : [...selected, seat.seatId],
-    );
-    key.current = crypto.randomUUID();
-  }
+  const toggle = useCallback(
+    (seat: Seat) => {
+      const isSelected = selected.includes(seat.seatId);
+      if (!isSelected && selected.length >= 4) {
+        setNotice(bookingError('TOO_MANY_SEATS'));
+        return;
+      }
+      setSelected(
+        isSelected
+          ? selected.filter((id) => id !== seat.seatId)
+          : [...selected, seat.seatId],
+      );
+      key.current = crypto.randomUUID();
+    },
+    [selected],
+  );
   return (
     <div
       ref={clearFlashTimersRef}

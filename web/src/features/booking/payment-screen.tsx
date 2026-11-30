@@ -11,6 +11,7 @@ import { canResumePayment } from '@/lib/payment-resume';
 import type { Booking, Schedule } from './booking-shared';
 import type { AmountView } from './coupon-shared';
 import { BookingDone } from './booking-done';
+import { BookingProgress } from './booking-progress';
 import { Payment } from './payment';
 import { PaymentProcessing, type PaymentResult } from './payment-processing';
 
@@ -56,6 +57,7 @@ export function PaymentScreen({
         title={schedule.performanceTitle}
         description={formatSeoul(schedule.startsAt)}
       />
+      <BookingProgress current="payment" className="mb-6" />
       {processing ? (
         <PaymentProcessing bookingId={booking.bookingId} onResult={setResult} />
       ) : canResumePayment({ ...booking, status }, booking.serverTime) ? (

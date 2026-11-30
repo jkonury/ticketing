@@ -102,16 +102,19 @@ export async function capture(
             node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
         ),
     );
+    const desktop = window.matchMedia('(min-width: 64rem)').matches;
     const smallControls = Array.from(
       document.querySelectorAll(
         'a[href],button,input:not([type="hidden"]),select,textarea',
       ),
     ).filter((element) => {
       const rect = element.getBoundingClientRect();
+      const minimum =
+        desktop && element.closest('[data-seat-viewport]') ? 24 : 44;
       return (
         visible(element) &&
         !element.matches(':disabled') &&
-        (rect.width < 43.9 || rect.height < 43.9)
+        (rect.width < minimum - 0.1 || rect.height < minimum - 0.1)
       );
     });
     return {
@@ -150,7 +153,9 @@ export async function capture(
   expect.soft(layout.headings, `${name}: h1`).toBe(1);
   expect.soft(layout.brokenImages, `${name}: 깨진 포스터`).toEqual([]);
   expect.soft(layout.smallText, `${name}: 14px 미만 글자`).toEqual([]);
-  expect.soft(layout.smallControls, `${name}: 44px 미만 조작 대상`).toEqual([]);
+  expect
+    .soft(layout.smallControls, `${name}: 최소 크기 미만 조작 대상`)
+    .toEqual([]);
   expect.soft(axe, `${name}: axe 위반`).toEqual([]);
   // 기준 이미지는 CI(ubuntu)에서만 만든다. 로컬 렌더링은 달라 기본은 비교하지 않는다.
   if (

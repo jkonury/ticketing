@@ -34,11 +34,10 @@
   --color-disabled: #e7e9ef;
   --color-on-disabled: #6b7385;
 
-  --color-seat-available: #ffffff;
   --color-seat-held: #e7e9ef;
   --color-seat-held-stripe: #c4cad6;
-  --color-seat-sold: #cbd0da;
-  --color-on-seat-sold: #6b7385;
+  --color-seat-sold: #4b5563;
+  --color-on-seat-sold: #ffffff;
 
   /* 선택 가능 좌석의 등급 색. 브랜드·경고·오류 계열은 상태에 남긴다. */
   --color-seat-grade-1: #bae6fd;

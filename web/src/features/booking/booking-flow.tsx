@@ -10,6 +10,7 @@ import {
   type Schedule,
   type Seat,
 } from './booking-shared';
+import { BookingProgress } from './booking-progress';
 import { Queue } from './queue';
 import { Seats } from './seats';
 
@@ -62,7 +63,26 @@ export function BookingFlow({
     >
       <PageHeader
         title={schedule.performanceTitle}
-        description={formatSeoul(schedule.startsAt)}
+        description={
+          <>
+            <time dateTime={schedule.startsAt}>
+              {formatSeoul(schedule.startsAt)}
+            </time>
+            {schedule.performance?.venueName && (
+              <>
+                {' '}
+                ·{' '}
+                <span className="wrap-anywhere">
+                  {schedule.performance.venueName}
+                </span>
+              </>
+            )}
+          </>
+        }
+      />
+      <BookingProgress
+        current={admission === undefined ? 'queue' : 'seats'}
+        className="mb-6"
       />
       {admission !== undefined ? (
         <Seats
@@ -76,8 +96,6 @@ export function BookingFlow({
         <Queue
           key={queueVersion}
           scheduleId={schedule.id}
-          title={schedule.performanceTitle}
-          startsAt={schedule.startsAt}
           onAdmitted={setAdmission}
         />
       )}

@@ -44,6 +44,15 @@ async function openSeats(page: Page) {
     }
   }
   expect(ready, '선택 가능한 VIP석 2개').toBe(true);
+  await expect(
+    page.getByRole('heading', { name: '라스트 발레 나이트' }),
+  ).toBeVisible();
+  await expect(page.getByText('새봄 콘서트홀', { exact: true })).toBeVisible();
+  await expect(
+    page
+      .getByRole('list', { name: '예매 진행 단계' })
+      .locator('[aria-current="step"]'),
+  ).toHaveText('좌석 선택');
   return availableSeats;
 }
 
@@ -66,14 +75,19 @@ test('관람객 화면과 예매 흐름', async ({ browser }, testInfo) => {
     }
 
     const availableSeats = await openSeats(page);
-    await availableSeats.nth(0).click();
-    await availableSeats.nth(1).click();
+    await availableSeats.first().click();
+    await expect(page.locator('[aria-pressed="true"]')).toHaveCount(1);
+    await availableSeats.first().click();
     await expect(page.locator('[aria-pressed="true"]')).toHaveCount(2);
 
     await page.getByRole('button', { name: '예매하기' }).click();
     await expect(
       page.getByRole('heading', { name: '결제', exact: true }),
     ).toBeVisible();
+    const currentStep = page
+      .getByRole('list', { name: '예매 진행 단계' })
+      .locator('[aria-current="step"]');
+    await expect(currentStep).toHaveText('결제');
     // 쿠폰 패널은 마운트 후 목록을 불러오고, 불러오기 전에도 "없습니다"를 보여 준다.
     // 시드 관람객은 미사용 쿠폰이 있으므로 선택 상자가 뜰 때까지 기다린다.
     await expect(page.getByRole('button', { name: '쿠폰 적용' })).toBeVisible();
@@ -94,6 +108,7 @@ test('관람객 화면과 예매 흐름', async ({ browser }, testInfo) => {
     await expect(page.getByRole('heading', { name: '예매 완료' })).toBeVisible({
       timeout: 45_000,
     });
+    await expect(currentStep).toHaveText('예매 완료');
     await capture(page, testInfo, '14-booking-done');
     const bookingId = await page
       .getByText('예매 번호', { exact: true })
@@ -145,8 +160,8 @@ test('좌석 구역 탭', async ({ browser }, testInfo) => {
     await availableSeats.first().click();
 
     const tabs = page.getByRole('tablist', { name: '좌석 구역' });
-    const firstTab = tabs.getByRole('tab', { name: '1층 A구역' });
-    const secondTab = tabs.getByRole('tab', { name: '1층 B구역' });
+    const firstTab = tabs.getByRole('tab', { name: /^1층 A구역 선택 가능/ });
+    const secondTab = tabs.getByRole('tab', { name: /^1층 B구역 선택 가능/ });
     await firstTab.focus();
     await firstTab.press('ArrowRight');
     await expect(secondTab).toBeFocused();
@@ -161,9 +176,29 @@ test('좌석 구역 탭', async ({ browser }, testInfo) => {
 
     const viewport = panel.locator('[data-seat-viewport]');
     const rowNumber = viewport.getByText('1열', { exact: true });
+    const firstSeat = panel.getByRole('button', {
+      name: /^1층 B구역 1열 1번,/,
+    });
+    const secondSeat = panel.getByRole('button', {
+      name: /^1층 B구역 1열 2번,/,
+    });
+    const firstBox = await firstSeat.boundingBox();
+    const secondBox = await secondSeat.boundingBox();
+    if (!firstBox || !secondBox)
+      throw new Error('좌석 크기를 측정할 수 없어요.');
+    const seatSize = testInfo.project.use.isMobile ? 44 : 28;
+    expect(firstBox.width).toBe(seatSize);
+    expect(firstBox.height).toBe(seatSize);
+    expect(secondBox.x - firstBox.x - firstBox.width).toBe(4);
     if (testInfo.project.use.isMobile) {
       await expect(panel.getByText('좌우로 밀어 보세요.')).toBeVisible();
       await expect(viewport).toHaveAttribute('data-more-seats', 'true');
+    } else {
+      expect(
+        await viewport.evaluate(
+          (element) => element.scrollWidth - element.clientWidth,
+        ),
+      ).toBe(0);
     }
     await page.keyboard.press('End');
     await expect(
@@ -178,11 +213,10 @@ test('좌석 구역 탭', async ({ browser }, testInfo) => {
 
     await firstTab.click();
     await expect(panels).toHaveCount(1);
-    await expect(availableSeats.first()).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    await availableSeats.nth(1).click();
+    await expect(
+      panels.getByRole('button', { name: /내 선택$/, pressed: true }),
+    ).toBeVisible();
+    await availableSeats.first().click();
     await expect(page.locator('[aria-pressed="true"]')).toHaveCount(2);
 
     // 문서 전체를 캡처할 때 sticky 머리글과 요약 바를 초기 위치에 둔다.
