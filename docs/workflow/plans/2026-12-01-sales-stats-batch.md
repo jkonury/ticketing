@@ -237,7 +237,7 @@ approved_at: 2026-12-01T01:21:00+09:00
 
 ### T8. 문서와 로드맵
 
-- [ ] 완료
+- [x] 완료
 - Blocked by: T2, T3, T4, T5, T7
 - 변경 범위와 제약:
   - [Batch](../../architecture/batch.md)

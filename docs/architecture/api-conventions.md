@@ -8,7 +8,7 @@
 ```
 브라우저 ─▶ Next.js BFF ─▶ Gateway(18000) ─▶ 코어(18080)
                                           └─▶ payment(18085)   (/api/v1/payments/**, /api/v1/admin/payments)
-                                          └─▶ settlement(18086) (/api/v1/settlements, /api/v1/admin/settlements)
+                                          └─▶ settlement(18086) (/api/v1/settlements, /api/v1/admin/settlements, /api/v1/admin/sales-stats/**)
 브라우저 ─(SSE, 단기 티켓)─▶ Gateway(18000) ─▶ realtime(18081)
 ```
 
@@ -24,14 +24,14 @@
 | `/api/v1/streams/**` | realtime | SSE 티켓 소비, rate limit |
 | `/api/v1/payments/**` | payment | rate limit. `/api/v1/payments/webhooks` 하위는 라우팅 전에 404로 막는다(웹훅은 fake-pg가 payment 앱을 직접 호출) |
 | `/api/v1/admin/payments` | payment | rate limit. payment 앱에서 JWT 검증 후 ADMIN만 조회할 수 있다 |
-| `/api/v1/settlements`, `/api/v1/admin/settlements` | settlement | 기본 rate limit, `Authorization`을 정산 앱에 전달 |
+| `/api/v1/settlements`, `/api/v1/admin/settlements`, `/api/v1/admin/sales-stats/**` | settlement | 기본 rate limit, `Authorization`을 정산 앱에 전달 |
 | `POST /api/v1/bookings` | 코어 | JWT 필수, rate limit, 대기열 적용 기간 또는 입장 토큰 확인 |
 | `POST /api/v1/coupons/*/claims` | 코어 | 전용 rate limit 버킷(`coupon-claim`, 보충 1·버스트 3. 회원당 1회 시나리오라 429는 검증하지 못한 임시값 확정, [coupon-drop.md](../performance/m5.5/coupon-drop.md)) |
 | `/api/v1/**` 그 외 | 코어 | rate limit |
 
 `payment-api` 라우트는 `core-api`보다 먼저 매칭하며, 대상 주소는 `ticketing.gateway.payment-uri`(환경 변수 `PAYMENT_URI`, 기본 `http://localhost:18085`)다. 필터는 `core-api`와 같이 rate limit(`default`)만 건다. JWT는 payment 앱이 검증한다.
 
-`settlement-api`도 `core-api`보다 먼저 매칭한다. 대상은 `ticketing.gateway.settlement-uri`(환경 변수 `SETTLEMENT_URI`, 기본 `http://localhost:18086`)다. `GET /api/v1/settlements?from=YYYY-MM-DD&to=YYYY-MM-DD`는 `ORGANIZER` JWT의 회원 ID로 해당 주최자의 정산만 조회한다. `GET /api/v1/admin/settlements`는 `ADMIN` 권한으로 전체 정산을 조회한다. 응답 계약은 [정산 OpenAPI](../api/openapi/settlement.json)에 있다.
+`settlement-api`도 `core-api`보다 먼저 매칭한다. 대상은 `ticketing.gateway.settlement-uri`(환경 변수 `SETTLEMENT_URI`, 기본 `http://localhost:18086`)다. `GET /api/v1/settlements?from=YYYY-MM-DD&to=YYYY-MM-DD`는 `ORGANIZER` JWT의 회원 ID로 해당 주최자의 정산만 조회한다. `GET /api/v1/admin/settlements`는 `ADMIN` 권한으로 전체 정산을 조회한다. `/api/v1/admin/sales-stats/**`는 `ADMIN` 권한으로 일별 판매 추이와 공연 순위를 조회한다. 응답 계약은 [정산 OpenAPI](../api/openapi/settlement.json)에 있다.
 
 #### 경로 검증
 
@@ -115,6 +115,7 @@
 | 400 | `TOO_MANY_SEATS`, `NO_SEATS`, `DUPLICATE_SEAT` | 좌석 수·중복 규칙 위반(1회 최대 4매) |
 | 400 | `DUPLICATE_VENUE_SEAT`, `DUPLICATE_PRICE_GRADE`, `PRICE_MISSING_FOR_GRADE` | 공연·회차 등록 입력 오류 |
 | 400 | `INVALID_PAYMENT_WEBHOOK` | 웹훅 입력 오류 |
+| 400 | `INVALID_SALES_STATS_PERIOD` | 판매 통계 날짜 누락·형식·범위 오류(양쪽 날짜 포함 최대 92일) |
 | 400 | `INVALID_SETTLEMENT_PERIOD`, `INVALID_SETTLEMENT_CURSOR` | 조회 날짜 누락·형식·범위 오류 또는 관리자 정산 커서 형식 오류 |
 | 401 | `UNAUTHORIZED` | 토큰 없음·검증 실패(Gateway) |
 | 401 | `INVALID_CREDENTIALS`, `INVALID_REFRESH_TOKEN` | 로그인·갱신 실패 |
@@ -197,7 +198,7 @@
 | `GET /api/v1/admin/members/summary` | ADMIN | 회원의 현재 상태별 건수(`ACTIVE`·`SUSPENDED`) |
 | `PUT /api/v1/admin/members/{id}/suspension` | ADMIN | 회원 이용 정지 |
 | `DELETE /api/v1/admin/members/{id}/suspension` | ADMIN | 회원 이용 정지 해제 |
-| `GET /api/v1/admin/performances` | ADMIN | 공연 목록. 커서와 `organizerId`, `title`, `status`(`ACTIVE`·`SUSPENDED`·`CANCELLED`) 필터 |
+| `GET /api/v1/admin/performances` | ADMIN | 공연 목록. 커서와 `organizerId`, `title`, `status`(`ACTIVE`·`SUSPENDED`·`CANCELLED`) 필터. `ids`는 반복 쿼리 파라미터로 최대 50개를 받고 다른 필터와 함께 적용 |
 | `GET /api/v1/admin/performances/summary` | ADMIN | 공연의 현재 상태별 건수(`ACTIVE`·`SUSPENDED`·`CANCELLED`) |
 | `PUT /api/v1/admin/performances/{id}/suspension` | ADMIN | 공연 판매 중지 |
 | `DELETE /api/v1/admin/performances/{id}/suspension` | ADMIN | 공연 판매 재개 |
@@ -208,6 +209,8 @@
 | `POST /api/v1/admin/bookings/{id}/cancellation` | ADMIN | `PENDING`·`CONFIRMED` 예매 강제 취소. `EXPIRED`·`CANCELLED`는 409 `INVALID_BOOKING_STATE` |
 | `GET /api/v1/admin/payments?bookingId=` | ADMIN | 해당 예매에 연결된 결제 0건 또는 1건을 배열로 반환(payment 앱, Gateway 경유) |
 | `GET /api/v1/admin/settlements` | ADMIN | `from`·`to` 필수, 양쪽 날짜 포함 최대 31일. 선택 필터 `organizerId`·`performanceId`, 커서, `size`(기본 50, 최대 100). 일별 행과 필터 전체 합계 반환(settlement 앱, Gateway 경유) |
+| `GET /api/v1/admin/sales-stats/daily` | ADMIN | `from`·`to` 필수, KST 날짜 포함 최대 92일. 전일까지 집계하며 비어 있는 날짜는 0으로 채운다. `performanceId`를 주면 해당 공연의 일별·회차별 합계를 반환 |
+| `GET /api/v1/admin/sales-stats/performances` | ADMIN | 같은 기간 규칙을 적용하고 공연별 합계를 순판매액 내림차순, 동점은 공연 ID 오름차순으로 반환. `limit`은 기본 10, 최대 50 |
 | `PUT /api/v1/admin/members/{id}/role` | ADMIN | 역할 변경(ADR 0034) |
 | `GET /api/v1/admin/audit-logs` | ADMIN | 감사 로그 조회 |
 | `POST /api/v1/admin/coupons` | ADMIN | 쿠폰 정의 생성 |

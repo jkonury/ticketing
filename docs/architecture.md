@@ -97,7 +97,7 @@ settlement 앱, settlement-batch ──▶ settlement_db (같은 PostgreSQL 인�
 실시간 앱 ──▶ Redis (대기열, Streams 구독)   ※ PostgreSQL 접근 없음
 payment 앱 ──▶ 가짜 PG 서버 (결제 요청) / 가짜 PG ──▶ payment 앱 (웹훅, Gateway를 거치지 않는 직접 호출)
 브라우저·BFF ──▶ Gateway ──▶ payment 앱 (GET /api/v1/payments/**)
-브라우저·BFF ──▶ Gateway ──▶ settlement 앱 (GET /api/v1/settlements)
+브라우저·BFF ──▶ Gateway ──▶ settlement 앱 (/api/v1/settlements, /api/v1/admin/settlements, /api/v1/admin/sales-stats/**)
 ```
 
 ### 배포 단위
@@ -108,8 +108,8 @@ payment 앱 ──▶ 가짜 PG 서버 (결제 요청) / 가짜 PG ──▶ pay
 | `core-batch` | `io.github.ticketing` (core 코드 공유) | Spring Batch 실행 모듈. Kafka 발행 가능, 리스너 미기동. 추후 k8s CronJob |
 | `payment` | `io.github.ticketing` (패키지 `io.github.ticketing.payment`) | 결제 요청·환불·웹훅 처리·결제 조회. WebMVC + Virtual Thread, 포트 18085. 전용 DB `payment_db`와 자체 `event_publication`을 쓴다. 웹훅은 fake-pg가 직접 호출한다 |
 | `payment-batch` | `io.github.ticketing` (payment 코드 공유) | 결제 대사 Job(`paymentReconciliationJob`) 실행 모듈. 배치 메타데이터는 `payment_db`의 `batch` 스키마. 추후 k8s CronJob |
-| `settlement` | `io.github.ticketing.settlement` | 예매 확정·취소를 Kafka에서 수신하고 주최자 정산 조회를 제공한다. WebMVC + Virtual Thread, 포트 18086, 전용 DB `settlement_db` |
-| `settlement-batch` | `io.github.ticketing.settlement` (settlement 코드 공유) | 일별 정산 Job(`dailySettlementJob`) 실행 모듈. 결과와 새 배치 메타데이터는 `settlement_db`에 저장한다 |
+| `settlement` | `io.github.ticketing.settlement` | 예매 확정·취소를 Kafka에서 수신하고 주최자·관리자 정산 조회와 관리자 판매 통계 조회를 제공한다. WebMVC + Virtual Thread, 포트 18086, 전용 DB `settlement_db` |
+| `settlement-batch` | `io.github.ticketing.settlement` (settlement 코드 공유) | 일별 정산(`dailySettlementJob`)과 판매 통계(`dailySalesStatsJob`)를 실행한다. 결과와 새 배치 메타데이터는 `settlement_db`에 저장한다 |
 | `realtime` | `io.github.ticketing.realtime` | 대기열, SSE push. 상태 없음(Redis만 사용) |
 | `gateway` | `io.github.ticketing.gateway` | 라우팅, JWT·입장 토큰·SSE 티켓 검증, rate limit |
 | `fake-pg` | `io.github.ticketing.fakepg` | 지연·실패·중복 웹훅을 재현하는 가짜 PG |
@@ -249,7 +249,7 @@ web 전 화면의 편집형 디자인, 모션 및 접근성 기준은 [ADR 0057]
 
 ## 9. Batch
 
-`dailySettlementJob`은 `settlement-batch`, `paymentReconciliationJob`은 `payment-batch`가 실행한다. `core-batch`는 미결제 예매 만료, 좌석 스냅샷 보정, 쿠폰 예약 해제와 쿠폰 재고 보정을 실행한다. [Batch 파라미터와 규칙](./architecture/batch.md)
+`dailySettlementJob`과 `dailySalesStatsJob`은 `settlement-batch`, `paymentReconciliationJob`은 `payment-batch`가 실행한다. `core-batch`는 미결제 예매 만료, 좌석 스냅샷 보정, 쿠폰 예약 해제와 쿠폰 재고 보정을 실행한다. [Batch 파라미터와 규칙](./architecture/batch.md)
 
 ## 10. 외부 연동
 

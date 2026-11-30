@@ -283,6 +283,7 @@ Job은 업무별 배치 앱에서 하나씩 실행한다. 규칙과 파라미터
 | Job | 파라미터 | 언제 |
 |---|---|---|
 | `dailySettlementJob` | `targetDate`, `run.id` | 일별 정산(`settlement-batch`, `settlement_db`) |
+| `dailySalesStatsJob` | `targetDate`, `run.id` | 일별 회차 판매 통계(`settlement-batch`, `settlement_db`) |
 | `expirePendingBookingsJob` | `run.id` | 미결제 예매 만료 처리 |
 | `reconcileSeatSnapshotJob` | `run.id` | 좌석 스냅샷 보정 |
 | `releaseStaleCouponReservationsJob` | `run.id` | 기한 지난 RESERVED 쿠폰 복원 |
@@ -290,6 +291,7 @@ Job은 업무별 배치 앱에서 하나씩 실행한다. 규칙과 파라미터
 
 ```bash
 ./gradlew :settlement-batch:bootRun --args='--spring.batch.job.name=dailySettlementJob targetDate=2026-11-10,java.time.LocalDate run.id=1,java.lang.Long'
+./gradlew :settlement-batch:bootRun --args='--spring.batch.job.name=dailySalesStatsJob targetDate=2026-11-10,java.time.LocalDate run.id=1,java.lang.Long'
 ```
 
 - 완료된 같은 날짜를 다시 계산하려면 `run.id`를 새 값으로 바꾼다. 결과는 upsert 또는 날짜 단위 재적재라서 같다.
@@ -633,7 +635,7 @@ echo "$TARGET_DB"                            # 이후 모든 단계가 이 DB를
 
 - 쓰기 재개 전에는 새 정산 앱과 배치를 정지하고, 보관한 core 및 core-batch와 이전 Gateway 라우트를 복구한다. core DB의 세 테이블과 배치 이력으로 기존 조회와 쓰기를 다시 연다. 새 전환 시도는 이전 도구에서 원본과 대조를 통과하는 대상에서만 이어간다. 앞선 시도 후 core에 쓰기가 재개되어 대상과 달라졌다면 대상 백업을 확보하고 별도의 새 대상 DB를 준비한다.
 - 쓰기 재개 후에는 `settlement_db`가 기준이다. 해당 DB를 보존하거나 백업에서 복원하고 Kafka 수신 상태를 대조한다. 옛 core 사본으로 돌아가면 이후 이벤트와 집계가 빠진다.
-- 매일 정산 배치 전에 예매 확정·취소의 미완료 발행, 두 소스 토픽의 그룹 lag, 미처리 DLT를 점검한다. 늦게 도착한 이벤트가 영향을 준 KST 확정일·환불일을 식별하고, 소비가 끝나면 날짜별로 새 `run.id`를 붙여 `dailySettlementJob`을 재계산한다. 실패한 실행의 재시작에는 기존 파라미터를 사용한다. [배치 실행과 파라미터](./architecture/batch.md)
+- 매일 정산·판매 통계 배치 전에 예매 확정·취소의 미완료 발행, 두 소스 토픽의 그룹 lag, 미처리 DLT를 점검한다. 늦게 도착한 이벤트가 영향을 준 KST 확정일·환불일을 식별하고, 소비가 끝나면 같은 `targetDate`와 각 Job의 새 `run.id`로 `dailySettlementJob`과 `dailySalesStatsJob`을 모두 재실행한다. 실패한 실행의 재시작에는 기존 파라미터를 사용한다. [배치 실행과 파라미터](./architecture/batch.md)
 
 ## 11. 관리자 기능 운영
 
