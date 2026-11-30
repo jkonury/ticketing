@@ -5,25 +5,31 @@
 
 ## 6.1 대기열과 입장
 
-1. 사용자가 예매 페이지 진입 시 실시간 앱의 대기열(Sorted Set)에 등록된다.
-2. 실시간 앱이 순번을 SSE로 push한다.
-3. 차례가 되면 **짧은 수명의 입장 토큰**을 발급한다.
-4. Gateway가 예매 API 요청에서 입장 토큰을 검증한다. 코어는 관여하지 않는다.
+플랫폼 관리자가 회차마다 지정한 대기열 적용 기간은 시작을 포함하고 종료를 제외한다(`[startsAt, endsAt)`). 기간은 realtime이 Redis에 저장한다. [ADR 0058](../adr/0058-schedule-queue-window.md)
 
-Gateway 규칙 ([ADR 0020](../adr/0020-gateway-verification-contracts.md)):
+1. 예매 페이지가 열리면 realtime에 대기열 등록을 요청한다. 정책이 없거나 기간 밖에 진입한 신규 사용자는 `NOT_REQUIRED`를 받고 좌석 선택으로 이동한다.
+2. 대기 중이면 realtime이 순번을 SSE로 보낸다. 차례가 되면 짧은 수명의 입장 토큰을 발급한다.
+3. 기간이 끝나거나 해제돼도 기존 대기자는 순서대로 입장한다.
+4. 입장 토큰과 적용 기간은 Gateway가 확인한다. 코어는 대기열을 모른다.
 
-- `/api/v1/queues/**`와 `/api/v1/streams/**`는 각각 `realtime-queues`, `realtime-streams` 라우트로 realtime에 전달한다. `POST /api/v1/bookings`는 `core-bookings-create`, `POST /api/v1/coupons/*/claims`는 `core-coupon-claims`(로그인 필수, 입장 토큰 없음), 그 밖의 `/api/v1/**`는 `core-api` 라우트로 core에 전달한다.
-- 입장 토큰은 `POST /api/v1/bookings`에만 적용하고, 검증된 회원과 요청 본문의 회차를 대조한다. 토큰이 없으면 403 `ADMISSION_TOKEN_REQUIRED`, 무효·만료·불일치면 403 `ADMISSION_TOKEN_INVALID`로 응답하며 클라이언트는 두 코드에 대기열로 돌려보낸다.
+Gateway 규칙은 [ADR 0020](../adr/0020-gateway-verification-contracts.md)을 따른다.
+
+- `/api/v1/queues/**`, `/api/v1/admin/queues/**`, `/api/v1/streams/**`는 각각 `realtime-queues`, `realtime-admin-queues`, `realtime-streams` 라우트로 realtime에 전달한다. 두 대기열 라우트는 JWT가 필요하며 검증한 회원 ID와 역할을 `X-Member-Id`, `X-Member-Role`로 전달한다.
+- `POST /api/v1/bookings`와 `POST /api/v1/coupons/*/claims`는 각각 `core-bookings-create`와 `core-coupon-claims` 라우트를 사용한다. 두 경로에 로그인이 필요하며 쿠폰 받기에는 입장 토큰을 요구하지 않는다. 전용 앱 라우트에 해당하지 않는 나머지 `/api/v1/**`는 `core-api`로 전달한다. [전체 라우팅](./api-conventions.md#gateway-라우팅)
+- 토큰 없는 예매 생성 요청은 본문의 회차로 적용 기간을 읽는다. 기간 안이면 403 `ADMISSION_TOKEN_REQUIRED`를 반환하고, 정책이 없거나 기간 밖이면 본문을 코어에 전달한다.
+- 토큰을 보낸 예매 생성 요청은 기간과 관계없이 검증된 회원과 본문의 회차를 토큰 기록과 대조한다. 무효·만료·불일치면 403 `ADMISSION_TOKEN_INVALID`를 반환한다. 예매 화면은 두 403 코드에서 대기열 등록으로 돌아간다.
+- 적용 기간 또는 토큰의 Redis 조회가 실패하면 503 `QUEUE_POLICY_UNAVAILABLE`를 반환한다.
 - 예매 생성 본문의 크기 상한은 `ticketing.gateway.booking-body-max-bytes`로 설정하며 기본값은 16KB다. 상한 초과나 잘못된 본문은 400 `INVALID_REQUEST_BODY`로 응답한다.
 - SSE 티켓은 `/api/v1/streams/**`에서 `?ticket=`으로 받아 한 번 소비한다. 검증 실패 시 401 `SSE_TICKET_INVALID`로 응답한다.
 - 스트림 CORS는 `/api/v1/streams/**`에만 설정된 web origin(기본 `http://localhost:13000`)과 GET을 허용하며 자격 증명은 허용하지 않는다.
-- rate limit은 `core-api`와 `realtime-queues`에 `default`(초당 보충 20, 버스트 40), 예매 생성에 `booking-create`(2, 5), 쿠폰 받기에 `coupon-claim`(1, 3. coupon-drop 측정에서 회원당 1회라 429를 검증하지 못한 임시값을 확정), 스트림에 `streams`(5, 10) 설정을 적용한다. 키는 검증된 회원의 `member:<id>` 또는 비회원의 `ip:<주소>`이며, 비회원 IP는 증명된 ingress가 전달한 단일 IP를 쓰고 검증할 수 없으면 실제 TCP 연결 주소를 쓴다([ADR 0046](../adr/0046-attested-client-ip.md)). 한도는 입장 토큰·SSE 티켓 검증 필터보다 먼저 적용한다(SSE는 티켓 조회 후 회원 키로 한도를 걸고, 통과하면 티켓을 소비하므로 429에서는 티켓이 남는다). 초과 시 429 `RATE_LIMITED`와 `X-RateLimit-*` 헤더를 반환한다. Redis 오류 시 Spring Cloud Gateway `RedisRateLimiter`의 기본 동작에 따라 요청을 허용한다.
+- rate limit은 `core-api`, `realtime-queues`, `realtime-admin-queues`에 `default`(초당 보충 20, 버스트 40), 예매 생성에 `booking-create`(2, 5), 쿠폰 받기에 `coupon-claim`(1, 3. coupon-drop 측정에서 회원당 1회라 429를 검증하지 못한 임시값을 확정), 스트림에 `streams`(5, 10) 설정을 적용한다. 키는 검증된 회원의 `member:<id>` 또는 비회원의 `ip:<주소>`이며, 비회원 IP는 증명된 ingress가 전달한 단일 IP를 쓰고 검증할 수 없으면 실제 TCP 연결 주소를 쓴다([ADR 0046](../adr/0046-attested-client-ip.md)). 한도는 대기열 적용 기간 판정과 입장 토큰·SSE 티켓 검증보다 먼저 적용한다(SSE는 티켓 조회 후 회원 키로 한도를 걸고, 통과하면 티켓을 소비하므로 429에서는 티켓이 남는다). 초과 시 429 `RATE_LIMITED`와 `X-RateLimit-*` 헤더를 반환한다. 한도 조회의 Redis 오류 시 Spring Cloud Gateway `RedisRateLimiter`가 다음 필터로 넘긴다.
 - 다운스트림 연결 풀은 elastic(무제한)이고, core 호스트에만 상한(`GATEWAY_CORE_POOL_MAX_CONNECTIONS`, 기본 100)을 둔다. realtime SSE는 장시간 연결이라 상한을 걸지 않는다. 상한은 core Tomcat accept 큐 넘침을 막기 위한 것으로, 초과 요청은 Gateway 안에서 대기하며(대기 수 무제한) `GATEWAY_CORE_POOL_ACQUIRE_TIMEOUT_MS`(기본 45000) 안에 연결을 얻지 못하면 실패한다.
 
 realtime 규칙 ([ADR 0021](../adr/0021-realtime-queue-and-sse-contracts.md)):
 
-- 대기열 API는 `POST /api/v1/queues/{scheduleId}/entries`(등록), `GET /api/v1/queues/{scheduleId}/entries/me`(상태 조회), `DELETE /api/v1/queues/{scheduleId}/entries/me`(이탈)다. 상태는 `WAITING` 또는 `ADMITTED`다.
-- 대기열 응답 필드는 `status`와 상태별 `position`(WAITING), `admissionToken`·`expiresAt`(ADMITTED)다.
+- 대기열 API는 `POST /api/v1/queues/{scheduleId}/entries`(등록), `GET /api/v1/queues/{scheduleId}/entries/me`(상태 조회), `DELETE /api/v1/queues/{scheduleId}/entries/me`(이탈)다. 등록 상태는 `WAITING`, `ADMITTED`, `NOT_REQUIRED`다. 상태 조회는 기존 항목만 반환한다.
+- 대기열 응답은 `status`와 상태별 `position`(`WAITING`), `admissionToken`·`expiresAt`(`ADMITTED`)를 담는다. `NOT_REQUIRED`는 순번과 토큰을 부여하지 않으며 대기열에 회원을 추가하지 않는다.
+- 관리 API는 `/api/v1/admin/queues/{scheduleId}/window`에서 `GET`(조회), `PUT`(설정·교체), `DELETE`(해제)를 받는다. realtime은 전달받은 역할이 `ADMIN`인지 확인한다. 기간이 없으면 `GET`은 404 `QUEUE_WINDOW_NOT_FOUND`를 반환하고, `DELETE`는 204를 반환한다.
 - 설정 접두사는 `ticketing.realtime.queue.*`이며 기본값은 `admission-interval=PT1S`, `admission-batch-size=50`, `admission-token-ttl=PT10M`, `presence-grace=PT30S`, `position-poll-interval=PT1S`, `heartbeat-interval=PT15S`, `seat-stream-buffer=1024`다. `admission-enabled`는 기본 활성화다.
 - 입장 스케줄러는 기본 1초 주기로 회차별 최대 50명을 입장시키며, 입장 토큰 TTL 기본값은 10분이다.
 - SSE heartbeat와 대기 상태 조회는 마지막 신호를 기록한다. 기본 30초 유예를 넘긴 대기자는 입장 직전에 제거한다.

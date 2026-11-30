@@ -28,7 +28,7 @@ class QueuePositionStreamTests(client: WebTestClient, redis: ReactiveStringRedis
     fun `순번 변화와 입장 이벤트를 보내고 종료한다`() = runTest {
         withContext(Dispatchers.Default) {
             val schedule = 301L
-            prepareSchedule(schedule)
+            prepareQueuedSchedule(schedule)
             enter(schedule, 1)
             enter(schedule, 2)
             coroutineScope {
@@ -55,7 +55,7 @@ class QueuePositionStreamTests(client: WebTestClient, redis: ReactiveStringRedis
     fun `heartbeat는 신호를 갱신하며 연결 취소는 대기열을 유지한다`() = runTest {
         withContext(Dispatchers.Default) {
             val schedule = 302L
-            prepareSchedule(schedule)
+            prepareQueuedSchedule(schedule)
             enter(schedule, 1)
             coroutineScope {
                 val events = stream(schedule, 1).asFlow().produceIn(this)
@@ -74,7 +74,7 @@ class QueuePositionStreamTests(client: WebTestClient, redis: ReactiveStringRedis
     fun `이탈하면 removed를 보내고 종료한다`() = runTest {
         withContext(Dispatchers.Default) {
             val schedule = 303L
-            prepareSchedule(schedule)
+            prepareQueuedSchedule(schedule)
             enter(schedule, 1)
             coroutineScope {
                 val events = stream(schedule, 1).asFlow().produceIn(this)
@@ -89,7 +89,7 @@ class QueuePositionStreamTests(client: WebTestClient, redis: ReactiveStringRedis
     @Test
     fun `등록하지 않은 회원과 헤더 누락 및 없는 회차는 HTTP 오류다`() = runTest {
         val schedule = 304L
-        prepareSchedule(schedule)
+        prepareQueuedSchedule(schedule)
         clientFor(1).get().uri("/api/v1/streams/queues/$schedule").exchange().expectStatus().isNotFound.expectBody()
             .jsonPath("$.code").isEqualTo("QUEUE_ENTRY_NOT_FOUND")
         client.get().uri("/api/v1/streams/queues/$schedule").exchange().expectStatus().isUnauthorized.expectBody()

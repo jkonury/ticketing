@@ -23,9 +23,37 @@ class AdmissionServiceTests(
     private val properties: QueueProperties,
 ) : RealtimeIntegrationTestSupport(client, redis) {
     @Test
+    fun `기간 종료 뒤 신규 등록을 생략하고 남은 대기자를 순서대로 입장시킨다`() = runTest {
+        val schedule = 7302L
+        prepareQueuedSchedule(schedule, startsAt = now.plusSeconds(1), endsAt = now.plusSeconds(2))
+        val path = path(schedule)
+
+        try {
+            clientFor(1).post().uri(path).exchange().expectStatus().isOk.expectBody().jsonPath("$.status").isEqualTo("NOT_REQUIRED")
+            clock.advance(Duration.ofSeconds(1))
+            clientFor(1).post().uri(path).exchange().expectStatus().isOk.expectBody()
+                .jsonPath("$.status").isEqualTo("WAITING").jsonPath("$.position").isEqualTo(1)
+            clientFor(2).post().uri(path).exchange().expectStatus().isOk.expectBody().jsonPath("$.position").isEqualTo(2)
+            clock.advance(Duration.ofSeconds(1))
+
+            clientFor(3).post().uri(path).exchange().expectStatus().isOk.expectBody().jsonPath("$.status").isEqualTo("NOT_REQUIRED")
+            clientFor(2).post().uri(path).exchange().expectStatus().isOk.expectBody()
+                .jsonPath("$.status").isEqualTo("WAITING").jsonPath("$.position").isEqualTo(2)
+
+            assertThat(service.admit(schedule)).isEqualTo(2)
+            for (member in 1L..2L) {
+                clientFor(member).post().uri(path).exchange().expectStatus().isOk.expectBody()
+                    .jsonPath("$.status").isEqualTo("ADMITTED").jsonPath("$.admissionToken").exists()
+            }
+        } finally {
+            clock.reset()
+        }
+    }
+
+    @Test
     fun `대기열에 없으면 입장 기록을 읽어 입장 토큰을 반환한다`() = runTest {
         val schedule = 206L
-        prepareSchedule(schedule)
+        prepareQueuedSchedule(schedule)
         enter(schedule, 1)
         assertThat(service.admit(schedule)).isEqualTo(1)
 
@@ -58,7 +86,7 @@ class AdmissionServiceTests(
     @Test
     fun `한 명의 입장 토큰 기록이 실패해도 나머지는 기록하고 실패만 센다`() = runTest {
         val schedule = 207L
-        prepareSchedule(schedule)
+        prepareQueuedSchedule(schedule)
         enter(schedule, 1)
         enter(schedule, 2)
         val tokens = ArrayDeque(listOf("fail-token-207", "ok-token-207"))
@@ -96,7 +124,7 @@ class AdmissionServiceTests(
     @Test
     fun `실제 입장과 생존 신호가 없는 제거 명시 이탈을 구분해 센다`() = runTest {
         val schedule = 205L
-        prepareSchedule(schedule)
+        prepareQueuedSchedule(schedule)
         val admittedBefore = meters.counter("queue.admission", "result", "lookup_created").count()
         val missingBefore = meters.counter("queue.departure", "reason", "seen_missing").count()
         val explicitBefore = meters.counter("queue.departure", "reason", "explicit").count()
@@ -116,7 +144,7 @@ class AdmissionServiceTests(
     @Test
     fun `앞의 두 명만 입장하고 토큰과 남은 순번을 조회한다`() = runTest {
         val schedule = 201L
-        prepareSchedule(schedule)
+        prepareQueuedSchedule(schedule)
         (1L..5L).forEach { enter(schedule, it) }
 
         assertThat(service.admit(schedule)).isEqualTo(2)
@@ -141,7 +169,7 @@ class AdmissionServiceTests(
     @Test
     fun `유예가 지난 회원을 제거하고 살아 있는 회원을 입장시킨다`() = runTest {
         val schedule = 202L
-        prepareSchedule(schedule)
+        prepareQueuedSchedule(schedule)
         val expiredBefore = meters.counter("queue.departure", "reason", "seen_expired").count()
         val missingBefore = meters.counter("queue.departure", "reason", "seen_missing").count()
         enter(schedule, 1)
@@ -166,7 +194,7 @@ class AdmissionServiceTests(
     fun `모든 활성 회차를 처리한다`() = runTest {
         val schedules = listOf(203L, 204L)
         schedules.forEach { schedule ->
-            prepareSchedule(schedule)
+            prepareQueuedSchedule(schedule)
             enter(schedule, 1)
         }
 

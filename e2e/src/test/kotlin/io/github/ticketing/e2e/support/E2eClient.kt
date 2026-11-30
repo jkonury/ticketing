@@ -150,6 +150,25 @@ class E2eClient(private val gatewayUrl: String) {
         return Schedule(id, result.body.values().map { it["seatId"].asLong() })
     }
 
+    suspend fun setQueueWindow(admin: Member, scheduleId: Long, startsAt: Instant, endsAt: Instant) = poll {
+        val result = request(
+            "PUT",
+            "/api/v1/admin/queues/$scheduleId/window",
+            admin,
+            mapOf("startsAt" to startsAt.toString(), "endsAt" to endsAt.toString()),
+        )
+        val awaitingSnapshot = result.status == 404 && result.body["code"].asString() == "SCHEDULE_NOT_FOUND"
+        check(result.status == 200 || awaitingSnapshot) { "대기열 적용 기간 설정 실패: ${result.status} ${result.body}" }
+        result.status == 200
+    }
+
+    suspend fun createQueuedSchedule(organizer: Member, seatCount: Int, admin: Member? = null): Schedule {
+        val schedule = createSchedule(organizer, seatCount)
+        val now = Instant.now()
+        setQueueWindow(admin ?: adminLogin(), schedule.id, now.minusSeconds(60), now.plusSeconds(3600))
+        return schedule
+    }
+
     suspend fun awaitSeatSnapshot(member: Member, scheduleId: Long) = poll {
         val result = request("POST", "/api/v1/queues/$scheduleId/entries", member)
         check(result.status == 201 || result.status == 200 || result.status == 404) { "대기열 등록 실패: ${result.status}" }

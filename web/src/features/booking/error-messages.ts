@@ -11,6 +11,8 @@ export function bookingError(code: string): string {
     case 'ADMISSION_TOKEN_REQUIRED':
     case 'ADMISSION_TOKEN_INVALID':
       return '입장이 만료되어 대기열로 돌아갑니다.';
+    case 'QUEUE_POLICY_UNAVAILABLE':
+      return '대기열 적용 여부를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.';
     case 'RATE_LIMITED':
       return '요청이 많습니다. 잠시 후 다시 시도해 주세요.';
     case 'INVALID_BOOKING_STATE':

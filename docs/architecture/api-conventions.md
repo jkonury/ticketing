@@ -19,12 +19,13 @@
 
 | 경로 | 대상 | Gateway 처리 |
 |---|---|---|
-| `/api/v1/queues/**` | realtime | JWT 필수, 회원 ID를 `X-Member-Id`로 전달, rate limit |
+| `/api/v1/queues/**` | realtime | JWT 필수, `X-Member-Id`와 `X-Member-Role` 전달, 기본 rate limit |
+| `/api/v1/admin/queues/**` | realtime | JWT 필수, `X-Member-Id`와 `X-Member-Role` 전달, 기본 rate limit. realtime이 ADMIN 확인 |
 | `/api/v1/streams/**` | realtime | SSE 티켓 소비, rate limit |
 | `/api/v1/payments/**` | payment | rate limit. `/api/v1/payments/webhooks` 하위는 라우팅 전에 404로 막는다(웹훅은 fake-pg가 payment 앱을 직접 호출) |
 | `/api/v1/admin/payments` | payment | rate limit. payment 앱에서 JWT 검증 후 ADMIN만 조회할 수 있다 |
 | `/api/v1/settlements` | settlement | 기본 rate limit, `Authorization`을 정산 앱에 전달 |
-| `POST /api/v1/bookings` | 코어 | JWT 필수, 입장 토큰 검증, rate limit |
+| `POST /api/v1/bookings` | 코어 | JWT 필수, rate limit, 대기열 적용 기간 또는 입장 토큰 확인 |
 | `POST /api/v1/coupons/*/claims` | 코어 | 전용 rate limit 버킷(`coupon-claim`, 보충 1·버스트 3. 회원당 1회 시나리오라 429는 검증하지 못한 임시값 확정, [coupon-drop.md](../performance/m5.5/coupon-drop.md)) |
 | `/api/v1/**` 그 외 | 코어 | rate limit |
 
@@ -57,7 +58,7 @@
 | 역할 | `USER`(예매·결제·내 정보), `ORGANIZER`(공연·회차 등록, 정산·판매 현황), `ADMIN`(운영 조회·상태 변경) |
 | 인가 방식 | 각 웹 앱의 `@PreAuthorize("hasRole(...)")` 또는 Security 설정. 코어·payment·settlement는 같은 비밀(HS256)로 JWT를 검증하고 `role` 클레임을 확인한다 |
 
-- Gateway는 `Authorization`이 있으면 모든 경로에서 JWT 서명을 검증하고 실패하면 401 `UNAUTHORIZED`로 응답한다. 클라이언트가 보낸 `X-Member-Id`는 지운다.
+- Gateway는 `Authorization`이 있으면 모든 경로에서 JWT 서명을 검증하고 실패하면 401 `UNAUTHORIZED`로 응답한다. 클라이언트가 보낸 `X-Member-Id`와 `X-Member-Role`은 지운다. 대기열과 관리 대기열 라우트에서만 검증된 JWT 값으로 두 헤더를 채운다.
 - **JWT는 브라우저에 노출하지 않는다.** 토큰은 BFF 서버 측에만 있고 브라우저는 httpOnly 세션 쿠키만 가진다.
 - 본인 데이터 API는 요청 파라미터의 회원 ID가 아니라 JWT의 회원 ID로 조회한다. 다른 회원의 예매에 접근하면 403 `NOT_BOOKING_OWNER`로 응답한다.
 - 웹훅은 JWT 대신 서명으로 인증한다(`X-FakePg-Timestamp`, `X-FakePg-Signature`, [integrations.md §10](./integrations.md#10-외부-연동)).
@@ -68,9 +69,10 @@
 |---|---|---|
 | `Authorization` | 인증 필요 API | `Bearer <access JWT>` |
 | `Idempotency-Key` | `POST /api/v1/bookings`, `POST /api/v1/bookings/{id}/payments` | 필수, 1~100자 |
-| `X-Admission-Token` | `POST /api/v1/bookings` | 필수. realtime이 발급한 입장 토큰. 회원·회차와 일치해야 하며 Gateway가 검증 |
+| `X-Admission-Token` | `POST /api/v1/bookings` | 대기열 적용 기간에 필수. 보낸 토큰은 기간과 관계없이 Gateway가 회원·회차와 대조해 검증 |
 | `Last-Event-ID` | 좌석 SSE 재연결 | 없으면 쿼리 `lastEventId` 사용. 둘 다 있으면 헤더 우선 |
-| `X-Member-Id` | Gateway → realtime | 내부 전달용. 클라이언트가 보내도 Gateway가 제거한다 |
+| `X-Member-Id` | Gateway → realtime | 검증된 JWT의 회원 ID |
+| `X-Member-Role` | Gateway → realtime | 검증된 JWT의 역할 |
 
 ### 멱등성
 
@@ -109,6 +111,7 @@
 | 상태 | code | 의미 |
 |---|---|---|
 | 400 | `INVALID_REQUEST` | 요청 값 검증 실패 |
+| 400 | `INVALID_REQUEST_BODY` | Gateway 예매 본문 형식·크기 오류 또는 대기열 적용 기간 입력 오류 |
 | 400 | `TOO_MANY_SEATS`, `NO_SEATS`, `DUPLICATE_SEAT` | 좌석 수·중복 규칙 위반(1회 최대 4매) |
 | 400 | `DUPLICATE_VENUE_SEAT`, `DUPLICATE_PRICE_GRADE`, `PRICE_MISSING_FOR_GRADE` | 공연·회차 등록 입력 오류 |
 | 400 | `INVALID_PAYMENT_WEBHOOK` | 웹훅 입력 오류 |
@@ -116,11 +119,13 @@
 | 401 | `INVALID_CREDENTIALS`, `INVALID_REFRESH_TOKEN` | 로그인·갱신 실패 |
 | 401 | `INVALID_WEBHOOK_SIGNATURE` | 웹훅 서명 불일치 |
 | 401 | `SSE_TICKET_INVALID` | SSE 티켓 만료·재사용(Gateway) |
-| 403 | `ADMISSION_TOKEN_REQUIRED`, `ADMISSION_TOKEN_INVALID` | 입장 토큰 없음·무효. 클라이언트는 대기열로 돌려보낸다 |
+| 403 | `ADMISSION_TOKEN_REQUIRED`, `ADMISSION_TOKEN_INVALID` | 기간 안에 입장 토큰 없음 또는 제공한 토큰이 무효·만료·불일치. 예매 화면은 대기열 등록으로 복귀 |
+| 403 | `FORBIDDEN` | 관리 대기열 API에 필요한 ADMIN 권한 없음 |
 | 403 | `MEMBER_SUSPENDED` | 자격 증명이 유효한 정지 회원의 로그인·토큰 갱신 거부 |
 | 403 | `MEMBER_SUSPENSION_FORBIDDEN` | 관리자와 자기 자신은 이용 정지 대상이 될 수 없음 |
 | 403 | `NOT_BOOKING_OWNER`, `NOT_PERFORMANCE_OWNER` | 소유자가 아님 |
 | 404 | `BOOKING_NOT_FOUND`, `SCHEDULE_NOT_FOUND`, `SEAT_NOT_FOUND`, `PERFORMANCE_NOT_FOUND`, `VENUE_NOT_FOUND`, `MEMBER_NOT_FOUND` | 대상 없음 |
+| 404 | `QUEUE_WINDOW_NOT_FOUND` | 해당 회차에 저장된 대기열 적용 기간 없음 |
 | 409 | `SEAT_ALREADY_HELD` | 좌석이 이미 선점·판매됨 |
 | 409 | `BOOKING_IN_PROGRESS` | 동일 예매 요청 처리 중. 같은 멱등 키로 재시도 |
 | 409 | `PERFORMANCE_SUSPENDED` | 공연 판매 중지 상태에서 신규 예매, 회차 추가, 포스터 변경 불가 |
@@ -135,6 +140,7 @@
 | 409 | `COUPON_NOT_REVOCABLE`, `COUPON_DEFINITION_LOCKED`, `COUPON_VALID_UNTIL_SHORTENED`, `INVALID_COUPON_STATE`, `COUPON_ORDER_MISMATCH` | 쿠폰 회수·수정·상태 전이 규칙 위반 |
 | 409 | `CONCURRENT_MODIFICATION` | 낙관적 락 충돌. 다시 시도하면 된다 |
 | 429 | `RATE_LIMITED` | 요청 한도 초과(Gateway) |
+| 503 | `QUEUE_POLICY_UNAVAILABLE` | 예매 생성에서 대기열 적용 기간 또는 입장 토큰의 Redis 조회 실패 |
 
 전체 목록의 원본은 코어의 각 모듈 `*Exceptions.kt`와 Gateway 필터 코드다. 새 오류 코드를 추가하면 이 표도 갱신한다.
 
@@ -216,9 +222,12 @@
 
 | 메서드·경로 | 설명 |
 |---|---|
-| `POST /api/v1/queues/{scheduleId}/entries` | 대기열 진입. 재등록은 기존 순번 유지 |
+| `POST /api/v1/queues/{scheduleId}/entries` | 대기열 진입. 기존 항목은 순번·입장 상태 유지. 적용 기간 밖 신규 요청은 200 `NOT_REQUIRED` 반환 |
 | `GET /api/v1/queues/{scheduleId}/entries/me` | 내 순번 |
 | `DELETE /api/v1/queues/{scheduleId}/entries/me` | 대기열 이탈 |
+| `GET /api/v1/admin/queues/{scheduleId}/window` | ADMIN. 200과 `{startsAt, endsAt}`. 기간이 없으면 404 `QUEUE_WINDOW_NOT_FOUND` |
+| `PUT /api/v1/admin/queues/{scheduleId}/window` | ADMIN. ISO-8601 `{startsAt, endsAt}`로 기간 설정·교체. 시작은 종료보다 빨라야 하며 성공 시 200과 저장한 기간 반환 |
+| `DELETE /api/v1/admin/queues/{scheduleId}/window` | ADMIN. 기간 해제. 기간이 이미 없어도 204 반환 |
 | `GET /api/v1/streams/queues/{scheduleId}` | 순번 SSE (티켓) |
 | `GET /api/v1/streams/schedules/{scheduleId}/seats` | 좌석 SSE (티켓). 이벤트는 [events.md §4](./events.md#4-sse-이벤트-realtime--브라우저) |
 
@@ -231,7 +240,7 @@
 - 상태를 바꾸는 요청은 `Origin`(없으면 `Referer`)이 web origin과 같은지 검사한다.
 - BFF가 하위 API에서 401을 받으면 access 토큰을 한 번 갱신해 재시도하고, 갱신이 실패하면 세션을 파기한다.
 - 조합 화면은 **핵심 데이터**와 **부가 데이터**를 구분한다. 부가 데이터가 실패해도 핵심 데이터가 있으면 부분 응답으로 화면을 그린다.
-- 입장 토큰은 브라우저가 대기열 SSE로 받아 BFF에 넘기고, BFF가 코어 호출 때 `X-Admission-Token`으로 전달한다.
+- 브라우저는 등록 응답이나 순번 SSE 등에서 받은 입장 토큰을 BFF에 넘긴다. BFF는 토큰 값이 있을 때 예매 생성 요청의 `X-Admission-Token`으로 Gateway에 전달한다.
 
 ## 9. API를 추가·변경할 때 체크리스트
 

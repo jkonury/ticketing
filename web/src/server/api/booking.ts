@@ -53,7 +53,7 @@ export function getBooking(id: number) {
 export function createBooking(input: {
   scheduleId: number;
   seatIds: number[];
-  admissionToken: string;
+  admissionToken?: string;
   idempotencyKey: string;
 }) {
   return gateway.call({

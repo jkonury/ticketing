@@ -10,8 +10,79 @@ export type QueueResponse = {
   admissionToken?: string | null;
   expiresAt?: string | null;
   position?: number | null;
-  status: 'WAITING' | 'ADMITTED';
+  status: 'WAITING' | 'ADMITTED' | 'NOT_REQUIRED';
 };
+
+export type QueueWindow = {
+  endsAt: string;
+  startsAt: string;
+};
+
+export type DeleteData = {
+  body?: never;
+  headers?: {
+    'X-Member-Id'?: string;
+    'X-Member-Role'?: string;
+  };
+  path: {
+    scheduleId: number;
+  };
+  query?: never;
+  url: '/api/v1/admin/queues/{scheduleId}/window';
+};
+
+export type DeleteResponses = {
+  /**
+   * No Content
+   */
+  204: void;
+};
+
+export type DeleteResponse = DeleteResponses[keyof DeleteResponses];
+
+export type GetData = {
+  body?: never;
+  headers?: {
+    'X-Member-Id'?: string;
+    'X-Member-Role'?: string;
+  };
+  path: {
+    scheduleId: number;
+  };
+  query?: never;
+  url: '/api/v1/admin/queues/{scheduleId}/window';
+};
+
+export type GetResponses = {
+  /**
+   * OK
+   */
+  200: QueueWindow;
+};
+
+export type GetResponse = GetResponses[keyof GetResponses];
+
+export type PutData = {
+  body: QueueWindow;
+  headers?: {
+    'X-Member-Id'?: string;
+    'X-Member-Role'?: string;
+  };
+  path: {
+    scheduleId: number;
+  };
+  query?: never;
+  url: '/api/v1/admin/queues/{scheduleId}/window';
+};
+
+export type PutResponses = {
+  /**
+   * OK
+   */
+  200: QueueWindow;
+};
+
+export type PutResponse = PutResponses[keyof PutResponses];
 
 export type EnterData = {
   body?: never;

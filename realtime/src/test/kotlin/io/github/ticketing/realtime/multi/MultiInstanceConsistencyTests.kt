@@ -58,7 +58,7 @@ class MultiInstanceConsistencyTests(
     @Test
     fun `양쪽 인스턴스는 하나의 등록 순번을 공유한다`() = runTest {
         val schedule = 501L
-        prepareSchedule(schedule)
+        prepareQueuedSchedule(schedule)
         (1L..4L).forEach { member -> enter(if (member % 2L == 1L) client else second.client, schedule, member) }
 
         for (member in 1L..4L) {
@@ -72,7 +72,7 @@ class MultiInstanceConsistencyTests(
     @Test
     fun `동시 입장은 한 주기 배치 크기를 넘지 않고 회원마다 한 번만 입장한다`() = runTest {
         val schedule = 502L
-        prepareSchedule(schedule)
+        prepareQueuedSchedule(schedule)
         (1L..5L).forEach { enter(client, schedule, it) }
 
         val counts = withContext(Dispatchers.Default) {
@@ -97,7 +97,7 @@ class MultiInstanceConsistencyTests(
     fun `한쪽에서 입장한 토큰을 다른 쪽 조회와 순번 스트림에서 확인한다`() = runTest {
         withContext(Dispatchers.Default) {
             val schedule = 503L
-            prepareSchedule(schedule)
+            prepareQueuedSchedule(schedule)
             enter(client, schedule, 1)
             coroutineScope {
                 val events = queueStream(second.client, schedule, 1).asFlow().produceIn(this)
@@ -115,7 +115,7 @@ class MultiInstanceConsistencyTests(
     @Test
     fun `다른 인스턴스에서 입장한 회원의 재등록은 순번을 만들지 않고 같은 토큰을 돌려준다`() = runTest {
         val schedule = 506L
-        prepareSchedule(schedule)
+        prepareQueuedSchedule(schedule)
         enter(client, schedule, 1)
         enter(client, schedule, 2)
         assertThat(admission.admit(schedule)).isEqualTo(2)
@@ -133,7 +133,7 @@ class MultiInstanceConsistencyTests(
     @Test
     fun `두 인스턴스에서 같은 회원이 동시에 등록해도 대기열에는 한 번만 들어가고 순번을 한 번만 쓴다`() = runTest {
         val schedule = 507L
-        prepareSchedule(schedule)
+        prepareQueuedSchedule(schedule)
 
         withContext(Dispatchers.Default) {
             coroutineScope {
@@ -151,7 +151,7 @@ class MultiInstanceConsistencyTests(
     @Test
     fun `한쪽에서 마지막 대기자를 입장시킨 뒤 다른 쪽 등록은 활성 회차를 되살려 입장시킨다`() = runTest {
         val schedule = 508L
-        prepareSchedule(schedule)
+        prepareQueuedSchedule(schedule)
         enter(client, schedule, 1)
         assertThat(admission.admit(schedule)).isEqualTo(1)
         assertThat(redis.opsForSet().isMember(QueueKeys.ACTIVE, schedule.toString()).awaitSingle()).isFalse()
@@ -197,7 +197,7 @@ class MultiInstanceConsistencyTests(
     fun `순번 스트림 연결을 끊어도 다른 인스턴스에서 같은 순번으로 재연결한다`() = runTest {
         withContext(Dispatchers.Default) {
             val schedule = 505L
-            prepareSchedule(schedule)
+            prepareQueuedSchedule(schedule)
             enter(client, schedule, 1)
             enter(client, schedule, 2)
             coroutineScope {

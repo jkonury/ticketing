@@ -41,7 +41,7 @@ export function Queue({
   scheduleId: number;
   title?: string;
   startsAt?: string;
-  onAdmitted: (admission: Admission) => void;
+  onAdmitted: (admission: Admission | null) => void;
 }) {
   const [waiting, setWaiting] = useState(false);
   const [showQueue, setShowQueue] = useState(false);
@@ -68,6 +68,10 @@ export function Queue({
         const entry = queueSchema.parse(data);
         if (entry.status === 'ADMITTED') {
           onAdmitted(admissionSchema.parse(entry));
+          return;
+        }
+        if (entry.status === 'NOT_REQUIRED') {
+          onAdmitted(null);
           return;
         }
         updatePosition(entry.position ?? null);

@@ -6,6 +6,7 @@ ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$ROOT"
 OUT="$ROOT/build/loadtest"
 CORE_URL=${CORE_URL:-http://localhost:18080}
+GATEWAY_URL=${GATEWAY_URL:-http://localhost:18000}
 ORGANIZER_EMAIL='load-organizer@loadtest.local'
 ADMIN_EMAIL='load-admin@loadtest.local'
 # 로그인하지 않으므로 값은 무관하다. 형식($2a$10$ + 53자)만 맞춘다
@@ -58,12 +59,12 @@ api() { # api <token> <method> <path> [body]  -> 본문은 stdout, 상태 코드
   local token=$1 method=$2 path=$3 body=${4:-}
   local args=(-sS -X "$method" -H "Authorization: Bearer $token" -w '\n%{http_code}')
   [[ -z $body ]] || args+=(-H 'Content-Type: application/json' --data-binary @-)
-  printf '%s' "$body" | curl "${args[@]}" "$CORE_URL$path"
+  printf '%s' "$body" | curl "${args[@]}" "${SEED_API_URL:-$CORE_URL}$path"
 }
 
 api_ok() { # 2xx가 아니면 실패 메시지를 남기고 종료한다. 본문만 출력한다
   local response status
-  response=$(api "$@") || { printf 'core 호출 실패: %s %s\n' "$2" "$3" >&2; exit 1; }
+  response=$(api "$@") || { printf 'API 호출 실패: %s %s\n' "$2" "$3" >&2; exit 1; }
   status=${response##*$'\n'}
   if [[ ! $status =~ ^2 ]]; then
     printf '%s %s 실패(HTTP %s): %s\n' "$2" "$3" "$status" "${response%$'\n'*}" >&2
@@ -86,6 +87,21 @@ register_performance() { # <token> <venueId> <title> -> HTTP 응답(본문+상�
     '{title: $title, description: "loadtest", venueId: $venue,
       prices: [{grade: "VIP", price: 150000}, {grade: "R", price: 120000}, {grade: "S", price: 90000}, {grade: "A", price: 60000}]}')
   api "$1" POST /api/v1/performances "$body"
+}
+
+admin_token() {
+  # 하네스 전용 ADMIN 회원. 로그인하지 않고 harness가 JWT를 직접 서명하므로 비밀번호를 쓰지 않는다
+  local admin
+  admin=$(psql_run -v "hash=$PASSWORD_HASH" -v "email=$ADMIN_EMAIL" <<'SQL'
+INSERT INTO member.member (email, password_hash, name, role, created_at)
+VALUES (:'email', :'hash', 'load-admin', 'ADMIN', now())
+ON CONFLICT (email) DO UPDATE SET role = 'ADMIN'
+RETURNING id;
+SQL
+)
+  admin=$(printf '%s' "$admin" | head -n 1)
+  [[ $admin =~ ^[0-9]+$ ]] || { echo '관리자 회원 시드 결과를 읽지 못했습니다.' >&2; exit 1; }
+  sign_jwt "$admin" ADMIN
 }
 
 seed_schedule() {
@@ -143,6 +159,12 @@ seed_schedule() {
     sleep 0.5
   done
 
+  local admin_jwt window_starts_at
+  admin_jwt=$(admin_token)
+  window_starts_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+  SEED_API_URL="$GATEWAY_URL" api_ok "$admin_jwt" PUT "/api/v1/admin/queues/$schedule_id/window" \
+    "{\"startsAt\":\"$window_starts_at\",\"endsAt\":\"$starts_at\"}" > /dev/null
+
   jq -n --argjson scheduleId "$schedule_id" --argjson performanceId "$performance_id" --slurpfile seatsFile <(printf '%s' "$seats") '
     $seatsFile[0] as $seats
     | ($seats | map(.seatId)) as $all
@@ -166,18 +188,8 @@ seed_coupon() {
       *) printf '알 수 없는 옵션: %s\n' "$1" >&2; exit 1 ;;
     esac
   done
-  # 하네스 전용 ADMIN 회원. 로그인하지 않고 harness가 JWT를 직접 서명하므로 비밀번호를 쓰지 않는다
-  local admin token now valid_from valid_until body definition_id
-  admin=$(psql_run -v "hash=$PASSWORD_HASH" -v "email=$ADMIN_EMAIL" <<'SQL'
-INSERT INTO member.member (email, password_hash, name, role, created_at)
-VALUES (:'email', :'hash', 'load-admin', 'ADMIN', now())
-ON CONFLICT (email) DO UPDATE SET role = 'ADMIN'
-RETURNING id;
-SQL
-)
-  admin=$(printf '%s' "$admin" | head -n 1)
-  [[ $admin =~ ^[0-9]+$ ]] || { echo '관리자 회원 시드 결과를 읽지 못했습니다.' >&2; exit 1; }
-  token=$(sign_jwt "$admin" ADMIN)
+  local token valid_from valid_until body definition_id
+  token=$(admin_token)
   valid_from=$(date -u -d '-1 hour' +%Y-%m-%dT%H:%M:%SZ)
   valid_until=$(date -u -d '+30 days' +%Y-%m-%dT%H:%M:%SZ)
   body=$(jq -nc --arg name "loadtest-coupon-$(date +%Y%m%d%H%M%S)" --arg from "$valid_from" --arg until "$valid_until" --argjson quantity "$quantity" \

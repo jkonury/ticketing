@@ -30,7 +30,7 @@ class QueueController(private val service: QueueService) {
     }
 }
 
-enum class QueueResponseStatus { WAITING, ADMITTED }
+enum class QueueResponseStatus { WAITING, ADMITTED, NOT_REQUIRED }
 
 data class QueueResponse(
     val status: QueueResponseStatus,
@@ -39,7 +39,8 @@ data class QueueResponse(
     val expiresAt: Instant? = null,
 )
 
-private fun QueueStatus.toResponse(): QueueResponse = when (this) {
+private fun QueueEntryResult.toResponse(): QueueResponse = when (this) {
+    QueueEntryResult.NotRequired -> QueueResponse(status = QueueResponseStatus.NOT_REQUIRED)
     is QueueStatus.Waiting -> QueueResponse(status = QueueResponseStatus.WAITING, position = position)
     is QueueStatus.Admitted -> QueueResponse(status = QueueResponseStatus.ADMITTED, admissionToken = admissionToken, expiresAt = expiresAt)
 }

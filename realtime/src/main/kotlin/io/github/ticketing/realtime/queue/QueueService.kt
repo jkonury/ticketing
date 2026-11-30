@@ -13,13 +13,18 @@ import java.time.Clock
 import java.time.Instant
 import java.util.concurrent.TimeUnit
 
-sealed interface QueueStatus {
+sealed interface QueueEntryResult {
+    data object NotRequired : QueueEntryResult
+}
+
+sealed interface QueueStatus : QueueEntryResult {
     data class Waiting(val position: Long) : QueueStatus
 
     data class Admitted(val admissionToken: String, val expiresAt: Instant) : QueueStatus
 }
 
 object QueueKeys {
+    fun window(scheduleId: Long) = "queue:window:{$scheduleId}"
     fun waiting(scheduleId: Long) = "queue:waiting:{$scheduleId}"
     fun seen(scheduleId: Long) = "queue:seen:{$scheduleId}"
     fun sequence(scheduleId: Long) = "queue:seq:{$scheduleId}"
@@ -35,9 +40,22 @@ class QueueService(
     private val clock: Clock,
     private val meters: MeterRegistry,
     private val properties: QueueProperties,
+    private val windows: QueueWindowStore,
 ) {
-    suspend fun enter(scheduleId: Long, memberId: Long): QueueStatus {
-        requireSchedule(scheduleId)
+    suspend fun enter(scheduleId: Long, memberId: Long): QueueEntryResult {
+        requireSchedule(redis, scheduleId)
+        val window = windows.find(scheduleId)
+        val now = clock.instant()
+        if (window == null || now < window.startsAt || now >= window.endsAt) {
+            val existing = findStatus(scheduleId, memberId)
+            if (existing is QueueStatus.Waiting) markSeen(scheduleId, memberId)
+            return existing ?: QueueEntryResult.NotRequired
+        }
+
+        return enterActiveWindow(scheduleId, memberId)
+    }
+
+    private suspend fun enterActiveWindow(scheduleId: Long, memberId: Long): QueueStatus {
         val registration = register(scheduleId, memberId)
         registration.admitted?.let { return it }
 
@@ -51,14 +69,16 @@ class QueueService(
      * [verifySchedule]을 끄면 회차 존재 확인(`EXISTS`)도 생략한다. 진입 시점과 하트비트에서만 확인한다.
      */
     suspend fun status(scheduleId: Long, memberId: Long, updateSeen: Boolean = true, verifySchedule: Boolean = true): QueueStatus {
-        if (verifySchedule) requireSchedule(scheduleId)
-        val status = resolveQueueStatus(
-            readWaiting = { waiting(scheduleId, memberId) },
-            readAdmitted = { admitted(scheduleId, memberId) },
-        ) ?: throw RealtimeException(HttpStatus.NOT_FOUND, "QUEUE_ENTRY_NOT_FOUND")
+        if (verifySchedule) requireSchedule(redis, scheduleId)
+        val status = findStatus(scheduleId, memberId) ?: throw RealtimeException(HttpStatus.NOT_FOUND, "QUEUE_ENTRY_NOT_FOUND")
         if (status is QueueStatus.Waiting && updateSeen) markSeen(scheduleId, memberId)
         return status
     }
+
+    private suspend fun findStatus(scheduleId: Long, memberId: Long): QueueStatus? = resolveQueueStatus(
+        readWaiting = { waiting(scheduleId, memberId) },
+        readAdmitted = { admitted(scheduleId, memberId) },
+    )
 
     suspend fun leave(scheduleId: Long, memberId: Long) {
         val removed = redis.execute(
@@ -67,12 +87,6 @@ class QueueService(
             listOf(memberId.toString()),
         ).next().awaitSingle()
         meters.counter("queue.departure", "reason", "explicit").increment(removed.toDouble())
-    }
-
-    private suspend fun requireSchedule(scheduleId: Long) {
-        if (!redis.hasKey(QueueKeys.seats(scheduleId)).awaitSingle()) {
-            throw RealtimeException(HttpStatus.NOT_FOUND, "SCHEDULE_NOT_FOUND")
-        }
     }
 
     /** 입장 기록이 Gateway 키 기록 실패로 정리됐다면 한 번만 정상 등록으로 다시 진행한다. */
@@ -115,10 +129,10 @@ class QueueService(
      * 유예가 지나도 검증 키가 없으면 기록 실패나 만료이므로 조회 키를 정리하고 항목 없음으로 판정한다.
      */
     private suspend fun admittedStatus(scheduleId: Long, memberId: Long, token: String): QueueStatus? {
-        val gatewayTtl = redis.getExpire(QueueKeys.admission(token)).awaitSingleOrNull()
+        val expiresAtMillis = redis.execute(admissionExpiryScript, listOf(QueueKeys.admission(token))).next().awaitSingle()
         val key = QueueKeys.admitted(scheduleId, memberId)
         return when {
-            gatewayTtl != null && gatewayTtl.isPositive -> QueueStatus.Admitted(token, clock.instant().plus(gatewayTtl))
+            expiresAtMillis > 0 -> QueueStatus.Admitted(token, Instant.ofEpochMilli(expiresAtMillis))
 
             isRecentlyCreated(key) -> {
                 meters.counter("queue.admission", "result", "preparing").increment()
@@ -163,6 +177,7 @@ class QueueService(
         private val registerScript = DefaultRedisScript(loadQueueScript("register.lua"), List::class.java)
         private val leaveScript = DefaultRedisScript(loadQueueScript("leave.lua"), Long::class.java)
         private val touchSeenScript = DefaultRedisScript(loadQueueScript("touch-seen.lua"), Long::class.java)
+        private val admissionExpiryScript = DefaultRedisScript(loadQueueScript("admission-expiry.lua"), Long::class.java)
     }
 }
 

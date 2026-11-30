@@ -22,7 +22,9 @@ export function BookingFlow({
   schedule: Schedule;
   seats: Seat[];
 }) {
-  const [admission, setAdmission] = useState<Admission | null>(null);
+  const [admission, setAdmission] = useState<Admission | null | undefined>(
+    undefined,
+  );
   const router = useRouter();
   const [queueVersion, setQueueVersion] = useState(0);
   const pendingLeave = useRef<{
@@ -50,7 +52,7 @@ export function BookingFlow({
     [scheduleId],
   );
   const reset = () => {
-    setAdmission(null);
+    setAdmission(undefined);
     setQueueVersion((value) => value + 1);
   };
   return (
@@ -59,7 +61,7 @@ export function BookingFlow({
         title={schedule.performanceTitle}
         description={formatSeoul(schedule.startsAt)}
       />
-      {admission ? (
+      {admission !== undefined ? (
         <Seats
           scheduleId={schedule.id}
           seats={seats}

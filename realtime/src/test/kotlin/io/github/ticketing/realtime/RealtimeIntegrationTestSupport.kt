@@ -1,5 +1,6 @@
 package io.github.ticketing.realtime
 
+import io.github.ticketing.realtime.queue.QueueKeys
 import kotlinx.coroutines.reactor.awaitSingle
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.context.TestConfiguration
@@ -28,6 +29,18 @@ import java.util.concurrent.atomic.AtomicReference
 abstract class RealtimeIntegrationTestSupport(protected val client: WebTestClient, protected val redis: ReactiveStringRedisTemplate) {
     protected suspend fun prepareSchedule(scheduleId: Long) {
         redis.opsForHash<String, String>().put("booking:seats:{$scheduleId}", "1", "AVAILABLE").awaitSingle()
+    }
+
+    protected suspend fun prepareQueuedSchedule(
+        scheduleId: Long,
+        startsAt: Instant = now.minusSeconds(60),
+        endsAt: Instant = now.plusSeconds(3600),
+    ) {
+        prepareSchedule(scheduleId)
+        redis.opsForHash<String, String>().putAll(
+            QueueKeys.window(scheduleId),
+            mapOf("startsAt" to startsAt.toEpochMilli().toString(), "endsAt" to endsAt.toEpochMilli().toString()),
+        ).awaitSingle()
     }
 
     protected fun clientFor(memberId: Long): WebTestClient = client.mutate().defaultHeader("X-Member-Id", memberId.toString()).build()

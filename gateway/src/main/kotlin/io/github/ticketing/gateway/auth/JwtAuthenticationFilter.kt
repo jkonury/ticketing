@@ -15,10 +15,12 @@ import reactor.core.publisher.Mono
 
 object GatewayAttributes {
     const val MEMBER_ID = "gateway.memberId"
+    const val MEMBER_ROLE = "gateway.memberRole"
     const val STARTUP_WARMUP = "gateway.startupWarmup"
 }
 
 const val MEMBER_HEADER = "X-Member-Id"
+const val MEMBER_ROLE_HEADER = "X-Member-Role"
 
 @Component
 class JwtAuthenticationFilter(private val decoder: ReactiveJwtDecoder, private val registry: MeterRegistry) :
@@ -28,7 +30,10 @@ class JwtAuthenticationFilter(private val decoder: ReactiveJwtDecoder, private v
     override fun getOrder(): Int = Ordered.HIGHEST_PRECEDENCE + 1
 
     override fun filter(exchange: ServerWebExchange, chain: GatewayFilterChain): Mono<Void> {
-        val request = exchange.request.mutate().headers { it.remove(MEMBER_HEADER) }.build()
+        val request = exchange.request.mutate().headers {
+            it.remove(MEMBER_HEADER)
+            it.remove(MEMBER_ROLE_HEADER)
+        }.build()
         val sanitized = exchange.mutate().request(request).build()
         val authorization = request.headers.getFirst(HttpHeaders.AUTHORIZATION)
         val token = bearerToken(authorization) ?: return chain.filter(sanitized)
@@ -40,10 +45,14 @@ class JwtAuthenticationFilter(private val decoder: ReactiveJwtDecoder, private v
             return sanitized.writeProblem(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "인증이 필요합니다.")
         }
         return decoder.decode(token).timedStage(registry, "jwt-decode")
-            .map { jwt -> jwt.subject?.toLongOrNull() ?: throw IllegalArgumentException("유효하지 않은 회원 ID") }
+            .map { jwt ->
+                val memberId = jwt.subject?.toLongOrNull() ?: throw IllegalArgumentException("유효하지 않은 회원 ID")
+                memberId to (jwt.claims["role"] as? String)
+            }
             .onErrorResume { Mono.empty() }
-            .flatMap { memberId ->
+            .flatMap { (memberId, role) ->
                 sanitized.attributes[GatewayAttributes.MEMBER_ID] = memberId
+                role?.let { sanitized.attributes[GatewayAttributes.MEMBER_ROLE] = it }
                 chain.filter(sanitized).thenReturn(true)
             }
             .switchIfEmpty(Mono.defer { sanitized.writeProblem(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "인증이 필요합니다.").thenReturn(false) })

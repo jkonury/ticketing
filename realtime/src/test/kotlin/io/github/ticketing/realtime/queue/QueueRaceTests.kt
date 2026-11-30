@@ -53,7 +53,7 @@ class QueueRaceTests(
     @Test
     fun `등록 직후 입장 처리는 생존 신호 없음으로 제거하지 않고 입장시킨다`() = runTest {
         val schedule = 601L
-        prepareSchedule(schedule)
+        prepareQueuedSchedule(schedule)
         val missingBefore = meters.counter("queue.departure", "reason", "seen_missing").count()
 
         queue.enter(schedule, 1)
@@ -67,9 +67,9 @@ class QueueRaceTests(
     @Test
     fun `재등록 중 입장 처리가 끼어들면 대기열에 다시 넣지 않고 입장 상태를 반환한다`() = runTest {
         val schedule = 602L
-        prepareSchedule(schedule)
+        prepareQueuedSchedule(schedule)
         val interleaving = InterleavingRedis(redis)
-        val racing = QueueService(interleaving, clock, meters, properties)
+        val racing = QueueService(interleaving, clock, meters, properties, QueueWindowStore(redis))
         racing.enter(schedule, 1)
         interleaving.beforeRegister = { assertThat(admission.admit(schedule)).isEqualTo(1) }
 
@@ -86,9 +86,9 @@ class QueueRaceTests(
     @Test
     fun `순번 조회 뒤 입장 처리가 끼어들어도 다음 조회는 입장 토큰을 주고 생존 신호가 남지 않는다`() = runTest {
         val schedule = 603L
-        prepareSchedule(schedule)
+        prepareQueuedSchedule(schedule)
         val interleaving = InterleavingRedis(redis)
-        val racing = QueueService(interleaving, clock, meters, properties)
+        val racing = QueueService(interleaving, clock, meters, properties, QueueWindowStore(redis))
         racing.enter(schedule, 1)
         interleaving.beforeSeenUpdate = { assertThat(admission.admit(schedule)).isEqualTo(1) }
 
@@ -104,7 +104,7 @@ class QueueRaceTests(
     @Test
     fun `Gateway 키 기록 전의 조회 키는 지우지 않고 대기 중으로 응답한다`() = runTest {
         val schedule = 604L
-        prepareSchedule(schedule)
+        prepareQueuedSchedule(schedule)
         redis.opsForValue().set(QueueKeys.admitted(schedule, 1), "token-604", properties.admissionTokenTtl).awaitSingle()
 
         assertThat(queue.status(schedule, 1)).isEqualTo(QueueStatus.Waiting(1))
@@ -124,7 +124,7 @@ class QueueRaceTests(
     @Test
     fun `준비 유예가 지나도 Gateway 키가 없으면 조회 키를 정리하고 항목 없음으로 판정한다`() = runTest {
         val schedule = 605L
-        prepareSchedule(schedule)
+        prepareQueuedSchedule(schedule)
         val aged = properties.admissionTokenTtl.minus(properties.admissionPreparationGrace).minusSeconds(30)
         redis.opsForValue().set(QueueKeys.admitted(schedule, 1), "token-605", aged).awaitSingle()
 
@@ -137,7 +137,7 @@ class QueueRaceTests(
     fun `준비 중인 조회 키가 있어도 SSE는 removed를 보내지 않고 준비가 끝나면 admitted를 보낸다`() = runTest {
         withContext(Dispatchers.Default) {
             val schedule = 606L
-            prepareSchedule(schedule)
+            prepareQueuedSchedule(schedule)
             redis.opsForValue().set(QueueKeys.admitted(schedule, 1), "token-606", properties.admissionTokenTtl).awaitSingle()
             coroutineScope {
                 val events = stream(schedule, 1).asFlow().produceIn(this)
@@ -156,7 +156,7 @@ class QueueRaceTests(
     @Test
     fun `마지막 대기자를 비우는 순간 들어온 등록은 활성 회차에서 빠지지 않는다`() = runTest {
         val schedule = 607L
-        prepareSchedule(schedule)
+        prepareQueuedSchedule(schedule)
         val interleaving = InterleavingRedis(redis)
         val racingAdmission = AdmissionService(interleaving, properties, clock, meters)
         queue.enter(schedule, 1)

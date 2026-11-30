@@ -54,6 +54,7 @@ ticketing의 문서·코드 주석·issue·PR·커밋 메시지에서 쓰는 표
 | 표준 표기 | 영어·식별자 | 프로젝트에서의 뜻 |
 | --- | --- | --- |
 | 대기열 | queue, Redis Sorted Set | `realtime`이 소유하는 입장 순서. 코어는 대기열을 모른다 |
+| 대기열 적용 기간 | queue window | 플랫폼 관리자가 회차마다 지정하는, 대기열과 입장 토큰을 요구하는 시작·종료 시각. 지정하지 않은 회차와 기간 밖에서는 대기열 없이 예매한다. `realtime`이 소유한다. 쓰지 않을 말: 대기열 on/off, 예매 오픈 |
 | 입장 토큰 | admission token | 차례가 된 사용자에게 실시간 앱이 발급하고 Gateway가 예매 API에서 검증하는 단기 토큰 |
 | SSE 티켓 | SSE ticket | 브라우저의 SSE 접속을 위해 BFF가 발급하고 Gateway가 검증하는 단기 티켓. 입장 토큰과 목적이 다르다 |
 | SSE | Server-Sent Events | 실시간 앱이 대기 순번·좌석 현황을 브라우저에 전달하는 단방향 연결. BFF를 거치지 않는다 |

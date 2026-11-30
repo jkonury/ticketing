@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import { seed } from './support/seed';
+import { registerMember, seed, seedQueuedSchedule } from './support/seed';
 import { attachJwtGuard } from './support/jwt-guard';
 
 const password = 'test-password-123';
@@ -28,7 +28,7 @@ test('브라우저 예매와 좌석 전파 및 JWT 비노출', async ({
   browser,
   request,
 }) => {
-  const show = await seed(request);
+  const show = await seedQueuedSchedule(request, browser);
   const buyerContext = await browser.newContext();
   const viewerContext = await browser.newContext();
   const organizerContext = await browser.newContext();
@@ -121,6 +121,50 @@ test('브라우저 예매와 좌석 전파 및 JWT 비노출', async ({
     await viewerContext.close();
     await organizerContext.close();
   }
+});
+
+test('대기열 적용 기간이 없으면 바로 좌석을 선택해 예매를 확정한다', async ({
+  page,
+  request,
+}) => {
+  const show = await seed(request);
+  const email = `direct-buyer-${randomUUID()}@example.com`;
+  await registerMember(request, { email, password, name: 'E2E 관객' });
+  await login(page, email, password);
+
+  await page.goto(`/performances/${show.performanceId}`);
+  const [entry] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname ===
+          `/api/queues/${show.scheduleId}/entries` &&
+        response.request().method() === 'POST',
+    ),
+    page.getByRole('link', { name: '예매하기' }).click(),
+  ]);
+  expect(entry.ok()).toBe(true);
+  expect(await entry.json()).toMatchObject({ status: 'NOT_REQUIRED' });
+  await expect(page.getByRole('heading', { name: '좌석 선택' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '대기열' })).toHaveCount(0);
+
+  await page
+    .getByRole('button', { name: /A구역 1열 1번, A석 .*, 선택 가능/ })
+    .click();
+  const [booking] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === '/api/bookings' &&
+        response.request().method() === 'POST',
+    ),
+    page.getByRole('button', { name: '예매하기' }).click(),
+  ]);
+  expect(booking.ok()).toBe(true);
+  expect(booking.request().postDataJSON()).not.toHaveProperty('admissionToken');
+  await expect(page).toHaveURL(/\/bookings\/\d+\/payment$/);
+  await page.getByRole('button', { name: '결제하기' }).click();
+  await expect(page.getByRole('heading', { name: '예매 완료' })).toBeVisible({
+    timeout: 45_000,
+  });
 });
 
 test('마이페이지에서 같은 예매의 결제를 재개해 확정한다', async ({

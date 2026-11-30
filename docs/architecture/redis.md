@@ -34,6 +34,7 @@ realtime 소유 키는 `{scheduleId}` 해시 태그로 같은 슬롯에 둔다(`
 | `queue:admitted:{<scheduleId>}:<memberId>` | String, 토큰 TTL | 해당 회원의 입장 토큰 조회 |
 | `queue:admit-lock:{<scheduleId>}` | String, PX | 입장 주기 동안 회차별 처리 락 |
 | `queue:active` | Set | 대기자가 있는 회차 ID |
+| `queue:window:{<scheduleId>}` | Hash, `endsAt` + 1일에 만료 | `startsAt`, `endsAt`(epoch ms). realtime이 관리하며 Gateway는 토큰 없는 예매 생성에서 조회 ([ADR 0058](../adr/0058-schedule-queue-window.md)) |
 | `queue:admission:<token>` | Hash, TTL | `memberId`, `scheduleId`; Gateway 검증 계약은 [ADR 0020](../adr/0020-gateway-verification-contracts.md) 참조 |
 
 회차별 Lua 처리는 같은 `{scheduleId}` 해시 태그를 가진 키만 대상으로 한다. `queue:admission:<token>`은 해시 태그가 없으므로 회차 Lua 밖에서 단일 키 스크립트(`write-admission-token.lua`)로 HSET·PEXPIRE를 원자적으로 기록한다.

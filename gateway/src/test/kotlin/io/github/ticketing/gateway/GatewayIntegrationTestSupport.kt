@@ -57,13 +57,22 @@ abstract class GatewayIntegrationTestSupport(protected val baseClient: WebTestCl
         settlement.clear()
     }
 
+    protected fun redisCommand(vararg arguments: String): String {
+        val result = TestInfrastructure.redis.execInContainer("redis-cli", *arguments)
+        check(result.exitCode == 0) { result.stderr }
+        return result.stdout.trim()
+    }
+
     protected fun token(
         subject: String = "42",
         expiresAt: Instant = Instant.now().plusSeconds(300),
         secret: String = TEST_SECRET,
+        role: String = "MEMBER",
     ): String {
         val encoder = NimbusJwtEncoder(ImmutableSecret(secret.toByteArray()))
-        val claims = JwtClaimsSet.builder().subject(subject).issuedAt(Instant.now().minusSeconds(300)).expiresAt(expiresAt).build()
+        val claims = JwtClaimsSet.builder().subject(
+            subject,
+        ).issuedAt(Instant.now().minusSeconds(300)).expiresAt(expiresAt).claim("role", role).build()
         return encoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims)).tokenValue
     }
 

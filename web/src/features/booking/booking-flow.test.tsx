@@ -200,30 +200,41 @@ describe('예매 흐름', () => {
     );
     expect(screen.queryByRole('heading', { name: /^결제$/ })).toBeNull();
   });
-  it('입장 토큰 오류 시 대기열 단계로 복귀한다', async () => {
-    vi.mocked(fetch).mockImplementation((path) =>
-      Promise.resolve(
-        (String(path) === '/api/bookings'
-          ? response({ code: 'ADMISSION_TOKEN_INVALID' }, 403)
-          : response({ status: 'WAITING', position: 2 })) as Response,
-      ),
-    );
-    // 첫 등록만 입장 상태로 만든다.
-    vi.mocked(fetch).mockResolvedValueOnce(
-      response({
+  it.each([
+    {
+      entry: {
         status: 'ADMITTED',
         admissionToken: 'opaque',
         expiresAt: '2099-01-01T00:00:00Z',
-      }) as Response,
-    );
+      },
+      code: 'ADMISSION_TOKEN_INVALID',
+    },
+    { entry: { status: 'NOT_REQUIRED' }, code: 'ADMISSION_TOKEN_REQUIRED' },
+  ])('$code 응답을 받으면 대기열 단계로 복귀한다', async ({ entry, code }) => {
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(response(entry) as Response)
+      .mockImplementation((path) =>
+        Promise.resolve(
+          (String(path) === '/api/bookings'
+            ? response({ code }, 403)
+            : response({ status: 'WAITING', position: 2 })) as Response,
+        ),
+      );
+
     await openSeats();
+    expect(screen.queryByRole('heading', { name: '대기열' })).toBeNull();
     fireEvent.click(
       screen.getByRole('button', {
         name: 'A구역 3열 1번, R석 10,000원, 선택 가능',
       }),
     );
     fireEvent.click(screen.getByRole('button', { name: '예매하기' }));
-    expect(screen.queryByText('대기열')).not.toBeInTheDocument();
+    const submit = vi
+      .mocked(fetch)
+      .mock.calls.find(([path]) => path === '/api/bookings');
+    const body = String(submit?.[1]?.body);
+    if (entry.status === 'NOT_REQUIRED')
+      expect(body).not.toContain('admissionToken');
     expect(
       await screen.findByText('내 앞에 1명이 있어요', {}, { timeout: 3000 }),
     ).toBeInTheDocument();

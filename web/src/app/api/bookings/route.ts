@@ -5,7 +5,7 @@ import { errorResponse, positiveId } from '@/server/api/route-utils';
 const schema = z.object({
   scheduleId: positiveId,
   seatIds: z.array(positiveId).min(1).max(4),
-  admissionToken: z.string().min(1),
+  admissionToken: z.string().min(1).optional(),
   idempotencyKey: z.string().min(1).max(100),
 });
 export async function POST(request: Request) {

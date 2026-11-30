@@ -16,7 +16,7 @@ object CouponBookingFixture {
         val admin = client.adminLogin()
         val organizer = client.signUp("ORGANIZER")
         val buyer = client.signUp("USER")
-        val schedule = client.createSchedule(organizer, 2)
+        val schedule = client.createQueuedSchedule(organizer, 2, admin)
         val seatIds = schedule.seatIds.take(1)
         val definitionId = client.createFixedCoupon(admin, discount)
         client.grantCoupon(admin, definitionId, buyer.id)

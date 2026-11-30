@@ -35,7 +35,7 @@ class PaymentFlowE2eTests {
     fun `같은 승인 웹훅을 다시 보내도 결제와 예매 확정은 한 번만 반영된다`() = runTest {
         val organizer = client.signUp("ORGANIZER")
         val buyer = client.signUp("USER")
-        val schedule = client.createSchedule(organizer, 1)
+        val schedule = client.createQueuedSchedule(organizer, 1)
         val booking = client.reserve(buyer, schedule, schedule.seatIds)
         client.payAndAwaitConfirmed(buyer, booking)
         val payment = paymentPsql(
@@ -74,7 +74,7 @@ class PaymentFlowE2eTests {
     fun `만료된 예매에 승인이 도착하면 환불을 완료하고 좌석을 돌려준다`() = runTest {
         val organizer = client.signUp("ORGANIZER")
         val buyer = client.signUp("USER")
-        val schedule = client.createSchedule(organizer, 1)
+        val schedule = client.createQueuedSchedule(organizer, 1)
         val booking = client.reserve(buyer, schedule, schedule.seatIds)
 
         // fake-pg가 이 주문의 승인을 보류하게 한 뒤 결제를 요청한다. 거래가 보류된 것을 확인하고 만료 시각을 커밋한 다음에야 승인을 푼다
