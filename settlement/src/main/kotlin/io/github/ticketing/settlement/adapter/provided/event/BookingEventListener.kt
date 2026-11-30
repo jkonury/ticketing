@@ -18,6 +18,7 @@ class BookingEventListener(private val records: RecordBookingEventUseCase) {
                 event.performanceId,
                 event.organizerId,
                 event.scheduleId,
+                event.seatIds.size,
                 event.amount,
                 event.listAmount,
                 event.discountAmount,

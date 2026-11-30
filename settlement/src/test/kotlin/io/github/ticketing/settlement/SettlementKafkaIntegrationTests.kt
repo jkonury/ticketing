@@ -64,7 +64,9 @@ class SettlementKafkaIntegrationTests(
     fun `Kafka 사본은 중복과 순서 역전에도 예매별로 한 건씩 기록된다`() {
         val id = 18001L
         val cancelled = BookingCancelled(id, 2, 3, 5, 6, "SEAT_ALREADY_SOLD", true, now)
-        val confirmed = BookingConfirmed(id, 2, 3, 5, 6, listOf(4), BigDecimal("8"), BigDecimal.TEN, BigDecimal("2"), now)
+        val confirmed = BookingConfirmed(
+            id, 2, 3, 5, 6, listOf(4, 7), BigDecimal("8"), BigDecimal.TEN, BigDecimal("2"), now,
+        )
 
         repeat(2) { publish(topics.bookingCancelled, id, cancelled) }
         await().atMost(Duration.ofSeconds(15)).untilAsserted {
@@ -81,6 +83,7 @@ class SettlementKafkaIntegrationTests(
         assertThat(sale.performanceId).isEqualTo(confirmed.performanceId)
         assertThat(sale.organizerId).isEqualTo(confirmed.organizerId)
         assertThat(sale.scheduleId).isEqualTo(confirmed.scheduleId)
+        assertThat(sale.seatCount).isEqualTo(2)
         assertThat(sale.amount).isEqualTo(8L)
         assertThat(sale.listAmount).isEqualTo(10L)
         assertThat(sale.discountAmount).isEqualTo(2L)

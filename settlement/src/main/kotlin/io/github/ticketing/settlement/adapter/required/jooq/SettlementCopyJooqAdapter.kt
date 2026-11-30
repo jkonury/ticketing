@@ -17,6 +17,7 @@ class SettlementCopyJooqAdapter(private val dsl: DSLContext) : SettlementCopyCom
         .set(BOOKING_SALE.PERFORMANCE_ID, command.performanceId)
         .set(BOOKING_SALE.ORGANIZER_ID, command.organizerId)
         .set(BOOKING_SALE.SCHEDULE_ID, command.scheduleId)
+        .set(BOOKING_SALE.SEAT_COUNT, command.seatCount)
         .set(BOOKING_SALE.AMOUNT, command.amount.longValueExact())
         .set(BOOKING_SALE.LIST_AMOUNT, command.listAmount.longValueExact())
         .set(BOOKING_SALE.DISCOUNT_AMOUNT, command.discountAmount.longValueExact())

@@ -54,7 +54,7 @@ approved_at: 2026-12-01T01:21:00+09:00
 
 ### T1. 판매 사본에 좌석 수 저장
 
-- [ ] 완료
+- [x] 완료
 - Blocked by: 없음
 - 변경 범위와 제약:
   - `settlement/src/main/resources/db/migration/V4__add_booking_sale_seat_count.sql`로 `settlement.booking_sale.seat_count integer NULL`을 추가한다. 적용된 마이그레이션은 수정하지 않는다.
