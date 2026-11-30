@@ -41,7 +41,7 @@ approved_at: 2026-11-30T18:56:06+09:00
 
 ### T1. 관리자 정산 조회 API (settlement)
 
-- [ ] 완료
+- [x] 완료
 - Blocked by: 없음
 - 변경 범위와 제약:
   - `settlement` 앱에 `GET /api/v1/admin/settlements`(`@PreAuthorize("hasRole('ADMIN')")`)를 추가한다. 기존 `SettlementController`의 클래스 수준 `ORGANIZER` 권한을 건드리지 않도록 별도 컨트롤러로 둔다.

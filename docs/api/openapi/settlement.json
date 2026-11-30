@@ -1,6 +1,68 @@
 {
   "components" : {
     "schemas" : {
+      "AdminSettlementItemResponse" : {
+        "properties" : {
+          "feeAmount" : {
+            "type" : "number"
+          },
+          "feeRate" : {
+            "type" : "number"
+          },
+          "netAmount" : {
+            "type" : "number"
+          },
+          "organizerId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "payoutAmount" : {
+            "type" : "number"
+          },
+          "performanceId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "refundAmount" : {
+            "type" : "number"
+          },
+          "refundCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "saleAmount" : {
+            "type" : "number"
+          },
+          "saleCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "settlementDate" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        },
+        "required" : [ "feeAmount", "feeRate", "netAmount", "organizerId", "payoutAmount", "performanceId", "refundAmount", "refundCount", "saleAmount", "saleCount", "settlementDate" ],
+        "type" : "object"
+      },
+      "AdminSettlementResponse" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/AdminSettlementItemResponse"
+            },
+            "type" : "array"
+          },
+          "nextCursor" : {
+            "type" : [ "string", "null" ]
+          },
+          "totals" : {
+            "$ref" : "#/components/schemas/SettlementTotals"
+          }
+        },
+        "required" : [ "items", "totals" ],
+        "type" : "object"
+      },
       "DailySettlementResponse" : {
         "properties" : {
           "feeAmount" : {
@@ -40,6 +102,35 @@
         },
         "required" : [ "feeAmount", "feeRate", "netAmount", "payoutAmount", "performanceId", "refundAmount", "refundCount", "saleAmount", "saleCount", "settlementDate" ],
         "type" : "object"
+      },
+      "SettlementTotals" : {
+        "properties" : {
+          "feeAmount" : {
+            "type" : "number"
+          },
+          "netAmount" : {
+            "type" : "number"
+          },
+          "payoutAmount" : {
+            "type" : "number"
+          },
+          "refundAmount" : {
+            "type" : "number"
+          },
+          "refundCount" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "saleAmount" : {
+            "type" : "number"
+          },
+          "saleCount" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "feeAmount", "netAmount", "payoutAmount", "refundAmount", "refundCount", "saleAmount", "saleCount" ],
+        "type" : "object"
       }
     }
   },
@@ -49,6 +140,73 @@
   },
   "openapi" : "3.1.0",
   "paths" : {
+    "/api/v1/admin/settlements" : {
+      "get" : {
+        "operationId" : "findAdminSettlements",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "from",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "to",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "organizerId",
+          "required" : false,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "performanceId",
+          "required" : false,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "cursor",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "default" : 50,
+            "format" : "int32",
+            "maximum" : 100,
+            "minimum" : 1,
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminSettlementResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "admin-settlement-controller" ]
+      }
+    },
     "/api/v1/settlements" : {
       "get" : {
         "operationId" : "find",
