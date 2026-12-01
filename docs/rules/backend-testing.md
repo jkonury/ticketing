@@ -62,7 +62,8 @@ core 테스트에서 결제 결과는 `KafkaPaymentStub`(`core/src/test/.../supp
 - 층위: 규칙·계산은 Spring 없는 단위 테스트로 검증한다. `@SpringBootTest`는 모듈 간 흐름·트랜잭션·DB 제약처럼 통합해야만 확인되는 것에만 쓴다. 웹이나 JPA 계층만 필요하면 슬라이스 테스트(`@WebMvcTest`, `@DataJpaTest`)를 먼저 고려한다.
 - 컨텍스트 예산: 새 통합 테스트를 추가할 때 기존 컨텍스트를 재사용하는지 확인한다. 컨텍스트를 새로 만들어야 하면 이유를 PR·커밋에 남긴다. 컨텍스트 기동 수는 테스트 로그의 `Started ... in N seconds` 개수로 센다.
 - 비동기 대기: Awaitility로 조건을 기다리고 `pollDelay`는 0, `pollInterval`은 짧게 둔다. 테스트 프로필에서는 재시도 backoff·폴링 주기·재발행 주기·Kafka 초기 리밸런스 지연을 짧게 둔다(값은 공식 문서로 확인). 재시도 시나리오는 실제 시간 경과 대신 짧은 설정값이나 직접 트리거로 검증한다.
-- 병렬 실행: 위 격리 규칙(고유 식별자, 컨텍스트별 DB·Redis DB·토픽 접두사, `Clock` 주입)을 지키면 Gradle `maxParallelForks`로 테스트 클래스를 여러 JVM에 나눌 수 있다. 포크마다 컨테이너를 따로 띄우므로 도입 전에 기동 비용·메모리와 스위트 시간을 비교하고, 새 테스트는 전역 truncate·고정 ID·정적 가변 상태에 기대지 않는다. 신규 모듈은 처음부터 병렬 실행 가능한 격리로 작성한다.
+- 병렬 실행: Spring 모듈의 테스트는 기본 2개 JVM으로 나눠 실행한다(`ticketing.spring-conventions`, `-Pticketing.test.forks=N`으로 조정). 포크마다 컨테이너를 따로 띄운다. 그래서 테스트는 위 격리 규칙(고유 식별자, 컨텍스트별 DB·Redis DB·토픽 접두사, `Clock` 주입)을 지켜야 하고, 전역 truncate·고정 ID·정적 가변 상태에 기대지 않는다. 공용 가변 빈(`MutableClock` 등)에 의존하는 값은 프로퍼티 초기화에서 만들지 않는다. `@BeforeEach`가 공용 빈을 초기화하기 전에 실행되기 때문이다. 이런 값은 테스트 안에서 만들거나 `by lazy`로 만든다.
+- 테스트 JVM 힙: 모든 모듈의 테스트 JVM 최대 힙은 2GB다(`ticketing.kotlin-conventions`). Gradle 기본값 512MB에서는 캐시된 Spring 컨텍스트가 쌓여 Full GC가 반복됐다. 스위트가 갑자기 느려지면 `-Xlog:gc`로 Full GC 횟수를 먼저 확인한다.
 - 테스트용 PostgreSQL은 내구성이 필요 없으므로 `fsync=off`, `synchronous_commit=off`, tmpfs 데이터 디렉터리 적용을 검토한다.
 - 측정: 느린 테스트는 `build/test-results/**/TEST-*.xml`의 `time`으로 상위 클래스를 뽑아 확인한다. 통합 테스트 클래스가 몇 초를 넘거나 스위트가 눈에 띄게 늘면 `--profile`로 다시 측정한다. 측정 방법과 기존 결과는 [통합 테스트 재사용 개선](../test-performance.md)에 기록한다.
 
@@ -94,6 +95,10 @@ E2E·부하 테스트는 `build`·`check`에 포함되지 않는다. 다른 Grad
   - 백엔드 모듈, 빌드 설정, 이미지 구성, OpenAPI 계약 변경은 백엔드 검사와 이미지 빌드를 실행한다.
   - 백엔드 앱 코드와 공통 기동 설정 변경은 두 E2E 잡을 실행한다. 백엔드 E2E 테스트 변경은 백엔드 E2E를, 웹 변경은 웹 검사와 웹 E2E를, 시연 데이터 변경은 웹 E2E를 실행한다. OpenAPI 계약 변경은 웹 검사도 실행한다.
   - 관측성 설정과 검사 스크립트 변경은 관측성 잡을 실행한다.
-  - PR에 `ci:full` 라벨이 있거나 워크플로 파일이 바뀌면 모든 잡이 실행된다.
+  - PR에 `ci:full` 라벨이 있거나 워크플로 파일이 바뀌면 모든 잡이 실행 대상이 된다.
+  - 실행 대상인 잡도 같은 입력으로 성공한 기록이 있으면 생략한다. 입력 해시는 `scripts/ci/job-inputs.sh`가 계산하고, 잡별로 확실히 무관한 경로만 제외한다. 성공한 PR 잡은 `ci-pass-<잡>-<해시>` artifact(보존 7일)를 남긴다. `changes` 잡이 `scripts/ci/verified.sh`로 이 저장소에서 실행된 기록만 조회한다.
+    - 생략되는 경우는 라벨 변경, 변경 없는 push, 다른 영역만 고친 후속 push처럼 새 실행이 생길 때다.
+    - 같은 실행의 "Re-run all jobs"는 GitHub가 이전 시도의 artifact를 지우므로 모두 다시 실행된다.
+    - `ci:full` 라벨이 있으면 기록을 무시하고 실행한다. 외부 링크처럼 입력 밖의 변화를 다시 확인할 때 쓴다.
 - `main`에 푸시되면 백엔드 검사와 이미지 빌드를 실행해 Gradle 캐시를 갱신한다. 이후 PR 실행에서 이 캐시를 읽는다.
 - `backend E2E` 잡은 실행 ID와 시도 번호가 붙은 Compose 프로젝트에서 `./scripts/e2e/run.sh --saga-recovery`를 실행한다. 성공한 JUnit 결과는 artifact `backend-e2e-results`, 실패 로그와 결과는 `backend-e2e-logs`에서 확인한다. `web E2E` 잡은 `run.sh --web`으로 웹 E2E를 실행하고, 실패 로그는 `web-e2e-logs`에 남긴다. 이와 병렬로 `화면 캡처` 잡이 `run.sh --capture-stack --keep`으로 시연 스택을 띄워 `pnpm capture`의 결과를 artifact `ui-capture`로 남기고, 실패 로그는 `ui-capture-logs`에 남긴다. 부하 테스트는 별도로 실행한다.
