@@ -67,6 +67,8 @@ dependencies {
 tasks {
     // modulithDocs 같은 별도 Test task에도 같은 JVM 설정을 적용한다.
     withType<Test>().configureEach {
+        // fork마다 Testcontainers를 따로 띄운다. 기본값은 CI 러너(4 vCPU) 측정으로 정했다.
+        maxParallelForks = providers.gradleProperty("ticketing.test.forks").map(String::toInt).getOrElse(2)
         jvmArgs("--enable-native-access=ALL-UNNAMED")
         jvmArgumentProviders.add(
             objects.newInstance<MockitoAgentProvider>().apply {

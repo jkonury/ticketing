@@ -58,7 +58,7 @@ AI 개발 워크플로 작업은 별도 트랙 [workflow/roadmap.md](./workflow/
 - [x] 관리자 기능 강화. 공연 판매 중지·재개, 회원 이용 정지·해제, 관리자 예매·결제 조회 ([실행 계획](./workflow/plans/2026-11-28-admin-enhancement.md), [ADR 0052](./adr/0052-admin-intervention-states.md))
 - [x] 관리자 예매 강제 취소와 공연 취소 Saga ([실행 계획](./workflow/plans/2026-11-28-admin-cancel-saga.md), [ADR 0054](./adr/0054-admin-force-cancel-and-performance-cancel.md))
 - [x] 개발·CI 포스터 저장소 RustFS 전환 ([실행 계획](./workflow/plans/2026-11-28-poster-storage-rustfs.md), [ADR 0053](./adr/0053-poster-storage-rustfs.md))
-- [ ] CI 실행 시간 단축과 변경 경로별 실행. 워크플로 구현 완료, 머지 후 재측정 대기 ([실행 계획](./workflow/plans/2026-11-29-ci-speedup.md))
+- [ ] CI 실행 시간 단축과 변경 경로별 실행. 1차 완료, 2차(검증 결과 재사용·테스트 JVM·web E2E 분리) 머지 후 재측정 대기 ([1차 계획](./workflow/plans/2026-11-29-ci-speedup.md), [2차 계획](./workflow/plans/2026-12-01-ci-speedup-2.md))
 - [x] 결제 재개. 결제 화면을 떠난 예매 대기를 마이페이지에서 남은 선점 시간 안에 결제 ([실행 계획](./workflow/plans/2026-11-29-payment-resume.md))
 - [x] 회차별 대기열 적용 기간. 관리자 지정 기간에만 대기열·입장 토큰 적용, 관리자 회차 화면 포함 ([실행 계획](./workflow/plans/2026-11-29-schedule-queue-window.md), [ADR 0058](./adr/0058-schedule-queue-window.md))
 - [x] 관리자 전체 정산 조회와 운영 요약 대시보드 ([실행 계획](./workflow/plans/2026-11-30-admin-settlement-dashboard.md))

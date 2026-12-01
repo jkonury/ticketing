@@ -22,4 +22,6 @@ dependencies {
 
 tasks.withType<Test> {
     useJUnitPlatform()
+    // Gradle 기본값 512MB에서는 캐시된 Spring 컨텍스트가 쌓여 Full GC가 반복됐다(core: 420회, 일시 정지 58초).
+    maxHeapSize = "2g"
 }
