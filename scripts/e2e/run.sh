@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# .env는 실행 시점에만 있어 정적으로 따라갈 수 없다.
+# shellcheck disable=SC1091
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
@@ -31,7 +33,9 @@ if $SAGA_RECOVERY && $WEB; then
   exit 2
 fi
 APP_PORT_OFFSET=${E2E_APP_PORT_OFFSET:-0}
-[[ $APP_PORT_OFFSET =~ ^(0|[1-9][0-9]{0,4})$ ]] && ((APP_PORT_OFFSET <= 47445)) || { echo 'E2E_APP_PORT_OFFSET이 유효하지 않습니다.' >&2; exit 1; }
+if [[ ! $APP_PORT_OFFSET =~ ^(0|[1-9][0-9]{0,4})$ ]] || ((APP_PORT_OFFSET > 47445)); then
+  echo 'E2E_APP_PORT_OFFSET이 유효하지 않습니다.' >&2; exit 1
+fi
 GATEWAY_PORT=$((18000 + APP_PORT_OFFSET))
 CORE_PORT=$((18080 + APP_PORT_OFFSET))
 REALTIME_PORT=$((18081 + APP_PORT_OFFSET))
@@ -44,7 +48,9 @@ GATEWAY_URL="http://localhost:$GATEWAY_PORT"
 WEB_URL="http://localhost:$WEB_PORT"
 PAYMENT_URL="http://localhost:$PAYMENT_PORT"
 export FAKE_PG_BASE_URL="http://localhost:$FAKE_PG_PORT"
-[[ $REALTIME_B_PORT =~ ^[1-9][0-9]{0,4}$ ]] && ((REALTIME_B_PORT <= 65535)) || { echo 'E2E_REALTIME_B_PORT가 유효하지 않습니다.' >&2; exit 1; }
+if [[ ! $REALTIME_B_PORT =~ ^[1-9][0-9]{0,4}$ ]] || ((REALTIME_B_PORT > 65535)); then
+  echo 'E2E_REALTIME_B_PORT가 유효하지 않습니다.' >&2; exit 1
+fi
 for command in docker curl java; do
   command -v "$command" >/dev/null || { printf '필요한 도구가 없습니다: %s\n' "$command" >&2; exit 1; }
 done
@@ -88,6 +94,12 @@ KAFKA_ARGS=()
 PAYMENT_ARGS=()
 SAGA_DIR=
 PAYMENT_TRACKED=false
+# CI 로그에서 구간별 병목을 찾기 위한 출력. 직전 구간 이후 경과 초를 낸다.
+PHASE_START=$SECONDS
+phase() {
+  printf '[e2e-timing] %s %s\n' "$1" $((SECONDS - PHASE_START))
+  PHASE_START=$SECONDS
+}
 process_start() {
   local stat
   local -a fields
@@ -146,11 +158,13 @@ if ! ./gradlew -q :core:bootJar :gateway:bootJar :realtime:bootJar :fake-pg:boot
   tail -n 30 "$LOG_DIR/build.log" >&2
   exit 1
 fi
+phase bootjar
 if $SAGA_RECOVERY && [[ -n $(docker compose ps -q --status paused kafka) ]]; then
   echo '전용 Compose Kafka가 이미 일시 중지되어 있습니다.' >&2
   exit 1
 fi
 docker compose up -d --wait postgres redis kafka > "$LOG_DIR/compose.log" 2>&1 || { echo "Compose 기동 실패: $LOG_DIR/compose.log" >&2; tail -n 30 "$LOG_DIR/compose.log" >&2; exit 1; }
+phase compose
 if $SAGA_RECOVERY; then
   kafka_id=$(docker compose ps --no-trunc -q kafka)
   kafka_port=$(docker compose port kafka 9092)
@@ -189,10 +203,12 @@ if $WEB; then
     tail -n 30 "$LOG_DIR/compose.log" >&2
     exit 1
   fi
+  phase object-storage
 fi
 # 기존 볼륨에도 전용 DB를 준비한다
 ./scripts/db/ensure-payment-db.sh > "$LOG_DIR/ensure-payment-db.log" 2>&1 || { echo "payment_db 준비 실패: $LOG_DIR/ensure-payment-db.log" >&2; tail -n 30 "$LOG_DIR/ensure-payment-db.log" >&2; exit 1; }
 ./scripts/db/ensure-settlement-db.sh > "$LOG_DIR/ensure-settlement-db.log" 2>&1 || { echo "settlement_db 준비 실패: $LOG_DIR/ensure-settlement-db.log" >&2; tail -n 30 "$LOG_DIR/ensure-settlement-db.log" >&2; exit 1; }
+phase db
 start() {
   local name=$1 jar=$2
   shift 2
@@ -227,7 +243,7 @@ if $CAPTURE_STACK; then
 fi
 start realtime-a realtime/build/libs/realtime.jar --server.port="$REALTIME_PORT"
 start realtime-b realtime/build/libs/realtime.jar --server.port="$REALTIME_B_PORT"
-TICKETING_INGRESS_PROOF= start gateway gateway/build/libs/gateway.jar --server.port="$GATEWAY_PORT" \
+TICKETING_INGRESS_PROOF='' start gateway gateway/build/libs/gateway.jar --server.port="$GATEWAY_PORT" \
   --ticketing.gateway.core-uri="http://localhost:$CORE_PORT" --ticketing.gateway.payment-uri="$PAYMENT_URL" \
   --ticketing.gateway.settlement-uri="http://localhost:$SETTLEMENT_PORT" --ticketing.gateway.realtime-uri="http://localhost:$REALTIME_PORT" \
   --ticketing.gateway.cors.allowed-origins="$WEB_URL"
@@ -245,14 +261,22 @@ health() {
   done
 }
 health fake-pg "$FAKE_PG_PORT" "${PIDS[0]}"
+phase health-fake-pg
 health core "$CORE_PORT" "${PIDS[1]}"
+phase health-core
 health payment "$PAYMENT_PORT" "${PIDS[2]}"
+phase health-payment
 health settlement "$SETTLEMENT_PORT" "${PIDS[3]}"
+phase health-settlement
 health realtime-a "$REALTIME_PORT" "${PIDS[4]}"
+phase health-realtime-a
 health realtime-b "$REALTIME_B_PORT" "${PIDS[5]}"
+phase health-realtime-b
 health gateway "$GATEWAY_PORT" "${PIDS[6]}"
+phase health-gateway
 if $CAPTURE_STACK; then
   GATEWAY_URL="$GATEWAY_URL" ./scripts/dev/seed-demo.sh
+  phase seed
 else
   # 관리자 seed: ADMIN은 가입으로 얻을 수 없으므로(ADR 0034) 가입한 회원을 DB에서 승격한다. 앱 코드에는 E2E 전용 경로를 두지 않는다.
   E2E_ADMIN_EMAIL="e2e-admin-$(date +%s)-$RANDOM$RANDOM@example.com"
@@ -266,13 +290,15 @@ else
     docker compose exec -T postgres psql -U "$TICKETING_POSTGRES_USER" -d "$TICKETING_POSTGRES_DB" -v ON_ERROR_STOP=1 -qtA \
       -c "UPDATE member.member SET role='ADMIN' WHERE email='$E2E_ADMIN_EMAIL' RETURNING 1" 2>> "$LOG_DIR/admin-seed.log") || promoted=
   [[ $promoted == 1 ]] || { printf '관리자 seed 승격 실패. 로그: %s/admin-seed.log\n' "$LOG_DIR" >&2; exit 1; }
+  phase seed
 fi
 if $WEB; then
   if [[ ! -d web/node_modules ]]; then
     (cd web && pnpm install --frozen-lockfile) > "$LOG_DIR/web.log" 2>&1 || { echo "web 설치 실패: $LOG_DIR/web.log" >&2; exit 1; }
   fi
-  (cd web && TICKETING_INGRESS_PROOF= pnpm build) > "$LOG_DIR/web.log" 2>&1 || { echo "web 빌드 실패: $LOG_DIR/web.log" >&2; exit 1; }
-  (cd web && TICKETING_INGRESS_PROOF= GATEWAY_URL="$GATEWAY_URL" GATEWAY_PUBLIC_URL="$GATEWAY_URL" \
+  (cd web && TICKETING_INGRESS_PROOF='' pnpm build) > "$LOG_DIR/web.log" 2>&1 || { echo "web 빌드 실패: $LOG_DIR/web.log" >&2; exit 1; }
+  phase web-build
+  (cd web && export GATEWAY_URL GATEWAY_PUBLIC_URL="$GATEWAY_URL" && TICKETING_INGRESS_PROOF='' \
     REDIS_URL="redis://localhost:${TICKETING_REDIS_PORT:-16379}" WEB_ORIGIN="$WEB_URL" exec setsid pnpm exec next start -p "$WEB_PORT") >> "$LOG_DIR/web.log" 2>&1 &
   PIDS+=("$!")
   WEB_PGID=$!
@@ -284,6 +310,7 @@ if $WEB; then
     fi
     sleep 1
   done
+  phase web-start
   if $CAPTURE_STACK; then
     printf '캡처용 웹: %s\n' "$WEB_URL"
     if ! $KEEP; then wait -n "${PIDS[@]}"; fi
@@ -292,8 +319,10 @@ if $WEB; then
   args=()
   if [[ -n $TEST_PATTERN ]]; then args=(-g "$TEST_PATTERN"); fi
   if (cd web && E2E_WEB_URL="$WEB_URL" E2E_GATEWAY_URL="$GATEWAY_URL" pnpm e2e "${args[@]}") > "$LOG_DIR/web-e2e.log" 2>&1; then
+    phase web-e2e
     echo '웹 E2E 테스트 통과'
   else
+    phase web-e2e
     echo "웹 E2E 테스트 실패: $LOG_DIR/web-e2e.log" >&2
     tail -n 40 "$LOG_DIR/web-e2e.log" >&2
     exit 1
@@ -318,8 +347,10 @@ if ./gradlew "${SAGA_ARGS[@]}" -De2e.projectDir="$ROOT" -De2e.coreBatchJar="$ROO
   -De2e.settlementDbUser="$settlement_db_user" -De2e.settlementDbName="$settlement_db_name" -De2e.paymentUrl="$PAYMENT_URL" \
   -De2e.gatewayUrl="$GATEWAY_URL" -De2e.fakePgUrl="$FAKE_PG_BASE_URL" -De2e.realtimeBUrl="http://localhost:$REALTIME_B_PORT" \
   -De2e.adminEmail="$E2E_ADMIN_EMAIL" -De2e.adminPassword="$E2E_ADMIN_PASSWORD" :e2e:e2eTest "${args[@]}" > "$LOG_DIR/test.log" 2>&1; then
+  phase e2e-test
   echo 'E2E 테스트 통과'
 else
+  phase e2e-test
   shopt -s nullglob
   reports=(e2e/build/test-results/e2eTest/TEST-*.xml)
   if ((${#reports[@]})); then scripts/agent/test/print-test-failures.sh "${reports[@]}" || true; fi
