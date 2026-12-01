@@ -96,4 +96,4 @@ E2E·부하 테스트는 `build`·`check`에 포함되지 않는다. 다른 Grad
   - 관측성 설정과 검사 스크립트 변경은 관측성 잡을 실행한다.
   - PR에 `ci:full` 라벨이 있거나 워크플로 파일이 바뀌면 모든 잡이 실행된다.
 - `main`에 푸시되면 백엔드 검사와 이미지 빌드를 실행해 Gradle 캐시를 갱신한다. 이후 PR 실행에서 이 캐시를 읽는다.
-- `backend E2E` 잡은 실행 ID와 시도 번호가 붙은 Compose 프로젝트에서 `./scripts/e2e/run.sh --saga-recovery`를 실행한다. 성공한 JUnit 결과는 artifact `backend-e2e-results`, 실패 로그와 결과는 `backend-e2e-logs`에서 확인한다. `web E2E + 화면 캡처` 잡은 `run.sh --web`으로 웹 E2E를 실행한 뒤, `run.sh --capture-stack --keep`으로 시연 스택을 띄워 `pnpm capture`의 결과를 artifact `ui-capture`로 남긴다. 부하 테스트는 별도로 실행한다.
+- `backend E2E` 잡은 실행 ID와 시도 번호가 붙은 Compose 프로젝트에서 `./scripts/e2e/run.sh --saga-recovery`를 실행한다. 성공한 JUnit 결과는 artifact `backend-e2e-results`, 실패 로그와 결과는 `backend-e2e-logs`에서 확인한다. `web E2E` 잡은 `run.sh --web`으로 웹 E2E를 실행하고, 실패 로그는 `web-e2e-logs`에 남긴다. 이와 병렬로 `화면 캡처` 잡이 `run.sh --capture-stack --keep`으로 시연 스택을 띄워 `pnpm capture`의 결과를 artifact `ui-capture`로 남기고, 실패 로그는 `ui-capture-logs`에 남긴다. 부하 테스트는 별도로 실행한다.

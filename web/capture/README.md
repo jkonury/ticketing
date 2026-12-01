@@ -28,13 +28,13 @@ CAPTURE_BASE_URL=http://localhost:13300 CAPTURE_QUEUE=1 pnpm capture
 
 ## CI
 
-PR의 `.github/workflows/ci.yml`에 있는 `web E2E + 화면 캡처` 잡은 웹 E2E와 캡처를 별도 스택에서 실행한다. 이미지와 측정 결과는 실행 페이지의 `ui-capture` artifact에 올라간다.
+PR의 `.github/workflows/ci.yml`에서 `web E2E` 잡과 `화면 캡처` 잡은 별도 러너에서 병렬로 실행되고, 각자 스택을 띄운다. 이미지와 측정 결과는 실행 페이지의 `ui-capture` artifact에 올라간다.
 
 ## 시각 회귀 비교와 기준 이미지
 
 - 390px·1440px의 기준 이미지는 CI(ubuntu-latest)에서 만든 것만 커밋한다. 320px는 이미지 캡처와 측정을 한다. 위치는 `web/capture/__screenshots__/<project>/`이다.
 - 로컬은 `VISUAL=1`을 지정하지 않으면 비교하지 않는다. 로컬에서 만든 이미지는 폰트·렌더링이 달라 커밋하지 않는다(`VISUAL=1 pnpm capture --update-snapshots`로 만들었다면 지운다).
-- CI는 `VISUAL=1`로 캡처하고, 비교가 실패하면 같은 스택에서 새 기준을 만들어 artifact `visual-baseline`으로 올린다(워크플로는 push하지 않는다). 실패 diff는 `web-e2e-logs`의 `web/test-results/`에 있다.
+- CI는 `VISUAL=1`로 캡처하고, 비교가 실패하면 같은 스택에서 새 기준을 만들어 artifact `visual-baseline`으로 올린다(워크플로는 push하지 않는다). 실패 diff는 `ui-capture-logs`의 `web/test-results/`에 있다.
 
 ### 기준 갱신 절차
 

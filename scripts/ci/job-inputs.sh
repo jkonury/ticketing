@@ -19,11 +19,11 @@ backend_modules=('common/**' 'contract/**' 'core*/**' 'payment*/**' 'settlement*
 case "$job" in
   backend | images | backend-e2e) excludes=("${agent_tools[@]}" "${docs[@]}" 'web/**') ;;
   web) excludes=("${agent_tools[@]}" "${docs[@]}" "${backend_modules[@]}" 'observability/**') ;;
-  web-e2e) excludes=("${agent_tools[@]}" "${docs[@]}" 'observability/**') ;;
+  web-e2e | ui-capture) excludes=("${agent_tools[@]}" "${docs[@]}" 'observability/**') ;;
   # 알림 규칙 검사가 docs/runbook.md의 절 제목을 확인한다.
   observability) excludes=("${agent_tools[@]}" 'web/**') ;;
   docs) excludes=() ;;
-  *) echo "사용법: $0 <backend|images|backend-e2e|web|web-e2e|observability|docs>" >&2; exit 2 ;;
+  *) echo "사용법: $0 <backend|images|backend-e2e|web|web-e2e|ui-capture|observability|docs>" >&2; exit 2 ;;
 esac
 
 pathspecs=(.)
