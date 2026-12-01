@@ -44,7 +44,9 @@ class ScheduleSuspensionIntegrationTests(
 
     private val amount = BigDecimal(100_000)
     private val performanceId = System.nanoTime()
-    private val token = run {
+
+    // 앞선 테스트가 고정한 공용 시계는 @BeforeEach에서 풀린다. 그 뒤에 발급해야 만료 시각이 어긋나지 않는다.
+    private val token by lazy {
         val member = Member("test@example.com", "unused", "이름", Role.USER, Instant.now()).apply { id = performanceId }
         "Bearer ${tokens.issueAccessToken(member).value}"
     }
