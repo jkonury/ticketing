@@ -183,7 +183,7 @@ test('좌석 구역 탭', async ({ browser }, testInfo) => {
     ).toBeFocused();
 
     const viewport = panel.locator('[data-seat-viewport]');
-    const rowNumber = viewport.getByText('1열', { exact: true });
+    const rowNumber = viewport.getByText('1열', { exact: true }).first();
     const firstSeat = panel.getByRole('button', {
       name: /^1층 B구역 1열 1번,/,
     });
@@ -216,8 +216,11 @@ test('좌석 구역 탭', async ({ browser }, testInfo) => {
     const viewportBox = await viewport.boundingBox();
     const rowBox = await rowNumber.boundingBox();
     if (!viewportBox || !rowBox) throw new Error('행 번호를 측정할 수 없어요.');
-    expect(rowBox.x - viewportBox.x).toBeGreaterThanOrEqual(0);
-    expect(rowBox.x - viewportBox.x).toBeLessThanOrEqual(6);
+    // 데스크톱은 격자를 가운데 정렬하므로, 스크롤 중 행 번호 고정은 모바일에서만 확인한다.
+    if (testInfo.project.use.isMobile) {
+      expect(rowBox.x - viewportBox.x).toBeGreaterThanOrEqual(0);
+      expect(rowBox.x - viewportBox.x).toBeLessThanOrEqual(6);
+    }
 
     await firstTab.click();
     await expect(panels).toHaveCount(1);

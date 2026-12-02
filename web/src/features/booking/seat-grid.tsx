@@ -286,7 +286,7 @@ export function SeatGrid({ seats, ...state }: { seats: Seat[] } & SeatState) {
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
       <div
         aria-hidden="true"
-        className="mx-auto w-4/5 rounded-b-card border border-line bg-brand-soft py-2 text-center text-caption font-semibold text-fg-muted"
+        className="mx-auto mt-1 w-3/5 max-w-md rounded-t-[50%_100%] border-t-2 border-line-strong bg-linear-to-b from-brand-soft to-surface py-2 text-center text-caption font-bold tracking-[0.3em] text-fg-muted"
       >
         무대
       </div>
@@ -294,7 +294,7 @@ export function SeatGrid({ seats, ...state }: { seats: Seat[] } & SeatState) {
         <div
           role="tablist"
           aria-label="좌석 구역"
-          className="grid grid-cols-2 gap-2 rounded-card border border-brand-line bg-brand-soft/50 p-2 sm:grid-cols-[repeat(auto-fit,minmax(6.5rem,1fr))]"
+          className="flex flex-wrap justify-center gap-2"
         >
           {sections.map((layout, index) => {
             const selected = active === layout;
@@ -309,7 +309,7 @@ export function SeatGrid({ seats, ...state }: { seats: Seat[] } & SeatState) {
                 aria-selected={selected}
                 aria-controls={`${tabId}-panel-${index}`}
                 tabIndex={selected ? 0 : -1}
-                className="min-w-11 px-2! py-1! text-caption wrap-anywhere"
+                className="min-w-24 px-3! py-1! text-caption wrap-anywhere"
                 onFocus={() => setSection(layout.section)}
                 onClick={() => setSection(layout.section)}
                 onKeyDown={(event) => moveTab(event, index)}
@@ -454,11 +454,11 @@ const SeatRows = memo(function SeatRows({
   SeatNavigation) {
   const columnCount = Math.max(...rows.map((row) => row.seats.length));
   return (
-    <div className="grid w-max min-w-full grid-cols-[max-content_minmax(0,1fr)] items-center gap-x-1 [--seat-size:2.75rem] lg:[--seat-size:1.75rem]">
+    <div className="mx-auto grid w-max grid-cols-[max-content_max-content_max-content] items-center [--seat-size:2.75rem] lg:[--seat-size:1.75rem]">
       {rows.map(({ row, seats }) => (
         <div
           key={row}
-          className="col-span-2 grid grid-cols-subgrid items-center"
+          className="col-span-3 grid grid-cols-subgrid items-center"
         >
           <span
             aria-hidden="true"
@@ -490,6 +490,12 @@ const SeatRows = memo(function SeatRows({
               />
             ))}
           </div>
+          <span
+            aria-hidden="true"
+            className="hidden min-w-6 lg:flex items-center self-stretch pb-1 pl-1 text-caption font-semibold whitespace-nowrap text-fg-muted"
+          >
+            {row}열
+          </span>
         </div>
       ))}
     </div>
