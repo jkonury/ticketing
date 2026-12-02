@@ -72,5 +72,6 @@
 | [0056](0056-container-images-per-module.md) | 공통 JVM Dockerfile과 web standalone 이미지로 앱별 컨테이너 빌드 | 합의 |
 | [0057](0057-editorial-ui.md) | 오픈석 전 화면의 편집형 디자인 | 합의 |
 | [0058](0058-schedule-queue-window.md) | 회차별 대기열 적용 기간과 realtime 소유 정책 | 합의 |
-| [0059](0059-concise-booking-ui.md) | 간결한 예매 화면과 좌석 등급 색 | 합의 |
+| [0059](0059-concise-booking-ui.md) | 간결한 예매 화면과 좌석 등급 색 | 합의 (일부 변경: 0061) |
 | [0060](0060-sales-stats-batch-on-settlement-copies.md) | 정산 사본에서 계산하는 판매 통계 집계 Batch | 합의 |
+| [0061](0061-poster-led-redesign.md) | 포스터 중심 탐색과 촘촘한 예매 흐름으로의 화면 개편 | 합의 |
