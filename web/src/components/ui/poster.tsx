@@ -1,5 +1,5 @@
 import { cx } from '@/lib/cx';
-import type { PerformanceGenre } from '@/lib/performance-genre';
+import { genreLabels, type PerformanceGenre } from '@/lib/performance-genre';
 import { PosterImage } from './poster-image';
 
 const backgrounds = [
@@ -51,63 +51,42 @@ export interface PosterProps {
   title: string;
   /** 포스터 이미지가 로드되면 생성형 위에 표시한다. */
   imageUrl?: string | null;
-  /** 주변에 공연명이 있으면 기본 포스터에서 제목을 생략한다. */
-  hideFallbackTitle?: boolean;
-  /** 제목 전체가 담긴 대체 포스터를 사용한다. 미분류 공연은 null을 넘긴다. */
-  typographicGenre?: PerformanceGenre | null;
+  /** 생성형 포스터의 무늬와 장르 표시를 정한다. 미분류 공연은 null을 넘긴다. */
+  genre?: PerformanceGenre | null;
   eager?: boolean;
   className?: string;
 }
 
+/** 이미지가 없을 때의 생성형 포스터는 제목을 쓰지 않는다. 제목은 주변 텍스트가 맡는다. */
 export function Poster({
   id,
   title,
   imageUrl,
-  hideFallbackTitle = false,
-  typographicGenre,
+  genre,
   eager = false,
   className,
 }: PosterProps) {
   const hash = posterHash(id, title);
-  const typographic = typographicGenre !== undefined;
-  const pattern = typographicGenre
-    ? genrePatterns[typographicGenre]
+  const pattern = genre
+    ? genrePatterns[genre]
     : patterns[(hash >>> 8) % patterns.length];
 
   return (
     <div
       data-visual-mask
       className={cx(
-        'relative isolate w-full overflow-hidden',
+        'relative isolate aspect-[3/4] w-full overflow-hidden',
         backgrounds[posterPaletteIndex(id, title)],
-        typographic ? 'poster-type grid' : 'aspect-[3/4]',
         className,
       )}
     >
-      <div
-        aria-hidden="true"
-        className={
-          typographic ? 'relative grid content-end' : 'absolute inset-0'
-        }
-      >
+      <div aria-hidden="true" className="absolute inset-0">
         <div className={cx('poster-art absolute inset-0', pattern)} />
-        {typographic ? (
-          <p className="poster-type-title relative font-extrabold break-keep wrap-anywhere text-white">
-            {title}
-          </p>
-        ) : (
-          <>
-            <span className="poster-initial">
-              {Array.from(title.trim())[0]}
-            </span>
-            {!hideFallbackTitle && (
-              <div className="absolute inset-x-0 bottom-0 bg-linear-to-t from-fg/85 to-transparent px-3 pt-8 pb-3">
-                <p className="text-body font-extrabold break-keep wrap-anywhere text-white">
-                  {title}
-                </p>
-              </div>
-            )}
-          </>
+        <span className="poster-initial">{Array.from(title.trim())[0]}</span>
+        {genre && (
+          <span className="absolute top-3 left-3 text-caption font-bold tracking-wide text-white/80">
+            {genreLabels[genre]}
+          </span>
         )}
       </div>
       {imageUrl && (

@@ -64,6 +64,7 @@ describe('좌석 그리드', () => {
         startsAt: '2027-01-01T10:00:00Z',
       },
       seats: [seats[0]],
+      colors: new Map([[seats[0].grade, 'bg-seat-grade-1']]),
       pending: false,
       notice: '',
       onRemove,
@@ -78,6 +79,35 @@ describe('좌석 그리드', () => {
     view.rerender(<SeatSummary {...props} ready />);
     fireEvent.click(remove);
     expect(onRemove).toHaveBeenCalledExactlyOnceWith(seats[0]);
+  });
+  it('남은 선택 수만큼 빈 슬롯을 보여 주고 선택 좌석을 하단 바 칩으로 알린다', () => {
+    const props = {
+      schedule: {
+        id: 1,
+        performanceTitle: '공연',
+        startsAt: '2027-01-01T10:00:00Z',
+      },
+      colors: new Map([[seats[0].grade, 'bg-seat-grade-1']]),
+      ready: true,
+      pending: false,
+      notice: '',
+      onRemove: vi.fn(),
+      onSubmit: vi.fn(),
+    };
+    const view = render(<SeatSummary {...props} seats={[]} />);
+    expect(screen.queryByText(/번째 좌석/)).not.toBeInTheDocument();
+    expect(screen.getByText('선택한 좌석이 없어요.')).toBeVisible();
+
+    view.rerender(<SeatSummary {...props} seats={[seats[0]]} />);
+    expect(screen.getAllByText(/^\d번째 좌석$/)).toHaveLength(3);
+    // 칩은 장식이다. 접근 가능한 목록은 해제 버튼이 있는 하나뿐이다.
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+    const dot = document.querySelector('li i');
+    expect(dot).toHaveClass('bg-seat-grade-1');
+    expect(screen.getAllByText(/A 1열 1번/).length).toBeGreaterThan(0);
+
+    view.rerender(<SeatSummary {...props} seats={seats.slice(0, 4)} />);
+    expect(screen.queryByText(/번째 좌석/)).not.toBeInTheDocument();
   });
   it('좌석 레이블에 위치, 등급, 가격, 상태를 담는다', () => {
     expect(seatLabel(seats[0], 'AVAILABLE')).toBe(

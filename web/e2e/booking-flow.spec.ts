@@ -56,18 +56,21 @@ test('브라우저 예매와 좌석 전파 및 JWT 비노출', async ({
     await expect
       .poll(
         async () => {
+          // 추천 Hero에 오른 공연은 목록에서 빠지고, 현재 슬라이드일 때만 링크가 보인다.
+          const rail = buyer.getByRole('button', {
+            name: `${show.title} 보기`,
+          });
+          if (await rail.count()) await rail.click();
           if (await buyer.getByRole('link', { name: show.title }).count())
             return true;
           await buyer.reload();
-          return (
-            (await buyer.getByRole('link', { name: show.title }).count()) > 0
-          );
+          return false;
         },
         { timeout: 45_000, intervals: [1000, 3000, 5000] },
       )
       .toBe(true);
     await buyer.getByRole('link', { name: show.title }).click();
-    await expect(buyer.getByText(/잔여 좌석 \d+ \/ 8/)).toBeVisible();
+    await expect(buyer.getByText(/잔여 \d+ \/ 8석/)).toBeVisible();
     await buyer.getByRole('link', { name: '예매하기' }).click();
     await expect(buyer.getByRole('heading', { name: '좌석 선택' })).toBeVisible(
       { timeout: 45_000 },
@@ -99,7 +102,7 @@ test('브라우저 예매와 좌석 전파 및 JWT 비노출', async ({
     await expect(buyer.getByRole('heading', { name: '예매 완료' })).toBeVisible(
       { timeout: 45_000 },
     );
-    await buyer.getByRole('link', { name: '내 예매' }).click();
+    await buyer.getByRole('link', { name: '내 예매', exact: true }).click();
     const row = buyer.getByRole('listitem').filter({ hasText: show.title });
     await expect(row).toContainText('예매 확정');
     await expect(row).toContainText('결제 완료');
@@ -111,7 +114,7 @@ test('브라우저 예매와 좌석 전파 및 JWT 비노출', async ({
     await login(organizer, show.organizer.email, show.organizer.password);
     await organizer.goto('/organizer');
     await expect(
-      organizer.getByRole('row').filter({ hasText: show.title }),
+      organizer.getByRole('group').filter({ hasText: show.title }),
     ).toContainText('2 / 8');
     await buyerGuard.assertClean();
     await viewerGuard.assertClean();

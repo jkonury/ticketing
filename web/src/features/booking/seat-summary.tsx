@@ -3,6 +3,7 @@ import { ChevronUp } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { InlineError } from '@/components/ui/feedback';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
+import { cx } from '@/lib/cx';
 import { formatSeoul } from '@/lib/datetime';
 import {
   SEAT_LIMIT,
@@ -15,12 +16,16 @@ import { won } from './seat-grid';
 
 const holdMessage = '좌석을 확보한 뒤 선점 시간이 끝나기 전에 결제해 주세요.';
 
+const dotClass = 'size-3 shrink-0 rounded-[4px] border-[1.5px]';
+
 function SelectedSeatList({
   seats,
+  colors,
   canEdit,
   onRemove,
 }: {
   seats: Seat[];
+  colors: ReadonlyMap<string, string>;
   canEdit: boolean;
   onRemove: (seat: Seat) => void;
 }) {
@@ -34,7 +39,11 @@ function SelectedSeatList({
           key={seat.seatId}
           className="flex items-center justify-between gap-2 py-1"
         >
-          <div className="min-w-0 wrap-anywhere">
+          <i
+            aria-hidden="true"
+            className={cx(dotClass, colors.get(seat.grade))}
+          />
+          <div className="min-w-0 flex-1 wrap-anywhere">
             <p className="font-semibold text-fg">{seatName(seat)}</p>
             <p className="text-fg-muted tabular-nums">
               {seat.grade}석 · {won(seat.price)}
@@ -55,9 +64,28 @@ function SelectedSeatList({
   );
 }
 
+/** 더 고를 수 있는 좌석 수만큼 빈 슬롯을 보여 준다. 장식이라 보조기술에는 알리지 않는다. */
+function EmptySlots({ taken }: { taken: number }) {
+  const rest = Math.max(SEAT_LIMIT - taken, 0);
+  if (rest === 0 || taken === 0) return null;
+  return (
+    <div aria-hidden="true" className="mt-1 grid gap-1">
+      {Array.from({ length: rest }, (_, index) => (
+        <div
+          key={index}
+          className="rounded-control border border-dashed border-line-strong px-3 py-2 text-caption text-fg-muted"
+        >
+          {taken + index + 1}번째 좌석
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function SeatSummary({
   schedule,
   seats,
+  colors,
   ready,
   pending,
   notice,
@@ -67,6 +95,7 @@ export function SeatSummary({
 }: {
   schedule: Schedule;
   seats: Seat[];
+  colors: ReadonlyMap<string, string>;
   ready: boolean;
   pending: boolean;
   notice: string;
@@ -108,12 +137,34 @@ export function SeatSummary({
         <p className="text-caption text-fg-muted">{SEAT_LIMIT_MESSAGE}</p>
       </div>
       <div className="hidden lg:block">
-        <SelectedSeatList seats={seats} canEdit={canEdit} onRemove={onRemove} />
+        <SelectedSeatList
+          seats={seats}
+          colors={colors}
+          canEdit={canEdit}
+          onRemove={onRemove}
+        />
+        <EmptySlots taken={count} />
       </div>
       {notice && (
         <InlineError role="alert" className="col-span-full wrap-anywhere">
           {notice}
         </InlineError>
+      )}
+      {count > 0 && (
+        <ul
+          aria-hidden="true"
+          className="col-span-full m-0 flex list-none gap-1.5 overflow-x-auto p-0 lg:hidden"
+        >
+          {seats.map((seat) => (
+            <li
+              key={seat.seatId}
+              className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-pill bg-canvas px-2.5 text-caption font-semibold whitespace-nowrap"
+            >
+              <i className={cx(dotClass, colors.get(seat.grade))} />
+              {seat.section} {seat.row}열 {seat.number}번
+            </li>
+          ))}
+        </ul>
       )}
       <div className="lg:hidden">
         <Sheet>
@@ -142,6 +193,7 @@ export function SeatSummary({
             )}
             <SelectedSeatList
               seats={seats}
+              colors={colors}
               canEdit={canEdit}
               onRemove={onRemove}
             />

@@ -1,9 +1,10 @@
 'use client';
 
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { seatGradeColors } from '@/lib/seat-grade';
 import { useEventStream } from '@/features/stream/use-event-stream';
 import {
   bookingSchema,
@@ -193,6 +194,11 @@ export function Seats({
       setNotice(bookingError(code));
     }
   }
+  const gradeColors = useMemo(
+    () =>
+      new Map(seatGradeColors(seats).map(({ grade, color }) => [grade, color])),
+    [seats],
+  );
   const chosen = seats.filter((seat) => selected.includes(seat.seatId));
   const toggle = useCallback(
     (seat: Seat) => {
@@ -269,6 +275,7 @@ export function Seats({
       <SeatSummary
         schedule={schedule}
         seats={chosen}
+        colors={gradeColors}
         ready={ready}
         pending={pending}
         notice={notice}

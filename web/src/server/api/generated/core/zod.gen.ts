@@ -883,6 +883,7 @@ export const zCreateResponse = zBookingResponse;
 export const zMineQuery = z.object({
   cursor: z.int().optional(),
   performanceId: z.int().optional(),
+  view: z.enum(['UPCOMING', 'PAST', 'CANCELLED']).optional(),
   size: z
     .int()
     .min(-2147483648, {

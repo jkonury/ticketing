@@ -21,6 +21,7 @@ it('결제 상태 조회 실패를 안내한다', () => {
   render(
     <BookingList
       view={{
+        tab: 'upcoming',
         paymentsStatus: 'unavailable',
         couponsStatus: 'ok',
         coupons: [],
@@ -53,6 +54,7 @@ it('서버 시각 기준으로 결제를 재개할 수 있는 카드에만 결�
   render(
     <BookingList
       view={{
+        tab: 'upcoming',
         bookings: [
           pending,
           {
@@ -96,6 +98,105 @@ it('서버 시각 기준으로 결제를 재개할 수 있는 카드에만 결�
   expect(requested.queryByRole('button')).toBeNull();
   expect(expired.queryByRole('button')).toBeNull();
   expect(confirmed.getByRole('button', { name: '예매 취소' })).toBeVisible();
+});
+
+const base: MyPageView['bookings'][number] = {
+  id: 1,
+  performanceId: 2,
+  title: '공연',
+  status: 'CONFIRMED',
+  startsAt: '2026-12-12T04:00:00Z',
+  seatCount: 1,
+  amount: 10000,
+  createdAt: '2026-11-12T04:09:00Z',
+  expiresAt: '2026-11-12T04:12:00Z',
+  paymentRequestedAt: null,
+  payment: null,
+};
+function viewOf(
+  tab: MyPageView['tab'],
+  bookings: MyPageView['bookings'],
+): MyPageView {
+  return {
+    tab,
+    bookings,
+    paymentsStatus: 'ok',
+    couponsStatus: 'ok',
+    coupons: [],
+    nextCursor: null,
+    serverTime: '2026-12-02T04:00:00Z',
+  };
+}
+
+it('탭 링크로 이동하고 현재 탭을 aria-current로 알린다', () => {
+  render(<BookingList view={viewOf('past', [])} />);
+  const nav = within(screen.getByRole('navigation', { name: '예매 구분' }));
+  expect(nav.getByRole('link', { name: '지난 공연' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  expect(nav.getByRole('link', { name: '예정' })).toHaveAttribute(
+    'href',
+    '/my',
+  );
+  expect(nav.getByRole('link', { name: '예정' })).not.toHaveAttribute(
+    'aria-current',
+  );
+  expect(nav.getByRole('link', { name: '취소' })).toHaveAttribute(
+    'href',
+    '/my?tab=cancelled',
+  );
+  expect(screen.getByText('예매 내역이 없어요.')).toBeVisible();
+});
+
+it('예정 탭은 회차가 가장 이른 예매를 D-day 카드로 먼저 보여 준다', () => {
+  render(
+    <BookingList
+      view={viewOf('upcoming', [
+        {
+          ...base,
+          id: 1,
+          title: '나중 공연',
+          startsAt: '2026-12-20T04:00:00Z',
+        },
+        {
+          ...base,
+          id: 2,
+          title: '가까운 공연',
+          startsAt: '2026-12-05T04:00:00Z',
+        },
+      ])}
+    />,
+  );
+  const [first, second] = screen.getAllByRole('listitem');
+  expect(within(first).getByText('가까운 공연')).toBeVisible();
+  expect(within(first).getByText('D-3')).toBeVisible();
+  expect(within(second).getByText('나중 공연')).toBeVisible();
+  expect(within(second).queryByText(/^D-/)).toBeNull();
+});
+
+it('지난 공연 탭에는 취소 버튼과 D-day가 없다', () => {
+  render(<BookingList view={viewOf('past', [base])} />);
+  expect(screen.queryByRole('button', { name: '예매 취소' })).toBeNull();
+  expect(screen.queryByText(/^D-/)).toBeNull();
+});
+
+it('취소 탭은 취소·만료 예매를 한 줄 행으로 보여 준다', () => {
+  render(
+    <BookingList
+      view={viewOf('cancelled', [
+        { ...base, id: 3, title: '취소한 공연', status: 'CANCELLED' },
+        { ...base, id: 4, title: '만료된 공연', status: 'EXPIRED' },
+      ])}
+    />,
+  );
+  const [cancelled, expired] = screen
+    .getAllByRole('listitem')
+    .map((item) => within(item));
+  expect(cancelled.getByText('취소한 공연')).toBeVisible();
+  expect(cancelled.getByText('취소')).toBeVisible();
+  expect(expired.getByText('만료된 공연')).toBeVisible();
+  expect(screen.queryByRole('button')).toBeNull();
 });
 
 it('예매 취소는 확인 다이얼로그를 거친다', async () => {

@@ -1,0 +1,1010 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>오픈석 디자인 개편 목업</title>
+<style>
+  @font-face { font-family: P; font-weight: 400; src: url(../../../web/src/app/fonts/Pretendard-Regular.subset.woff2) format('woff2'); }
+  @font-face { font-family: P; font-weight: 600; src: url(../../../web/src/app/fonts/Pretendard-SemiBold.subset.woff2) format('woff2'); }
+  @font-face { font-family: P; font-weight: 700; src: url(../../../web/src/app/fonts/Pretendard-Bold.subset.woff2) format('woff2'); }
+  @font-face { font-family: P; font-weight: 800; src: url(../../../web/src/app/fonts/Pretendard-ExtraBold.subset.woff2) format('woff2'); }
+
+  :root {
+    /* 기존 토큰 유지 */
+    --canvas: #f7f7fc; --surface: #fff; --fg: #141a33; --muted: #5b6478; --line: #e2e5ec; --line-strong: #8a93a6;
+    --brand: #4338ca; --brand-strong: #3730a3; --brand-soft: #e0e7ff; --brand-line: #a5b4fc;
+    --warning: #d97706; --warning-soft: #fef3c7; --warning-strong: #92400e;
+    --danger: #dc2626; --danger-soft: #fee2e2; --success-strong: #166534; --success-soft: #dcfce7;
+    --held: #e7e9ef; --held-stripe: #c4cad6; --sold: #4b5563;
+    /* 새 토큰 제안 */
+    --ink: #0e1024; --ink-2: #1a1d3a; --on-ink: #f4f5ff; --on-ink-muted: #a9adc9;
+    --grade-1: #fbcfe8; --grade-1-line: #db2777;
+    --grade-2: #fed7aa; --grade-2-line: #ea580c;
+    --grade-3: #99f6e4; --grade-3-line: #0d9488;
+    --grade-4: #bfdbfe; --grade-4-line: #2563eb;
+    --r-control: 8px; --r-card: 12px; --r-lg: 16px;
+    --shadow-float: 0 12px 32px rgb(14 16 36 / .14), 0 2px 6px rgb(14 16 36 / .06);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 P, 'Pretendard Variable', Pretendard, system-ui, sans-serif; color: var(--fg); background: #dfe1ea; }
+  .num { font-variant-numeric: tabular-nums; }
+  h1, h2, h3, h4, p, dl { margin: 0; }
+  a { color: inherit; text-decoration: none; }
+  button { font: inherit; }
+
+  /* 문서 틀 */
+  .doc { max-width: 1400px; margin: 0 auto; padding: 48px 24px 96px; }
+  .doc-head h1 { font-size: 36px; font-weight: 800; letter-spacing: -0.02em; }
+  .doc-head .lead { color: var(--muted); margin-top: 8px; max-width: 760px; }
+  .principles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 28px 0 20px; }
+  .principles div { background: var(--surface); border-radius: var(--r-card); padding: 20px; }
+  .principles b { display: block; font-size: 18px; margin-bottom: 6px; }
+  .principles p { color: var(--muted); font-size: 14px; }
+  @media print { .toc { display: none; } }
+  .toc { display: flex; flex-wrap: wrap; gap: 8px; position: sticky; top: 0; z-index: 20; padding: 12px 0; background: #dfe1ea; }
+  .toc a { background: var(--surface); padding: 6px 14px; border-radius: 999px; font-size: 14px; font-weight: 600; }
+  .toc a:hover { background: var(--brand); color: #fff; }
+  section.screen { margin-top: 64px; scroll-margin-top: 64px; }
+  .screen-head { display: grid; grid-template-columns: 260px 1fr; gap: 32px; margin-bottom: 20px; align-items: start; }
+  .screen-head h2 { font-size: 26px; font-weight: 800; }
+  .screen-head h2 small { display: block; font-size: 14px; color: var(--brand); font-weight: 700; margin-bottom: 4px; }
+  .changes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; font-size: 14px; }
+  .changes > div { background: var(--surface); border-radius: var(--r-card); padding: 14px 18px; }
+  .changes h4 { font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  .changes ul { margin: 0; padding-left: 18px; }
+  .changes li + li { margin-top: 4px; }
+  .tag-api { display: inline-block; font-size: 11px; font-weight: 700; color: var(--warning-strong); background: var(--warning-soft); border-radius: 4px; padding: 0 6px; margin-left: 4px; vertical-align: 1px; }
+  .frames { display: flex; gap: 24px; align-items: flex-start; }
+  .frame { background: var(--canvas); border-radius: 14px; overflow: hidden; box-shadow: 0 20px 50px rgb(14 16 36 / .18); flex: 1; min-width: 0; }
+  .frame.mobile { flex: 0 0 390px; }
+  .frame-bar { height: 30px; background: #eceef4; display: flex; align-items: center; gap: 6px; padding: 0 12px; }
+  .frame-bar i { width: 10px; height: 10px; border-radius: 50%; background: #c9ccd8; }
+  .frame-bar span { margin-left: 10px; font-size: 12px; color: var(--muted); }
+
+  /* 앱 공통 */
+  .app-header { height: 64px; background: rgb(255 255 255 / .92); border-bottom: 1px solid var(--line); display: flex; align-items: center; padding: 0 40px; gap: 32px; }
+  .app-header.on-ink { background: transparent; border-color: rgb(255 255 255 / .08); color: var(--on-ink); position: absolute; inset: 0 0 auto 0; z-index: 2; }
+  .wordmark { font-weight: 800; font-size: 20px; color: var(--brand); letter-spacing: -0.02em; display: flex; align-items: center; gap: 8px; }
+  .on-ink .wordmark { color: #fff; }
+  .wordmark .dot { width: 22px; height: 22px; border-radius: 7px 7px 3px 3px; background: var(--brand); position: relative; }
+  .on-ink .wordmark .dot { background: #fff; }
+  .wordmark .dot::after { content: ''; position: absolute; left: 5px; right: 5px; bottom: 4px; height: 4px; border-radius: 2px; background: #fff; }
+  .on-ink .wordmark .dot::after { background: var(--ink); }
+  .app-nav { display: flex; gap: 4px; font-size: 15px; font-weight: 600; }
+  .app-nav a { padding: 8px 12px; border-radius: var(--r-control); color: var(--muted); }
+  .on-ink .app-nav a { color: var(--on-ink-muted); }
+  .app-nav a.on { color: var(--fg); }
+  .on-ink .app-nav a.on { color: #fff; }
+  .header-right { margin-left: auto; display: flex; align-items: center; gap: 12px; font-size: 14px; font-weight: 600; }
+  .avatar { width: 34px; height: 34px; border-radius: 50%; background: var(--brand-soft); color: var(--brand-strong); display: grid; place-items: center; font-weight: 700; font-size: 14px; }
+
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 44px; padding: 0 18px; border-radius: var(--r-control); font-weight: 700; font-size: 15px; border: 1px solid transparent; cursor: pointer; white-space: nowrap; }
+  .btn-primary { background: var(--brand); color: #fff; }
+  .btn-primary:hover { background: var(--brand-strong); }
+  .btn-secondary { background: var(--surface); border-color: var(--line); color: var(--fg); }
+  .btn-ghost-ink { background: rgb(255 255 255 / .1); color: #fff; border-color: rgb(255 255 255 / .2); }
+  .btn-white { background: #fff; color: var(--ink); }
+  .btn-lg { height: 52px; font-size: 16px; padding: 0 24px; }
+  .btn-block { width: 100%; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); }
+  .muted { color: var(--muted); }
+  .eyebrow { font-size: 13px; font-weight: 700; color: var(--brand); letter-spacing: .02em; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); font-size: 14px; font-weight: 600; color: var(--muted); }
+  .chip.on { background: var(--fg); color: #fff; border-color: var(--fg); }
+  .chip .count { font-size: 12px; opacity: .7; }
+  .badge { display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border-radius: 6px; font-size: 12px; font-weight: 700; }
+  .badge-success { background: var(--success-soft); color: var(--success-strong); }
+  .badge-neutral { background: #eef0f5; color: var(--muted); }
+  .badge-brand { background: var(--brand-soft); color: var(--brand-strong); }
+  .badge-ink { background: rgb(14 16 36 / .72); color: #fff; backdrop-filter: blur(6px); }
+  .badge-warn { background: var(--warning-soft); color: var(--warning-strong); }
+  .gdot { width: 12px; height: 12px; border-radius: 4px; display: inline-block; flex: none; }
+  .g1 { background: var(--grade-1); box-shadow: inset 0 0 0 1.5px var(--grade-1-line); }
+  .g2 { background: var(--grade-2); box-shadow: inset 0 0 0 1.5px var(--grade-2-line); }
+  .g3 { background: var(--grade-3); box-shadow: inset 0 0 0 1.5px var(--grade-3-line); }
+  .g4 { background: var(--grade-4); box-shadow: inset 0 0 0 1.5px var(--grade-4-line); }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 0 40px; }
+
+  /* 포스터 */
+  .poster { position: relative; aspect-ratio: 3 / 4; border-radius: 10px; overflow: hidden; background: var(--ink-2); }
+  .poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .gen { position: absolute; inset: 0; padding: 18px; display: flex; flex-direction: column; justify-content: space-between; color: #fff; }
+  .gen small { font-size: 11px; font-weight: 700; letter-spacing: .14em; opacity: .75; }
+  .gen b { font-size: 26px; line-height: 1.15; font-weight: 800; letter-spacing: -0.03em; word-break: keep-all; }
+  .gen-sports { background: radial-gradient(120% 80% at 100% 0%, #f97316 0%, transparent 55%), linear-gradient(160deg, #7c2d12, #431407); }
+  .gen-exhibit { background: repeating-linear-gradient(0deg, transparent 0 23px, rgb(255 255 255 / .12) 23px 24px), repeating-linear-gradient(90deg, transparent 0 23px, rgb(255 255 255 / .12) 23px 24px), linear-gradient(160deg, #be185d, #500724); }
+  .gen-musical { background: repeating-radial-gradient(circle at 50% 110%, transparent 0 26px, rgb(255 255 255 / .14) 26px 28px), linear-gradient(170deg, #4338ca, #1e1b4b); }
+  .gen-theater { background: repeating-linear-gradient(90deg, rgb(255 255 255 / .0) 0 18px, rgb(255 255 255 / .1) 18px 36px), linear-gradient(180deg, #312e81, #0e1024); }
+  .gen-classic { background: repeating-radial-gradient(circle at 50% 45%, transparent 0 14px, rgb(255 255 255 / .12) 14px 15px), linear-gradient(170deg, #1e3a8a, #0e1024); }
+  .gen-standup { background: radial-gradient(60% 50% at 50% 30%, #facc15 0%, transparent 70%), linear-gradient(180deg, #6b21a8, #2e1065); }
+
+  /* ===== 01 홈 ===== */
+  .hero { position: relative; background: var(--ink); color: var(--on-ink); overflow: hidden; }
+  .hero-bg { position: absolute; inset: -40px; background: url(../../../scripts/dev/posters/last-ballet.webp) center/cover; filter: blur(40px) saturate(1.2); opacity: .45; }
+  .hero::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, var(--ink) 25%, rgb(14 16 36 / .55) 65%, rgb(14 16 36 / .2)); }
+  .hero-inner { position: relative; z-index: 1; display: grid; grid-template-columns: 1fr 300px; gap: 56px; align-items: end; padding-top: 112px; padding-bottom: 44px; }
+  .hero h1 { font-size: 60px; line-height: 1.08; font-weight: 800; letter-spacing: -0.035em; margin: 14px 0 18px; }
+  .hero-meta { display: flex; gap: 20px; color: var(--on-ink-muted); font-size: 15px; }
+  .hero-meta b { color: #fff; font-weight: 600; }
+  .hero-actions { display: flex; gap: 10px; margin-top: 28px; }
+  .hero .poster { box-shadow: 0 30px 60px rgb(0 0 0 / .5); transform: rotate(1.5deg); }
+  .hero-rail { position: relative; z-index: 1; display: flex; align-items: center; gap: 14px; padding-bottom: 28px; }
+  .hero-rail .thumb { width: 44px; aspect-ratio: 3/4; border-radius: 6px; overflow: hidden; opacity: .5; outline: 2px solid transparent; outline-offset: 2px; }
+  .hero-rail .thumb.on { opacity: 1; outline-color: #fff; }
+  .hero-rail .thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .hero-rail .count { margin-left: 8px; font-size: 13px; color: var(--on-ink-muted); }
+  .hero-rail .count b { color: #fff; }
+  .browse { padding-top: 40px; padding-bottom: 56px; }
+  .browse-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+  .browse-head h2 { font-size: 28px; font-weight: 800; letter-spacing: -0.02em; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .sort { font-size: 14px; color: var(--muted); font-weight: 600; }
+  .sort b { color: var(--fg); }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 32px 20px; margin-top: 24px; }
+  .pcard .poster { transition: transform .2s; }
+  .pcard:hover .poster { transform: translateY(-4px); }
+  .pcard .badges { position: absolute; top: 10px; right: 10px; display: flex; gap: 6px; z-index: 1; }
+  .pcard-body { padding: 12px 2px 0; }
+  .pcard-body .meta { font-size: 13px; color: var(--muted); }
+  .pcard-body h3 { font-size: 17px; font-weight: 700; letter-spacing: -0.01em; margin: 2px 0 4px; line-height: 1.35; }
+  .pcard-body .date { font-size: 14px; color: var(--muted); }
+  .pcard-body .price { font-size: 15px; font-weight: 700; margin-top: 6px; }
+  .pcard-body .price span { font-weight: 400; color: var(--muted); font-size: 13px; }
+
+  /* 모바일 홈 */
+  .m-header { height: 56px; display: flex; align-items: center; padding: 0 16px; justify-content: space-between; }
+  .m-hero { position: relative; background: var(--ink); color: #fff; overflow: hidden; padding: 72px 16px 20px; }
+  .m-hero .hero-bg { opacity: .5; }
+  .m-hero::after { content: ''; position: absolute; inset: 0; background: linear-gradient(0deg, var(--ink) 30%, rgb(14 16 36 / .3)); }
+  .m-hero > * { position: relative; z-index: 1; }
+  .m-hero .app-header { position: absolute; z-index: 2; padding: 0 16px; height: 56px; }
+  .m-hero-row { display: flex; gap: 14px; align-items: flex-end; }
+  .m-hero .poster { width: 112px; flex: none; }
+  .m-hero h1 { font-size: 28px; line-height: 1.15; font-weight: 800; margin: 6px 0; letter-spacing: -0.03em; }
+  .m-dots { display: flex; gap: 6px; margin-top: 16px; }
+  .m-dots i { width: 6px; height: 6px; border-radius: 3px; background: rgb(255 255 255 / .35); }
+  .m-dots i.on { width: 18px; background: #fff; }
+  .m-chips { display: flex; gap: 8px; overflow: hidden; padding: 16px; }
+  .m-chips .chip { flex: none; height: 34px; }
+  .m-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px 12px; padding: 0 16px 24px; }
+  .m-grid .pcard-body h3 { font-size: 15px; }
+  .m-grid .gen b { font-size: 19px; }
+  .m-tabbar { position: sticky; bottom: 0; height: 64px; background: rgb(255 255 255 / .96); border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(3, 1fr); font-size: 11px; font-weight: 600; color: var(--muted); }
+  .m-tabbar div { display: grid; place-items: center; align-content: center; gap: 3px; }
+  .m-tabbar div.on { color: var(--brand); }
+  .m-tabbar svg { width: 22px; height: 22px; }
+
+  /* ===== 02 상세 ===== */
+  .detail-hero { position: relative; background: var(--ink); color: var(--on-ink); overflow: hidden; }
+  .detail-hero .hero-bg { opacity: .55; }
+  .detail-hero::after { content: ''; position: absolute; inset: 0; background: linear-gradient(0deg, var(--ink) 0%, rgb(14 16 36 / .6) 100%); }
+  .detail-hero-inner { position: relative; z-index: 1; display: grid; grid-template-columns: 240px 1fr; gap: 40px; padding-top: 104px; padding-bottom: 40px; align-items: end; }
+  .crumb { font-size: 14px; color: var(--on-ink-muted); margin-bottom: 12px; }
+  .detail-hero h1 { font-size: 52px; line-height: 1.1; font-weight: 800; letter-spacing: -0.035em; margin: 8px 0 24px; }
+  .facts { display: grid; grid-template-columns: repeat(4, auto); justify-content: start; gap: 0; border-top: 1px solid rgb(255 255 255 / .14); padding-top: 18px; }
+  .facts div { white-space: nowrap; padding-right: 22px; margin-right: 22px; border-right: 1px solid rgb(255 255 255 / .14); }
+  .facts div:last-child { border: 0; }
+  .facts dt { font-size: 13px; color: var(--on-ink-muted); }
+  .facts dd { margin: 2px 0 0; font-weight: 700; font-size: 17px; }
+  .detail-body { display: grid; grid-template-columns: 1fr 400px; gap: 48px; padding-top: 40px; padding-bottom: 64px; align-items: start; }
+  .detail-body h2 { font-size: 20px; font-weight: 800; margin-bottom: 14px; }
+  .detail-body .block + .block { margin-top: 40px; }
+  .intro { font-size: 17px; line-height: 1.75; color: #30364d; }
+  .price-table { width: 100%; border-collapse: collapse; }
+  .price-table td { padding: 14px 4px; border-bottom: 1px solid var(--line); }
+  .price-table td:first-child { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+  .price-table td:nth-child(2) { color: var(--muted); font-size: 14px; }
+  .price-table td:last-child { text-align: right; font-weight: 700; }
+  .venue { display: flex; gap: 16px; align-items: center; padding: 16px; }
+  .venue-map { width: 72px; height: 72px; border-radius: 10px; background: linear-gradient(135deg, #e0e7ff, #c7d2fe); display: grid; place-items: center; color: var(--brand); }
+  .book-panel { position: sticky; top: 24px; margin-top: -120px; z-index: 3; border-radius: var(--r-lg); box-shadow: var(--shadow-float); border: 0; overflow: hidden; }
+  .book-panel header { padding: 20px 22px 0; }
+  .book-panel h3 { font-size: 18px; font-weight: 800; }
+  .date-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 16px 22px; }
+  .date-cell { border: 1px solid var(--line); border-radius: 10px; text-align: center; padding: 8px 0; font-size: 13px; color: var(--muted); }
+  .date-cell b { display: block; font-size: 22px; color: var(--fg); line-height: 1.2; }
+  .date-cell.on { border-color: var(--brand); background: var(--brand); color: rgb(255 255 255 / .8); }
+  .date-cell.on b { color: #fff; }
+  .date-cell.off { opacity: .4; }
+  .slot { margin: 0 22px; border: 1.5px solid var(--brand); border-radius: 10px; padding: 14px 16px; background: #f5f6ff; }
+  .slot-top { display: flex; justify-content: space-between; align-items: baseline; }
+  .slot-top b { font-size: 18px; }
+  .meter { height: 6px; border-radius: 3px; background: var(--line); margin-top: 10px; overflow: hidden; }
+  .meter i { display: block; height: 100%; background: var(--brand); border-radius: 3px; }
+  .book-panel .grade-mini { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; padding: 16px 22px; font-size: 13px; }
+  .book-panel .grade-mini div { display: flex; align-items: center; gap: 6px; }
+  .book-panel .grade-mini b { margin-left: auto; font-weight: 700; }
+  .book-panel footer { padding: 16px 22px 20px; border-top: 1px solid var(--line); background: #fbfbfe; }
+  .book-panel footer p { font-size: 13px; color: var(--muted); margin-top: 10px; text-align: center; }
+
+  /* ===== 03 좌석 ===== */
+  .flow-head { background: var(--surface); border-bottom: 1px solid var(--line); }
+  .flow-head-inner { display: flex; align-items: center; gap: 20px; height: 76px; }
+  .flow-head .thumb { width: 40px; aspect-ratio: 3/4; border-radius: 5px; overflow: hidden; }
+  .flow-head .thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .flow-head h1 { font-size: 18px; font-weight: 800; }
+  .flow-head p { font-size: 13px; color: var(--muted); }
+  .steps { margin-left: auto; display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; color: var(--line-strong); }
+  .steps .s { display: flex; align-items: center; gap: 6px; }
+  .steps .s i { width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid currentColor; display: grid; place-items: center; font-style: normal; font-size: 11px; }
+  .steps .s.done { color: var(--brand); }
+  .steps .s.done i { background: var(--brand-soft); border-color: var(--brand-soft); }
+  .steps .s.cur { color: var(--fg); }
+  .steps .s.cur i { background: var(--brand); border-color: var(--brand); color: #fff; }
+  .steps .sep { width: 24px; height: 1.5px; background: var(--line); }
+  .seat-layout { display: grid; grid-template-columns: 1fr 360px; gap: 24px; padding-top: 24px; padding-bottom: 40px; align-items: start; }
+  .seat-stage-card { padding: 24px; }
+  .seat-status { display: flex; align-items: center; justify-content: space-between; font-size: 13px; color: var(--muted); }
+  .live { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--success-strong); }
+  .live::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 4px rgb(34 197 94 / .18); }
+  .venue-mini { display: grid; grid-template-columns: 1fr 1.25fr 1fr; grid-template-rows: auto auto; gap: 6px; width: 340px; margin: 18px auto 0; }
+  .venue-mini .stage { grid-column: 1 / -1; height: 26px; border-radius: 50% 50% 6px 6px / 100% 100% 6px 6px; background: var(--ink); color: var(--on-ink-muted); font-size: 11px; font-weight: 700; display: grid; place-items: center; letter-spacing: .2em; }
+  .zone { border: 1.5px solid var(--line); border-radius: 8px; padding: 6px 4px; text-align: center; font-size: 12px; font-weight: 700; background: var(--surface); cursor: pointer; }
+  .zone small { display: block; font-weight: 500; color: var(--muted); font-size: 11px; }
+  .zone.on { border-color: var(--brand); background: var(--brand-soft); color: var(--brand-strong); }
+  .zone.wide { grid-column: 1 / -1; }
+  .stage-arc { width: 70%; margin: 28px auto 6px; height: 34px; border-radius: 50% 50% 0 0 / 100% 100% 0 0; background: linear-gradient(180deg, #e7e9f6, #f3f4fb); border-top: 2px solid #c7cbe0; display: grid; place-items: center; font-size: 12px; font-weight: 700; letter-spacing: .3em; color: var(--muted); }
+  .zone-label { text-align: center; font-size: 13px; color: var(--muted); margin-bottom: 14px; }
+  .zone-label b { color: var(--fg); }
+  .seat-grid { display: grid; justify-content: center; gap: 6px; }
+  .seat-row { display: flex; align-items: center; gap: 6px; }
+  .seat-row .rl { width: 28px; font-size: 12px; color: var(--muted); text-align: center; }
+  .seat-row .aisle { width: 14px; }
+  .seat { width: 28px; height: 28px; border-radius: 7px 7px 5px 5px; border: 0; padding: 0; cursor: pointer; display: grid; place-items: center; font-size: 13px; font-weight: 800; }
+  .seat.g1 { background: var(--grade-1); box-shadow: inset 0 0 0 1.5px var(--grade-1-line); }
+  .seat.g2 { background: var(--grade-2); box-shadow: inset 0 0 0 1.5px var(--grade-2-line); }
+  .seat.g3 { background: var(--grade-3); box-shadow: inset 0 0 0 1.5px var(--grade-3-line); }
+  .seat.g4 { background: var(--grade-4); box-shadow: inset 0 0 0 1.5px var(--grade-4-line); }
+  .seat.held { background: repeating-linear-gradient(135deg, var(--held) 0 4px, var(--held-stripe) 4px 6px); box-shadow: none; cursor: not-allowed; }
+  .seat.sold { background: var(--sold); color: #fff; box-shadow: none; cursor: not-allowed; font-size: 12px; }
+  .seat.mine { background: var(--brand); color: #fff; box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--brand); }
+  .seat.focus { outline: 3px solid var(--fg); outline-offset: 2px; }
+  .legend { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px 20px; font-size: 13px; color: var(--muted); margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend b { color: var(--fg); font-weight: 700; }
+  .legend .sw { width: 16px; height: 16px; border-radius: 5px; display: inline-grid; place-items: center; font-size: 10px; color: #fff; font-weight: 800; }
+  .tooltip { position: absolute; background: var(--ink); color: #fff; font-size: 12px; padding: 8px 10px; border-radius: 8px; white-space: nowrap; box-shadow: var(--shadow-float); transform: translate(-50%, calc(-100% - 10px)); }
+  .tooltip::after { content: ''; position: absolute; left: 50%; bottom: -5px; width: 10px; height: 10px; background: var(--ink); transform: translateX(-50%) rotate(45deg); }
+  .tooltip b { display: block; font-size: 13px; }
+  .summary { position: sticky; top: 24px; padding: 0; overflow: hidden; }
+  .summary-top { padding: 20px; }
+  .summary-top .cnt { display: flex; justify-content: space-between; align-items: baseline; }
+  .summary-top .cnt b { font-size: 22px; font-weight: 800; }
+  .picked { list-style: none; margin: 14px 0 0; padding: 0; }
+  .picked li { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 14px; }
+  .picked li .x { margin-left: auto; width: 28px; height: 28px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); display: grid; place-items: center; cursor: pointer; }
+  .picked li.empty { color: var(--line-strong); border-style: dashed; }
+  .summary-bottom { padding: 18px 20px 20px; background: #fbfbfe; border-top: 1px solid var(--line); }
+  .total { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 14px; }
+  .total b { font-size: 26px; font-weight: 800; letter-spacing: -0.02em; }
+  .hold-note { display: flex; gap: 8px; font-size: 13px; color: var(--muted); margin-top: 12px; }
+
+  /* 모바일 좌석 */
+  .m-flow { background: var(--surface); padding: 10px 16px 12px; border-bottom: 1px solid var(--line); }
+  .m-flow .top { display: flex; align-items: center; gap: 10px; }
+  .m-flow h1 { font-size: 16px; font-weight: 800; }
+  .m-progress { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 10px; }
+  .m-progress i { height: 4px; border-radius: 2px; background: var(--line); }
+  .m-progress i.done { background: var(--brand-line); }
+  .m-progress i.cur { background: var(--brand); }
+  .m-zones { display: flex; gap: 6px; padding: 12px 16px; overflow: hidden; }
+  .m-zones .zone { flex: none; padding: 6px 12px; }
+  .m-seat-wrap { padding: 0 8px 20px; position: relative; }
+  .m-seat-wrap .seat { width: 30px; height: 30px; }
+  .m-seat-wrap .seat-row { gap: 4px; }
+  .m-seat-wrap .seat-row .rl { width: 22px; }
+  .m-bottom { position: sticky; bottom: 0; background: var(--surface); box-shadow: 0 -8px 24px rgb(14 16 36 / .1); border-radius: 16px 16px 0 0; padding: 10px 16px 16px; }
+  .m-bottom .handle { width: 36px; height: 4px; border-radius: 2px; background: var(--line); margin: 0 auto 10px; }
+  .m-bottom .row { display: flex; align-items: center; gap: 12px; }
+  .m-bottom .seats-line { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 999px; background: var(--canvas); font-size: 13px; font-weight: 600; }
+
+  /* ===== 04 결제 ===== */
+  .timer-bar { background: var(--warning-soft); border-bottom: 1px solid #fde68a; }
+  .timer-inner { display: flex; align-items: center; gap: 16px; height: 52px; font-size: 14px; color: var(--warning-strong); font-weight: 600; }
+  .timer-inner .clock { font-size: 20px; font-weight: 800; }
+  .timer-inner .meter { flex: 1; max-width: 320px; margin: 0 0 0 auto; background: rgb(217 119 6 / .2); }
+  .timer-inner .meter i { background: var(--warning); }
+  .pay-layout { display: grid; grid-template-columns: 1fr 400px; gap: 24px; padding-top: 28px; padding-bottom: 48px; align-items: start; }
+  .pay-layout h2 { font-size: 18px; font-weight: 800; margin-bottom: 14px; }
+  .pay-section { padding: 24px; }
+  .pay-section + .pay-section { margin-top: 16px; }
+  .seat-lines .line { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+  .seat-lines .line:first-of-type { border-top: 0; padding-top: 0; }
+  .seat-lines .line b { font-weight: 700; }
+  .seat-lines .line .p { margin-left: auto; font-weight: 700; }
+  .radio-card { display: flex; align-items: center; gap: 14px; padding: 16px; border: 1.5px solid var(--line); border-radius: 12px; cursor: pointer; position: relative; overflow: hidden; }
+  .radio-card + .radio-card { margin-top: 10px; }
+  .radio-card .r { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--line-strong); flex: none; }
+  .radio-card.on { border-color: var(--brand); background: #f7f7ff; }
+  .radio-card.on .r { border: 6px solid var(--brand); }
+  .radio-card .amt { margin-left: auto; font-weight: 800; color: var(--brand); font-size: 18px; }
+  .coupon-notch::before, .coupon-notch::after { content: ''; position: absolute; top: 50%; width: 14px; height: 14px; border-radius: 50%; background: var(--surface); border: 1.5px solid var(--line); transform: translateY(-50%); }
+  .coupon-notch::before { left: -8px; } .coupon-notch::after { right: -8px; }
+  .radio-card.on.coupon-notch::before, .radio-card.on.coupon-notch::after { border-color: var(--brand); }
+  .order { position: sticky; top: 24px; overflow: hidden; }
+  .order-head { display: flex; gap: 14px; padding: 20px; border-bottom: 1px solid var(--line); }
+  .order-head .thumb { width: 64px; flex: none; aspect-ratio: 3/4; border-radius: 6px; overflow: hidden; }
+  .order-head .thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .order-head h3 { font-size: 17px; font-weight: 800; }
+  .order-head p { font-size: 13px; color: var(--muted); }
+  .breakdown { padding: 18px 20px; font-size: 15px; }
+  .breakdown div { display: flex; justify-content: space-between; padding: 4px 0; }
+  .breakdown .disc { color: var(--danger); }
+  .breakdown .final { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 14px; align-items: baseline; }
+  .breakdown .final b { font-size: 28px; font-weight: 800; color: var(--brand); letter-spacing: -0.02em; }
+  .order footer { padding: 0 20px 20px; }
+  .order footer .cancel { display: block; text-align: center; font-size: 14px; color: var(--muted); margin-top: 12px; text-decoration: underline; text-underline-offset: 3px; }
+
+  /* ===== 05 완료 ===== */
+  .done-wrap { padding: 56px 40px 72px; display: grid; justify-items: center; }
+  .done-wrap .ok { width: 56px; height: 56px; border-radius: 50%; background: var(--success-soft); color: var(--success-strong); display: grid; place-items: center; }
+  .done-wrap h1 { font-size: 32px; font-weight: 800; margin-top: 16px; letter-spacing: -0.02em; }
+  .done-wrap > p { color: var(--muted); margin-top: 6px; }
+  .ticket { margin-top: 32px; width: 820px; display: grid; grid-template-columns: 1fr 200px; filter: drop-shadow(0 18px 36px rgb(14 16 36 / .16)); }
+  .ticket-main { background: var(--ink); color: var(--on-ink); border-radius: 18px 0 0 18px; display: grid; grid-template-columns: 150px 1fr; overflow: hidden; position: relative; }
+  .ticket-main img { width: 100%; height: 100%; object-fit: cover; }
+  .ticket-info { padding: 26px 28px; }
+  .ticket-info h2 { font-size: 26px; font-weight: 800; letter-spacing: -0.02em; margin: 6px 0 18px; }
+  .ticket-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 20px; }
+  .ticket-grid dt { font-size: 12px; color: var(--on-ink-muted); }
+  .ticket-grid dd { margin: 2px 0 0; font-weight: 700; white-space: nowrap; }
+  .ticket-grid .full { grid-column: 1 / -1; }
+  .ticket-grid .seats dd { color: #c7d2fe; font-size: 18px; }
+  .ticket-stub { background: var(--surface); border-radius: 0 18px 18px 0; padding: 26px 22px; display: flex; flex-direction: column; justify-content: space-between; position: relative; border-left: 2px dashed var(--line); }
+  .ticket-stub::before, .ticket-stub::after { content: ''; position: absolute; left: -13px; width: 24px; height: 24px; border-radius: 50%; background: var(--canvas); }
+  .ticket-stub::before { top: -12px; } .ticket-stub::after { bottom: -12px; }
+  .ticket-stub dt { font-size: 12px; color: var(--muted); }
+  .ticket-stub dd { margin: 2px 0 14px; font-weight: 800; font-size: 20px; }
+  .done-actions { display: flex; gap: 10px; margin-top: 32px; }
+
+  /* ===== 06 마이 ===== */
+  .my-layout { display: grid; grid-template-columns: 1fr 340px; gap: 32px; padding-top: 36px; padding-bottom: 56px; align-items: start; }
+  .page-title { font-size: 30px; font-weight: 800; letter-spacing: -0.02em; }
+  .tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--line); margin: 20px 0 20px; font-weight: 700; font-size: 15px; color: var(--muted); }
+  .tabs span { padding: 10px 0; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  .tabs span.on { color: var(--fg); border-color: var(--fg); }
+  .tabs span small { font-weight: 600; color: var(--line-strong); margin-left: 4px; }
+  .next-show { display: grid; grid-template-columns: 120px 1fr auto; gap: 20px; padding: 20px; align-items: center; }
+  .next-show .poster { border-radius: 8px; }
+  .next-show h3 { font-size: 20px; font-weight: 800; margin: 6px 0 4px; }
+  .next-show .dday { font-size: 40px; font-weight: 800; color: var(--brand); letter-spacing: -0.03em; text-align: right; line-height: 1; }
+  .next-show .dday small { display: block; font-size: 13px; color: var(--muted); font-weight: 600; letter-spacing: 0; margin-top: 6px; }
+  .next-show .acts { display: flex; gap: 8px; margin-top: 14px; }
+  .btn-sm { height: 36px; padding: 0 12px; font-size: 14px; }
+  .btn-danger-ghost { background: transparent; color: var(--danger); border-color: transparent; }
+  .history { margin-top: 28px; }
+  .history h3 { font-size: 15px; font-weight: 700; color: var(--muted); margin-bottom: 8px; }
+  .hrow { display: flex; align-items: center; gap: 14px; padding: 14px 4px; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .hrow .t { font-weight: 700; color: var(--muted); }
+  .hrow .poster { width: 36px; border-radius: 4px; opacity: .6; }
+  .wallet h2 { font-size: 18px; font-weight: 800; margin-bottom: 12px; }
+  .coupon { display: grid; grid-template-columns: 1fr 88px; border-radius: 12px; overflow: hidden; background: linear-gradient(120deg, var(--brand), #6d28d9); color: #fff; }
+  .coupon-main { padding: 18px; }
+  .coupon-main b { font-size: 26px; font-weight: 800; display: block; letter-spacing: -0.02em; }
+  .coupon-main p { font-size: 13px; opacity: .8; }
+  .coupon-side { border-left: 2px dashed rgb(255 255 255 / .35); display: grid; place-items: center; font-size: 13px; font-weight: 700; }
+  .profile { padding: 18px; margin-bottom: 20px; display: flex; align-items: center; gap: 12px; }
+  .profile .avatar { width: 44px; height: 44px; font-size: 18px; }
+
+  /* ===== 07 대기열 ===== */
+  .queue-wrap { padding: 48px 40px 72px; display: grid; justify-items: center; }
+  .queue-card { width: 560px; padding: 0; overflow: hidden; text-align: center; }
+  .queue-top { background: var(--ink); color: var(--on-ink); padding: 18px 24px; display: flex; gap: 14px; align-items: center; text-align: left; }
+  .queue-top .thumb { width: 44px; aspect-ratio: 3/4; border-radius: 5px; overflow: hidden; }
+  .queue-top .thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .queue-top p { font-size: 13px; color: var(--on-ink-muted); }
+  .queue-top .live { margin-left: auto; color: #86efac; font-size: 13px; }
+  .queue-body { padding: 36px 40px 32px; }
+  .queue-body .big { font-size: 96px; font-weight: 800; letter-spacing: -0.04em; line-height: 1; color: var(--brand); margin: 8px 0 12px; }
+  .queue-body .meter { height: 10px; border-radius: 5px; margin: 28px 0 10px; }
+  .queue-body .meter i { background: linear-gradient(90deg, var(--brand-line), var(--brand)); }
+  .q-stats { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--line); margin-top: 24px; }
+  .q-stats div { padding: 16px 0 0; }
+  .q-stats div + div { border-left: 1px solid var(--line); }
+  .q-stats dt { font-size: 13px; color: var(--muted); }
+  .q-stats dd { margin: 2px 0 0; font-size: 20px; font-weight: 800; }
+  .queue-note { display: flex; gap: 10px; text-align: left; background: var(--canvas); border-radius: 10px; padding: 12px 14px; font-size: 13px; color: var(--muted); margin-top: 24px; }
+
+  /* ===== 08 주최자 ===== */
+  .org { padding-top: 32px; padding-bottom: 56px; }
+  .org-head { display: flex; align-items: center; gap: 16px; }
+  .org-head .sel { margin-left: auto; height: 40px; border: 1px solid var(--line); border-radius: var(--r-control); background: var(--surface); padding: 0 12px; display: flex; align-items: center; gap: 24px; font-size: 14px; font-weight: 600; }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 24px; }
+  .kpi { padding: 18px 20px; }
+  .kpi dt { font-size: 13px; color: var(--muted); font-weight: 600; }
+  .kpi dd { margin: 6px 0 0; font-size: 30px; font-weight: 800; letter-spacing: -0.02em; }
+  .kpi .sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .kpi .meter { margin-top: 12px; }
+  .org-table { margin-top: 24px; overflow: hidden; }
+  .org-table table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .org-table th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 700; padding: 12px 20px; background: #fbfbfe; border-bottom: 1px solid var(--line); }
+  .org-table td { padding: 14px 20px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  .org-table tr.perf td { font-weight: 700; }
+  .org-table tr.perf td:first-child { display: flex; align-items: center; gap: 12px; }
+  .org-table tr.perf .poster { width: 32px; border-radius: 4px; flex: none; }
+  .org-table tr.sub td { background: #fbfbfe; color: var(--muted); padding-top: 10px; padding-bottom: 10px; }
+  .org-table tr.sub td:first-child { padding-left: 64px; }
+  .org-table .bar { display: flex; align-items: center; gap: 10px; }
+  .org-table .bar .meter { width: 120px; margin: 0; }
+  .org-table .r { text-align: right; }
+  .chev { color: var(--muted); font-size: 12px; }
+
+  /* 토큰 */
+  .tokens { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .tokens .card { padding: 20px; }
+  .tokens h3 { font-size: 16px; font-weight: 800; margin-bottom: 12px; }
+  .sw-row { display: flex; gap: 10px; flex-wrap: wrap; }
+  .sw-row div { font-size: 12px; color: var(--muted); }
+  .sw-row div i { display: block; width: 84px; height: 48px; border-radius: 8px; margin-bottom: 6px; }
+  .compare { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; align-items: center; font-size: 13px; }
+  .compare .row { display: flex; gap: 4px; }
+  .compare .row i { width: 26px; height: 26px; border-radius: 6px; }
+</style>
+</head>
+<body>
+<div class="doc">
+
+  <header class="doc-head">
+    <h1>오픈석 디자인 개편 목업</h1>
+    <p class="lead">현재 화면(CI 캡처, 2026-12-01)을 바탕으로 만든 개편안이에요. 브랜드 인디고 <code>#4338CA</code>와 Pretendard는 유지하고, 정보 구조와 시각 위계를 다시 짰어요. 데이터는 현재 시드 공연 기준이며, 새 API가 필요한 부분에는 <span class="tag-api">API 필요</span>를 붙였어요.</p>
+  </header>
+
+  <div class="principles">
+    <div><b>1. 공연이 주인공</b><p>스톡 사진 히어로와 따로 떨어진 추천 카드를 하나로 합쳐 실제 추천 공연 포스터를 배경으로 씁니다. 상세 화면도 포스터 색을 깐 어두운 머리글로 시작합니다.</p></div>
+    <div><b>2. 예매 흐름은 촘촘하게</b><p>네 칸짜리 큰 단계 표시를 얇은 머리글로 줄이고, 좌석·결제 화면은 화면 높이 안에서 결정과 금액이 한 번에 보이게 합니다.</p></div>
+    <div><b>3. 구분되는 좌석 등급 색</b><p>현재 VIP(하늘)·A(파랑)·R(청록)·S(초록)는 서로 비슷해서 구분이 어렵습니다. 색상환에서 떨어진 분홍·주황·청록·파랑에 진한 테두리를 더해 채도 차이까지 둡니다.</p></div>
+  </div>
+
+  <nav class="toc">
+    <a href="#home">01 공연 목록</a><a href="#detail">02 공연 상세</a><a href="#queue">03 대기열</a><a href="#seats">04 좌석 선택</a><a href="#pay">05 결제</a><a href="#done">06 예매 완료</a><a href="#my">07 마이페이지</a><a href="#org">08 주최자</a><a href="#tokens">토큰 변경</a>
+  </nav>
+
+  <!-- ============ 01 홈 ============ -->
+  <section class="screen" id="home">
+    <div class="screen-head">
+      <h2><small>01</small>공연 목록</h2>
+      <div class="changes">
+        <div><h4>현재 문제</h4><ul><li>공연과 무관한 스톡 사진 히어로와 추천 카드 1건이 분리돼 첫 화면이 두 번 끊겨요.</li><li>생성 포스터 하단 띠에 제목이 있고, 카드 본문에 같은 제목이 또 나와요.</li><li>카드 테두리·구분선·화살표가 많아 목록이 무거워요.</li></ul></div>
+        <div><h4>개선</h4><ul><li>추천 공연을 블러 포스터 배경의 히어로로 합치고 다음 추천 썸네일 레일을 둡니다. <span class="tag-api">추천 N건</span></li><li>카드는 테두리 없이 포스터 + 3줄 텍스트로. 생성 포스터는 제목을 포스터 타이포로만 표시해요.</li><li>장르 칩에 공연 수, 첫 회차 기준 D-day 배지를 둡니다.</li></ul></div>
+      </div>
+    </div>
+    <div class="frames">
+      <div class="frame">
+        <div class="frame-bar"><i></i><i></i><i></i><span>openseat.local / 1440</span></div>
+        <div class="hero">
+          <div class="hero-bg"></div>
+          <div class="app-header on-ink">
+            <a class="wordmark"><span class="dot"></span>오픈석</a>
+            <nav class="app-nav"><a class="on">공연</a><a>내 예매</a></nav>
+            <div class="header-right"><a class="btn btn-ghost-ink btn-sm">로그인</a></div>
+          </div>
+          <div class="wrap hero-inner">
+            <div>
+              <span class="badge badge-ink">추천 공연 · 클래식</span>
+              <h1>라스트 발레 나이트</h1>
+              <div class="hero-meta num"><span><b>2026.12.26 – 12.31</b></span><span>새봄 콘서트홀</span><span><b>50,000원</b>부터</span></div>
+              <div class="hero-actions"><a class="btn btn-white btn-lg">예매하기</a><a class="btn btn-ghost-ink btn-lg">공연 정보</a></div>
+            </div>
+            <div class="poster"><img src="../../../scripts/dev/posters/last-ballet.webp" alt=""></div>
+          </div>
+          <div class="wrap hero-rail">
+            <div class="thumb on"><img src="../../../scripts/dev/posters/last-ballet.webp" alt=""></div>
+            <div class="thumb"><img src="../../../scripts/dev/posters/neon-city-live.webp" alt=""></div>
+            <div class="thumb"><img src="../../../scripts/dev/posters/moonlit-post.webp" alt=""></div>
+            <div class="thumb"><img src="../../../scripts/dev/posters/afternoon-jazz.webp" alt=""></div>
+            <span class="count num"><b>1</b> / 4</span>
+          </div>
+        </div>
+        <div class="wrap browse">
+          <div class="browse-head">
+            <h2>공연 둘러보기</h2>
+            <span class="sort">정렬 <b>가까운 날짜순 ▾</b></span>
+          </div>
+          <div class="chips">
+            <span class="chip on">전체 <span class="count">10</span></span><span class="chip">콘서트 <span class="count">2</span></span><span class="chip">뮤지컬 <span class="count">2</span></span><span class="chip">연극 <span class="count">2</span></span><span class="chip">클래식 <span class="count">2</span></span><span class="chip">스포츠 <span class="count">1</span></span><span class="chip">전시 <span class="count">1</span></span>
+          </div>
+          <div class="grid-4">
+            <a class="pcard"><div class="poster"><div class="badges"><span class="badge badge-ink">D-2</span></div><div class="gen gen-theater"><small>THEATER</small><b>두 개의 문</b></div></div>
+              <div class="pcard-body"><p class="meta">연극 · 아담 소극장</p><h3>두 개의 문</h3><p class="date num">12.4(금) – 12.18(금)</p><p class="price num">40,000원 <span>부터</span></p></div></a>
+            <a class="pcard"><div class="poster"><div class="badges"><span class="badge badge-ink">D-3</span></div><img src="../../../scripts/dev/posters/afternoon-jazz.webp" alt=""></div>
+              <div class="pcard-body"><p class="meta">콘서트 · 아담 소극장</p><h3>오후의 재즈 살롱</h3><p class="date num">12.5(토) – 12.19(토)</p><p class="price num">35,000원 <span>부터</span></p></div></a>
+            <a class="pcard"><div class="poster"><img src="../../../scripts/dev/posters/moonlit-post.webp" alt=""></div>
+              <div class="pcard-body"><p class="meta">뮤지컬 · 한빛 중극장</p><h3>달빛 아래 우체국</h3><p class="date num">12.6(일) – 12.20(일)</p><p class="price num">80,000원 <span>부터</span></p></div></a>
+            <a class="pcard"><div class="poster"><div class="gen gen-musical"><small>MUSICAL</small><b>숲속의 작은 오케스트라</b></div></div>
+              <div class="pcard-body"><p class="meta">뮤지컬 · 한빛 중극장</p><h3>숲속의 작은 오케스트라</h3><p class="date num">12.7(월) – 12.14(월)</p><p class="price num">40,000원 <span>부터</span></p></div></a>
+            <a class="pcard"><div class="poster"><div class="gen gen-standup"><small>THEATER</small><b>웃음 공장 스탠드업</b></div></div>
+              <div class="pcard-body"><p class="meta">연극 · 한빛 중극장</p><h3>웃음 공장 스탠드업</h3><p class="date num">12.8(화) – 12.22(화)</p><p class="price num">35,000원 <span>부터</span></p></div></a>
+            <a class="pcard"><div class="poster"><div class="gen gen-exhibit"><small>EXHIBITION</small><b>빛의 표본실</b></div></div>
+              <div class="pcard-body"><p class="meta">전시 · 아담 소극장</p><h3>빛의 표본실</h3><p class="date num">12.9(수) – 12.23(수)</p><p class="price num">15,000원 <span>부터</span></p></div></a>
+            <a class="pcard"><div class="poster"><div class="gen gen-classic"><small>CLASSIC</small><b>겨울밤 클래식 갈라</b></div></div>
+              <div class="pcard-body"><p class="meta">클래식 · 새봄 콘서트홀</p><h3>겨울밤 클래식 갈라</h3><p class="date num">12.10(목) – 12.17(목)</p><p class="price num">60,000원 <span>부터</span></p></div></a>
+            <a class="pcard"><div class="poster"><div class="gen gen-sports"><small>SPORTS</small><b>서울 실내 배구 초청전</b></div></div>
+              <div class="pcard-body"><p class="meta">스포츠 · 한빛 중극장</p><h3>서울 실내 배구 초청전</h3><p class="date num">12.12(토) – 12.24(목)</p><p class="price num">28,000원 <span>부터</span></p></div></a>
+          </div>
+        </div>
+      </div>
+
+      <div class="frame mobile">
+        <div class="frame-bar"><i></i><i></i><i></i><span>390</span></div>
+        <div class="m-hero">
+          <div class="hero-bg"></div>
+          <div class="app-header on-ink"><a class="wordmark"><span class="dot"></span>오픈석</a><div class="header-right"><a class="btn btn-ghost-ink btn-sm">로그인</a></div></div>
+          <div class="m-hero-row">
+            <div class="poster"><img src="../../../scripts/dev/posters/last-ballet.webp" alt=""></div>
+            <div>
+              <span class="badge badge-ink">추천 · 클래식</span>
+              <h1>라스트 발레 나이트</h1>
+              <p class="num" style="font-size:13px;color:var(--on-ink-muted)">12.26 – 12.31 · 새봄 콘서트홀</p>
+            </div>
+          </div>
+          <a class="btn btn-white btn-block" style="margin-top:16px">예매하기</a>
+          <div class="m-dots"><i class="on"></i><i></i><i></i><i></i></div>
+        </div>
+        <div class="m-chips"><span class="chip on">전체 10</span><span class="chip">콘서트</span><span class="chip">뮤지컬</span><span class="chip">연극</span><span class="chip">클래식</span></div>
+        <div class="m-grid">
+          <a class="pcard"><div class="poster"><div class="badges"><span class="badge badge-ink">D-2</span></div><div class="gen gen-theater"><small>THEATER</small><b>두 개의 문</b></div></div>
+            <div class="pcard-body"><p class="meta">연극 · 아담 소극장</p><h3>두 개의 문</h3><p class="date num">12.4 – 12.18</p><p class="price num">40,000원 <span>부터</span></p></div></a>
+          <a class="pcard"><div class="poster"><div class="badges"><span class="badge badge-ink">D-3</span></div><img src="../../../scripts/dev/posters/afternoon-jazz.webp" alt=""></div>
+            <div class="pcard-body"><p class="meta">콘서트 · 아담 소극장</p><h3>오후의 재즈 살롱</h3><p class="date num">12.5 – 12.19</p><p class="price num">35,000원 <span>부터</span></p></div></a>
+          <a class="pcard"><div class="poster"><img src="../../../scripts/dev/posters/moonlit-post.webp" alt=""></div>
+            <div class="pcard-body"><p class="meta">뮤지컬 · 한빛 중극장</p><h3>달빛 아래 우체국</h3><p class="date num">12.6 – 12.20</p><p class="price num">80,000원 <span>부터</span></p></div></a>
+          <a class="pcard"><div class="poster"><div class="gen gen-musical"><small>MUSICAL</small><b>숲속의 작은 오케스트라</b></div></div>
+            <div class="pcard-body"><p class="meta">뮤지컬 · 한빛 중극장</p><h3>숲속의 작은 오케스트라</h3><p class="date num">12.7 – 12.14</p><p class="price num">40,000원 <span>부터</span></p></div></a>
+        </div>
+        <nav class="m-tabbar">
+          <div class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10l9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>공연</div>
+          <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 9a3 3 0 0 1 0 6v3a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-3a3 3 0 0 1 0-6V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2z"/></svg>내 예매</div>
+          <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>계정</div>
+        </nav>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 02 상세 ============ -->
+  <section class="screen" id="detail">
+    <div class="screen-head">
+      <h2><small>02</small>공연 상세</h2>
+      <div class="changes">
+        <div><h4>현재 문제</h4><ul><li>연보라 그라데이션 카드 안 포스터와 제목이 화면 절반을 차지하고 아래는 비어 있어요.</li><li>회차마다 같은 `예매하기` 버튼이 반복되고, 가격 칩이 좌석 등급 색과 연결되지 않아요.</li><li>기간·회차 수·가격 범위 같은 핵심 정보가 한눈에 안 보여요.</li></ul></div>
+        <div><h4>개선</h4><ul><li>포스터 블러 배경 머리글에 핵심 정보 4개(기간·공연장·회차·가격)를 둡니다.</li><li>예매 패널은 날짜 → 회차 → 버튼 하나. 잔여석은 막대로 표시하고 버튼 문구에 선택한 회차를 담아요.</li><li>가격표에 좌석 지도와 같은 등급 색을 씁니다.</li></ul></div>
+      </div>
+    </div>
+    <div class="frames">
+      <div class="frame">
+        <div class="frame-bar"><i></i><i></i><i></i><span>openseat.local/performances/7 / 1440</span></div>
+        <div class="detail-hero">
+          <div class="hero-bg"></div>
+          <div class="app-header on-ink">
+            <a class="wordmark"><span class="dot"></span>오픈석</a>
+            <nav class="app-nav"><a class="on">공연</a><a>내 예매</a></nav>
+            <div class="header-right"><span class="avatar" style="background:rgb(255 255 255 / .14);color:#fff">홍</span></div>
+          </div>
+          <div class="wrap detail-hero-inner">
+            <div class="poster" style="box-shadow:0 24px 48px rgb(0 0 0 / .45)"><img src="../../../scripts/dev/posters/last-ballet.webp" alt=""></div>
+            <div style="padding-right:420px">
+              <p class="crumb">공연 › 클래식</p>
+              <span class="badge badge-ink">클래식</span>
+              <h1>라스트 발레 나이트</h1>
+              <dl class="facts num">
+                <div><dt>기간</dt><dd>12.26 – 12.31</dd></div>
+                <div><dt>공연장</dt><dd>새봄 콘서트홀</dd></div>
+                <div><dt>회차</dt><dd>2회</dd></div>
+                <div><dt>가격</dt><dd>5–14만원</dd></div>
+              </dl>
+            </div>
+          </div>
+        </div>
+        <div class="wrap detail-body">
+          <div>
+            <div class="block"><h2>공연 소개</h2><p class="intro">젊은 무용수들이 고전과 창작 안무를 번갈아 선보이는 발레 갈라예요. 섬세한 몸짓에 집중하는 밤이에요.</p></div>
+            <div class="block"><h2>좌석 등급과 가격</h2>
+              <table class="price-table num">
+                <tr><td><i class="gdot g1"></i>VIP석</td><td>1층 A구역 1–2열</td><td>140,000원</td></tr>
+                <tr><td><i class="gdot g2"></i>R석</td><td>1층 A·B구역</td><td>105,000원</td></tr>
+                <tr><td><i class="gdot g3"></i>S석</td><td>1층 C구역</td><td>75,000원</td></tr>
+                <tr><td><i class="gdot g4"></i>A석</td><td>2층 D구역</td><td>50,000원</td></tr>
+              </table>
+              <p class="muted" style="font-size:13px;margin-top:8px">등급별 구역 표시는 좌석 배치에서 계산해요. <span class="tag-api">등급별 구역 요약</span></p>
+            </div>
+            <div class="block"><h2>공연장</h2>
+              <div class="card venue"><div class="venue-map"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></div><div><b>새봄 콘서트홀</b><p class="muted" style="font-size:14px">4개 구역 · 300석</p></div></div>
+            </div>
+          </div>
+          <aside class="card book-panel">
+            <header><h3>날짜와 회차 선택</h3><p class="muted num" style="font-size:13px">2026년 12월</p></header>
+            <div class="date-row num">
+              <div class="date-cell on">금<b>26</b></div>
+              <div class="date-cell off">토<b>27</b></div>
+              <div class="date-cell off">월<b>29</b></div>
+              <div class="date-cell">목<b>31</b></div>
+            </div>
+            <div class="slot num">
+              <div class="slot-top"><b>오후 7:30</b><span class="muted" style="font-size:13px">잔여 <b style="font-size:14px;color:var(--fg)">300</b> / 300석</span></div>
+              <div class="meter"><i style="width:100%"></i></div>
+            </div>
+            <div class="grade-mini num">
+              <div><i class="gdot g1"></i>VIP<b>140,000</b></div>
+              <div><i class="gdot g2"></i>R<b>105,000</b></div>
+              <div><i class="gdot g3"></i>S<b>75,000</b></div>
+              <div><i class="gdot g4"></i>A<b>50,000</b></div>
+            </div>
+            <footer>
+              <a class="btn btn-primary btn-lg btn-block">12월 26일 오후 7:30 예매하기</a>
+              <p>예매가 몰리면 대기열을 거쳐 입장해요.</p>
+            </footer>
+          </aside>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 03 대기열 ============ -->
+  <section class="screen" id="queue">
+    <div class="screen-head">
+      <h2><small>03</small>대기열</h2>
+      <div class="changes">
+        <div><h4>현재 문제</h4><ul><li>전체 폭 카드에 순번만 있고 아래가 비어 있어요.</li><li>진행 바가 0%일 때 막대가 보이지 않아 멈춘 것처럼 보여요.</li></ul></div>
+        <div><h4>개선</h4><ul><li>좁은 중앙 카드에 어떤 공연을 기다리는지 함께 보여줘요.</li><li>앞 인원과 처음 대비 진행률을 숫자로 나눠 표시하고, 진행 바에 최소 폭을 줍니다.</li><li>새로고침 주의를 아이콘 안내로 분리합니다.</li></ul></div>
+      </div>
+    </div>
+    <div class="frames">
+      <div class="frame">
+        <div class="frame-bar"><i></i><i></i><i></i><span>대기열 / 1440</span></div>
+        <div class="flow-head">
+          <div class="wrap flow-head-inner">
+            <a class="wordmark"><span class="dot"></span>오픈석</a>
+            <div class="steps"><span class="s cur"><i>1</i>대기열</span><span class="sep"></span><span class="s"><i>2</i>좌석 선택</span><span class="sep"></span><span class="s"><i>3</i>결제</span><span class="sep"></span><span class="s"><i>4</i>완료</span></div>
+          </div>
+        </div>
+        <div class="queue-wrap">
+          <div class="card queue-card">
+            <div class="queue-top">
+              <div class="thumb"><img src="../../../scripts/dev/posters/moonlit-post.webp" alt=""></div>
+              <div><b>달빛 아래 우체국</b><p class="num">12.20(일) 오후 7:30 · 한빛 중극장</p></div>
+              <span class="live">연결됨</span>
+            </div>
+            <div class="queue-body">
+              <p class="muted" style="font-weight:600">내 대기 순번</p>
+              <p class="big num">2</p>
+              <p style="font-size:18px;font-weight:700">곧 좌석 선택 화면으로 이동해요</p>
+              <div class="meter"><i style="width:67%"></i></div>
+              <dl class="q-stats num">
+                <div><dt>내 앞 대기</dt><dd>1명</dd></div>
+                <div><dt>진행률</dt><dd>67%</dd></div>
+              </dl>
+              <div class="queue-note"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex:none"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>이 창을 닫거나 새로고침하면 순번이 뒤로 밀릴 수 있어요.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 04 좌석 ============ -->
+  <section class="screen" id="seats">
+    <div class="screen-head">
+      <h2><small>04</small>좌석 선택</h2>
+      <div class="changes">
+        <div><h4>현재 문제</h4><ul><li>VIP·A, R·S 등급 색이 비슷해 범례를 보지 않으면 구분이 어려워요.</li><li>좌석이 왼쪽에 붙어 있고 무대와 정렬되지 않아요. 구역 탭은 실제 공연장 배치를 보여 주지 못해요.</li><li>큰 제목과 네 칸 단계 표시가 첫 화면 높이의 1/3을 차지해요.</li></ul></div>
+        <div><h4>개선</h4><ul><li>등급 색을 분홍·주황·청록·파랑 + 진한 테두리로, 내 선택은 브랜드 채움 + 이중 링으로 바꿉니다.</li><li>무대 기준 미니맵이 구역 탭 역할을 하고, 좌석은 무대 아래 가운데 정렬합니다.</li><li>얇은 흐름 머리글에 공연 정보와 단계를 한 줄로. 요약 패널에 빈 슬롯으로 남은 선택 수를 보여요.</li></ul></div>
+      </div>
+    </div>
+    <div class="frames">
+      <div class="frame">
+        <div class="frame-bar"><i></i><i></i><i></i><span>좌석 선택 / 1440</span></div>
+        <div class="flow-head">
+          <div class="wrap flow-head-inner" style="max-width:1440px">
+            <a class="wordmark"><span class="dot"></span></a>
+            <div class="thumb"><img src="../../../scripts/dev/posters/last-ballet.webp" alt=""></div>
+            <div><h1>라스트 발레 나이트</h1><p class="num">12.26(금) 오후 7:30 · 새봄 콘서트홀</p></div>
+            <div class="steps"><span class="s done"><i>✓</i>대기열</span><span class="sep"></span><span class="s cur"><i>2</i>좌석 선택</span><span class="sep"></span><span class="s"><i>3</i>결제</span><span class="sep"></span><span class="s"><i>4</i>완료</span></div>
+          </div>
+        </div>
+        <div class="wrap seat-layout" style="max-width:1440px">
+          <div class="card seat-stage-card">
+            <div class="seat-status"><span class="live">실시간 좌석 현황</span><span>좌석에서 방향키로 이동할 수 있어요</span></div>
+            <div class="venue-mini num">
+              <div class="stage">STAGE</div>
+              <div class="zone on">1층 A<small>80석</small></div>
+              <div class="zone">1층 B<small>80석</small></div>
+              <div class="zone">1층 C<small>80석</small></div>
+              <div class="zone wide">2층 D<small>60석</small></div>
+            </div>
+            <div class="stage-arc">무대</div>
+            <p class="zone-label"><b>1층 A구역</b> · 선택 가능 76석</p>
+            <div style="position:relative">
+              <div class="seat-grid" id="seatGrid"></div>
+              <div class="tooltip num" id="tip"><b>1층 A구역 2열 6번</b>R석 · 105,000원</div>
+            </div>
+            <div class="legend num">
+              <span><i class="gdot g1"></i><b>VIP</b> 140,000</span>
+              <span><i class="gdot g2"></i><b>R</b> 105,000</span>
+              <span><i class="gdot g3"></i><b>S</b> 75,000</span>
+              <span><i class="gdot g4"></i><b>A</b> 50,000</span>
+              <span style="width:1px;background:var(--line)"></span>
+              <span><i class="sw" style="background:var(--brand)">✓</i>내 선택</span>
+              <span><i class="sw" style="background:repeating-linear-gradient(135deg,var(--held) 0 3px,var(--held-stripe) 3px 5px)"></i>다른 사용자 선점</span>
+              <span><i class="sw" style="background:var(--sold)">✕</i>판매됨</span>
+            </div>
+          </div>
+          <aside class="card summary">
+            <div class="summary-top">
+              <div class="cnt num"><span style="font-weight:700">선택한 좌석</span><b>2<span class="muted" style="font-size:15px;font-weight:600"> / 4석</span></b></div>
+              <ul class="picked num">
+                <li><i class="gdot g1"></i><div><b>1층 A구역 1열 4번</b><div class="muted" style="font-size:13px">VIP석 · 140,000원</div></div><span class="x" aria-label="해제">✕</span></li>
+                <li><i class="gdot g1"></i><div><b>1층 A구역 1열 5번</b><div class="muted" style="font-size:13px">VIP석 · 140,000원</div></div><span class="x" aria-label="해제">✕</span></li>
+                <li class="empty">+ 2석 더 선택할 수 있어요</li>
+              </ul>
+            </div>
+            <div class="summary-bottom">
+              <div class="total num"><span class="muted" style="font-weight:600">합계</span><b>280,000원</b></div>
+              <a class="btn btn-primary btn-lg btn-block">2석 예매하기</a>
+              <p class="hold-note"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex:none;margin-top:2px"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>좌석을 확보하면 5분 동안 결제할 수 있어요.</p>
+            </div>
+          </aside>
+        </div>
+      </div>
+
+      <div class="frame mobile">
+        <div class="frame-bar"><i></i><i></i><i></i><span>390</span></div>
+        <div class="m-flow">
+          <div class="top"><span style="font-size:20px">‹</span><div><h1>라스트 발레 나이트</h1><p class="muted num" style="font-size:12px">12.26(금) 오후 7:30 · 좌석 선택 2/4단계</p></div></div>
+          <div class="m-progress"><i class="done"></i><i class="cur"></i><i></i><i></i></div>
+        </div>
+        <div class="m-zones num"><span class="zone on">1층 A<small>76석</small></span><span class="zone">1층 B<small>80석</small></span><span class="zone">1층 C<small>80석</small></span><span class="zone">2층 D<small>60석</small></span></div>
+        <div class="m-seat-wrap">
+          <div class="stage-arc" style="width:80%;margin-top:4px">무대</div>
+          <div class="seat-grid" id="seatGridM"></div>
+          <div class="legend num" style="gap:6px 12px;font-size:12px">
+            <span><i class="gdot g1"></i>VIP</span><span><i class="gdot g2"></i>R</span><span><i class="gdot g3"></i>S</span><span><i class="gdot g4"></i>A</span><span><i class="sw" style="background:var(--sold)">✕</i>판매</span>
+          </div>
+        </div>
+        <div class="m-bottom">
+          <div class="handle"></div>
+          <div class="seats-line num"><span class="pill"><i class="gdot g1"></i>A구역 1열 4번 ✕</span><span class="pill"><i class="gdot g1"></i>A구역 1열 5번 ✕</span></div>
+          <div class="row num"><div><div class="muted" style="font-size:12px">2석 · 합계</div><b style="font-size:20px">280,000원</b></div><a class="btn btn-primary btn-lg" style="margin-left:auto;flex:1">예매하기</a></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 05 결제 ============ -->
+  <section class="screen" id="pay">
+    <div class="screen-head">
+      <h2><small>05</small>결제</h2>
+      <div class="changes">
+        <div><h4>현재 문제</h4><ul><li>1열 레이아웃이라 좌석·쿠폰·금액이 위아래로 흩어져 있어요.</li><li>쿠폰을 적용해도 할인 전·후 금액을 비교할 수 없어요.</li><li>남은 시간이 본문 카드 안에 있어 스크롤하면 사라져요.</li></ul></div>
+        <div><h4>개선</h4><ul><li>왼쪽에 좌석·쿠폰, 오른쪽에 고정 주문 요약을 둡니다.</li><li>쿠폰은 셀렉트 + 적용 버튼 대신 라디오 카드로 바로 선택해요. <span class="tag-api">할인 미리보기</span></li><li>남은 시간은 화면 상단 띠로 고정하고, 60초 이하에서 앰버로 바뀝니다(목업은 앰버 상태).</li></ul></div>
+      </div>
+    </div>
+    <div class="frames">
+      <div class="frame">
+        <div class="frame-bar"><i></i><i></i><i></i><span>결제 / 1440</span></div>
+        <div class="flow-head">
+          <div class="wrap flow-head-inner">
+            <a class="wordmark"><span class="dot"></span></a>
+            <div class="thumb"><img src="../../../scripts/dev/posters/last-ballet.webp" alt=""></div>
+            <div><h1>라스트 발레 나이트</h1><p class="num">12.26(금) 오후 7:30 · 새봄 콘서트홀</p></div>
+            <div class="steps"><span class="s done"><i>✓</i>대기열</span><span class="sep"></span><span class="s done"><i>✓</i>좌석 선택</span><span class="sep"></span><span class="s cur"><i>3</i>결제</span><span class="sep"></span><span class="s"><i>4</i>완료</span></div>
+          </div>
+        </div>
+        <div class="timer-bar"><div class="wrap timer-inner num"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>좌석을 확보해 두었어요. 시간이 지나면 좌석이 풀려요.<span class="clock">00:48</span><div class="meter"><i style="width:16%"></i></div></div></div>
+        <div class="wrap pay-layout">
+          <div>
+            <div class="card pay-section">
+              <h2>선택한 좌석</h2>
+              <div class="seat-lines num">
+                <div class="line"><i class="gdot g1"></i><b>1층 A구역 1열 4번</b><span class="muted">VIP석</span><span class="p">140,000원</span></div>
+                <div class="line"><i class="gdot g1"></i><b>1층 A구역 1열 5번</b><span class="muted">VIP석</span><span class="p">140,000원</span></div>
+              </div>
+            </div>
+            <div class="card pay-section">
+              <h2>쿠폰</h2>
+              <div class="radio-card on coupon-notch num"><span class="r"></span><div><b>오픈 기념 5,000원 할인</b><div class="muted" style="font-size:13px">12.31(목) 오후 10:08까지</div></div><span class="amt">−5,000원</span></div>
+              <div class="radio-card"><span class="r"></span><b>쿠폰 사용 안 함</b></div>
+            </div>
+          </div>
+          <aside class="card order">
+            <div class="order-head">
+              <div class="thumb"><img src="../../../scripts/dev/posters/last-ballet.webp" alt=""></div>
+              <div><h3>라스트 발레 나이트</h3><p class="num">12.26(금) 오후 7:30</p><p>새봄 콘서트홀 · 2석</p></div>
+            </div>
+            <div class="breakdown num">
+              <div><span class="muted">좌석 금액</span><span>280,000원</span></div>
+              <div><span class="muted">쿠폰 할인</span><span class="disc">−5,000원</span></div>
+              <div class="final"><span style="font-weight:700">결제 금액</span><b>275,000원</b></div>
+            </div>
+            <footer>
+              <a class="btn btn-primary btn-lg btn-block num">275,000원 결제하기</a>
+              <a class="cancel">예매 취소하고 좌석 선택으로 돌아가기</a>
+            </footer>
+          </aside>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 06 완료 ============ -->
+  <section class="screen" id="done">
+    <div class="screen-head">
+      <h2><small>06</small>예매 완료</h2>
+      <div class="changes">
+        <div><h4>현재 문제</h4><ul><li>연한 카드라 "티켓"이라는 인상이 약하고 좌석 정보가 링크처럼 보여요.</li><li>완료 후에도 네 칸 단계 표시가 크게 남아 있어요.</li></ul></div>
+        <div><h4>개선</h4><ul><li>어두운 본권 + 흰 절취선 스텁으로 실물 티켓 모양을 만들어요(QR 없음 유지).</li><li>완료 화면에서는 단계 표시를 빼고 성공 아이콘과 한 줄 안내로 마무리해요.</li><li>주 행동은 `내 예매 보기`, 보조는 `다른 공연 보기`.</li></ul></div>
+      </div>
+    </div>
+    <div class="frames">
+      <div class="frame">
+        <div class="frame-bar"><i></i><i></i><i></i><span>예매 완료 / 1440</span></div>
+        <div class="app-header"><a class="wordmark"><span class="dot"></span>오픈석</a><nav class="app-nav"><a>공연</a><a>내 예매</a></nav><div class="header-right"><span class="avatar">홍</span></div></div>
+        <div class="done-wrap">
+          <span class="ok"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+          <h1>예매가 완료됐어요</h1>
+          <p>예매 내역은 내 예매에서 언제든 확인할 수 있어요.</p>
+          <div class="ticket num">
+            <div class="ticket-main">
+              <img src="../../../scripts/dev/posters/last-ballet.webp" alt="">
+              <div class="ticket-info">
+                <span class="badge badge-ink" style="background:rgb(255 255 255 / .12)">클래식</span>
+                <h2>라스트 발레 나이트</h2>
+                <dl class="ticket-grid">
+                  <div><dt>일시</dt><dd>2026.12.26(금) 오후 7:30</dd></div>
+                  <div><dt>공연장</dt><dd>새봄 콘서트홀</dd></div>
+                  <div class="full seats"><dt>좌석</dt><dd>1층 A구역 1열 4번, 5번</dd></div>
+                </dl>
+              </div>
+            </div>
+            <dl class="ticket-stub">
+              <div><dt>예매 번호</dt><dd>3</dd><dt>매수</dt><dd>2매</dd></div>
+              <div><dt>결제 금액</dt><dd style="color:var(--brand);margin-bottom:0">275,000원</dd></div>
+            </dl>
+          </div>
+          <div class="done-actions"><a class="btn btn-primary btn-lg">내 예매 보기</a><a class="btn btn-secondary btn-lg">다른 공연 보기</a></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 07 마이 ============ -->
+  <section class="screen" id="my">
+    <div class="screen-head">
+      <h2><small>07</small>마이페이지</h2>
+      <div class="changes">
+        <div><h4>현재 문제</h4><ul><li>확정·취소 예매가 같은 크기 카드로 섞여 있어 다가오는 공연이 묻혀요.</li><li>`예매 취소`가 주요 링크 색이라 가장 눈에 띄는 행동처럼 보여요.</li></ul></div>
+        <div><h4>개선</h4><ul><li>`예정 / 지난 공연 / 취소` 탭. 가장 가까운 공연을 D-day와 함께 크게 보여줘요.</li><li>취소는 오른쪽 보조 위치의 위험 색 텍스트 버튼, 취소된 예매는 흐린 한 줄 행으로.</li><li>쿠폰은 오른쪽 지갑 영역에 쿠폰 모양으로.</li></ul></div>
+      </div>
+    </div>
+    <div class="frames">
+      <div class="frame">
+        <div class="frame-bar"><i></i><i></i><i></i><span>마이페이지 / 1440</span></div>
+        <div class="app-header"><a class="wordmark"><span class="dot"></span>오픈석</a><nav class="app-nav"><a>공연</a><a class="on">내 예매</a></nav><div class="header-right"><span class="avatar">홍</span></div></div>
+        <div class="wrap my-layout">
+          <div>
+            <h1 class="page-title">내 예매</h1>
+            <div class="tabs"><span class="on">예정된 공연<small>1</small></span><span>지난 공연<small>0</small></span><span>취소·환불<small>2</small></span></div>
+            <div class="card next-show num">
+              <div class="poster"><img src="../../../scripts/dev/posters/last-ballet.webp" alt=""></div>
+              <div>
+                <span class="badge badge-success">예매 확정</span> <span class="badge badge-neutral">결제 완료</span>
+                <h3>라스트 발레 나이트</h3>
+                <p class="muted">12.26(금) 오후 7:30 · 새봄 콘서트홀</p>
+                <p style="margin-top:4px"><b>1층 A구역 1열 4번, 5번</b> · 275,000원</p>
+                <div class="acts"><a class="btn btn-secondary btn-sm">예매 상세</a><a class="btn btn-danger-ghost btn-sm">예매 취소</a></div>
+              </div>
+              <div class="dday">D-24<small>12월 26일 금요일</small></div>
+            </div>
+            <div class="history">
+              <h3>최근 취소한 예매</h3>
+              <div class="hrow num"><div class="poster"><img src="../../../scripts/dev/posters/last-ballet.webp" alt=""></div><span class="t">라스트 발레 나이트</span><span class="muted">12.26 오후 7:30 · 2석 · 280,000원</span><span class="badge badge-neutral" style="margin-left:auto">환불 완료</span></div>
+              <div class="hrow num"><div class="poster"><img src="../../../scripts/dev/posters/last-ballet.webp" alt=""></div><span class="t">라스트 발레 나이트</span><span class="muted">12.26 오후 7:30 · 2석 · 280,000원</span><span class="badge badge-neutral" style="margin-left:auto">환불 완료</span></div>
+            </div>
+          </div>
+          <aside class="wallet">
+            <div class="card profile"><span class="avatar">홍</span><div><b>홍길동</b><p class="muted" style="font-size:13px">일반 회원</p></div></div>
+            <h2>내 쿠폰 <span class="muted" style="font-size:14px;font-weight:600">1장</span></h2>
+            <div class="coupon num"><div class="coupon-main"><p>오픈 기념</p><b>5,000원 할인</b><p>12.31(목) 오후 10:08까지</p></div><div class="coupon-side">사용 가능</div></div>
+          </aside>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 08 주최자 ============ -->
+  <section class="screen" id="org">
+    <div class="screen-head">
+      <h2><small>08</small>주최자 대시보드</h2>
+      <div class="changes">
+        <div><h4>현재 문제</h4><ul><li>판매율 0% 카드가 화면 절반을 차지하는데 정보량은 적어요.</li><li>회차 23개가 평평한 표로 나열돼 공연 단위 판매를 비교하기 어려워요.</li><li>공연 필터에 `적용` 버튼을 한 번 더 눌러야 해요.</li></ul></div>
+        <div><h4>개선</h4><ul><li>지표 4개를 같은 크기로 한 줄에. 판매율은 막대를 함께 둡니다.</li><li>표를 공연 단위로 묶고 펼치면 회차가 보이게. 행마다 판매율 막대를 둡니다.</li><li>필터는 머리글 오른쪽에서 선택 즉시 반영해요.</li></ul></div>
+      </div>
+    </div>
+    <div class="frames">
+      <div class="frame">
+        <div class="frame-bar"><i></i><i></i><i></i><span>주최자 / 1440</span></div>
+        <div class="app-header"><a class="wordmark"><span class="dot"></span>오픈석</a><nav class="app-nav"><a class="on">대시보드</a><a>공연 등록</a><a>정산</a></nav><div class="header-right"><span class="badge badge-brand">주최자</span><span class="avatar">주</span></div></div>
+        <div class="wrap org">
+          <div class="org-head"><h1 class="page-title">판매 현황</h1><span class="sel">전체 공연 <span class="muted">▾</span></span><a class="btn btn-primary">+ 공연 등록</a></div>
+          <dl class="kpis num">
+            <div class="card kpi"><dt>판매율</dt><dd>12.4%</dd><div class="meter"><i style="width:12.4%"></i></div></div>
+            <div class="card kpi"><dt>확정 매출</dt><dd>4,830만원</dd><p class="sub">최근 7일 +1,120만원</p></div>
+            <div class="card kpi"><dt>판매 좌석</dt><dd>526석</dd><p class="sub">전체 4,240석</p></div>
+            <div class="card kpi"><dt>잔여석</dt><dd>3,714석</dd><p class="sub">회차 23개</p></div>
+          </dl>
+          <div class="card org-table num">
+            <table>
+              <thead><tr><th>공연</th><th>회차</th><th>판매율</th><th class="r">판매 / 전체</th><th class="r">확정 금액</th></tr></thead>
+              <tbody>
+                <tr class="perf"><td><span class="chev">▾</span><div class="poster"><img src="../../../scripts/dev/posters/last-ballet.webp" alt=""></div>라스트 발레 나이트</td><td>2회</td><td><div class="bar"><div class="meter"><i style="width:34%"></i></div>34%</div></td><td class="r">204 / 600석</td><td class="r">2,140만원</td></tr>
+                <tr class="sub"><td>12.26(금) 오후 7:30</td><td></td><td><div class="bar"><div class="meter"><i style="width:52%"></i></div>52%</div></td><td class="r">156 / 300석</td><td class="r">1,640만원</td></tr>
+                <tr class="sub"><td>12.31(목) 오후 7:30</td><td></td><td><div class="bar"><div class="meter"><i style="width:16%"></i></div>16%</div></td><td class="r">48 / 300석</td><td class="r">500만원</td></tr>
+                <tr class="perf"><td><span class="chev">▸</span><div class="poster"><img src="../../../scripts/dev/posters/neon-city-live.webp" alt=""></div>네온 시티 라이브</td><td>2회</td><td><div class="bar"><div class="meter"><i style="width:28%"></i></div>28%</div></td><td class="r">168 / 600석</td><td class="r">1,520만원</td></tr>
+                <tr class="perf"><td><span class="chev">▸</span><div class="poster"><img src="../../../scripts/dev/posters/moonlit-post.webp" alt=""></div>달빛 아래 우체국</td><td>3회</td><td><div class="bar"><div class="meter"><i style="width:9%"></i></div>9%</div></td><td class="r">54 / 600석</td><td class="r">680만원</td></tr>
+                <tr class="perf"><td><span class="chev">▸</span><div class="poster"><img src="../../../scripts/dev/posters/afternoon-jazz.webp" alt=""></div>오후의 재즈 살롱</td><td>3회</td><td><div class="bar"><div class="meter"><i style="width:4%"></i></div>4%</div></td><td class="r">10 / 240석</td><td class="r">35만원</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="muted" style="font-size:13px;margin-top:10px">지표 숫자는 예시예요(캡처 시점 실제 판매는 0건). 최근 7일 증감은 정산 집계에서 계산해요. <span class="tag-api">기간 비교</span></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 토큰 ============ -->
+  <section class="screen" id="tokens">
+    <div class="screen-head"><h2><small>부록</small>토큰 변경 제안</h2><p class="muted" style="font-size:14px">기존 시맨틱 토큰은 그대로 두고 두 묶음만 추가·교체해요. 화면 코드는 계속 토큰 이름만 씁니다.</p></div>
+    <div class="tokens">
+      <div class="card"><h3>좌석 등급 색 교체 (<code>--color-seat-grade-*</code>)</h3>
+        <div class="compare">
+          <span class="muted">현재</span><div class="row"><i style="background:#bae6fd"></i><i style="background:#99f6e4"></i><i style="background:#bbf7d0"></i><i style="background:#bfdbfe"></i><i style="background:#d9f99d"></i></div>
+          <span class="muted">제안</span><div class="row"><i class="g1"></i><i class="g2"></i><i class="g3"></i><i class="g4"></i><i style="background:#d9f99d;box-shadow:inset 0 0 0 1.5px #65a30d"></i></div>
+        </div>
+        <p class="muted" style="font-size:13px;margin-top:12px">채움 + 진한 테두리(<code>-line</code>) 한 쌍으로 정의해 흰 배경 대비 3:1 이상의 경계를 확보합니다. 브랜드 인디고와 헷갈리는 보라는 넣지 않고 5번째는 라임으로 둬요(ADR 0059 결정 3).</p>
+      </div>
+      <div class="card"><h3>잉크 표면 추가 (<code>--color-ink*</code>)</h3>
+        <div class="sw-row">
+          <div><i style="background:var(--ink)"></i>ink #0E1024</div>
+          <div><i style="background:var(--ink-2)"></i>ink-2 #1A1D3A</div>
+          <div><i style="background:var(--on-ink);border:1px solid var(--line)"></i>on-ink</div>
+          <div><i style="background:var(--on-ink-muted)"></i>on-ink-muted</div>
+        </div>
+        <p class="muted" style="font-size:13px;margin-top:12px">히어로·상세 머리글·티켓 본권·툴팁에만 씁니다. 다크 테마 도입 시 같은 값을 재사용할 수 있어요.</p>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+  // 좌석 그리드: 1–2열 VIP, 3–5열 R, 6–8열 S (1층 A구역 예시)
+  function build(el, cols, aisleAfter, rows) {
+    const grade = r => r <= 2 ? 'g1' : r <= 5 ? 'g2' : 'g3';
+    const held = new Set(['3-7', '3-8', '6-2']);
+    const sold = new Set(['1-1', '1-2', '4-9', '4-10', '7-5']);
+    const mine = new Set(['1-4', '1-5']);
+    for (let r = 1; r <= rows; r++) {
+      const row = document.createElement('div');
+      row.className = 'seat-row';
+      row.innerHTML = `<span class="rl">${r}</span>`;
+      for (let c = 1; c <= cols; c++) {
+        const k = `${r}-${c}`;
+        const b = document.createElement('button');
+        b.className = 'seat ' + (sold.has(k) ? 'sold' : held.has(k) ? 'held' : mine.has(k) ? 'mine' : grade(r));
+        if (sold.has(k)) b.textContent = '✕';
+        if (mine.has(k)) b.textContent = '✓';
+        if (el.id === 'seatGrid' && k === '2-6') b.classList.add('focus');
+        b.setAttribute('aria-label', `${r}열 ${c}번`);
+        row.appendChild(b);
+        if (c === aisleAfter) { const a = document.createElement('span'); a.className = 'aisle'; row.appendChild(a); }
+      }
+      row.insertAdjacentHTML('beforeend', `<span class="rl">${r}</span>`);
+      el.appendChild(row);
+    }
+  }
+  build(document.getElementById('seatGrid'), 10, 5, 8);
+  build(document.getElementById('seatGridM'), 8, 4, 8);
+  const f = document.querySelector('#seatGrid .focus'), tip = document.getElementById('tip'), box = tip.parentElement.getBoundingClientRect(), r = f.getBoundingClientRect();
+  tip.style.left = (r.left - box.left + r.width / 2) + 'px'; tip.style.top = (r.top - box.top) + 'px';
+</script>
+</body>
+</html>

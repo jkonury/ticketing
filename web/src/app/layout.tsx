@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
-import { SiteHeader } from '@/components/layout/site-header';
+import { SiteHeader, SiteTabBar } from '@/components/layout/site-header';
 import { Toaster } from '@/components/ui/toast';
 import { siteConfig } from '@/lib/site';
 import { pretendard } from './fonts/pretendard';
@@ -17,6 +17,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body>
         <SiteHeader />
         {children}
+        <SiteTabBar />
         <Toaster />
       </body>
     </html>

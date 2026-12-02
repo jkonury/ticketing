@@ -49,7 +49,7 @@ class BookingReadApiIntegrationTests(
             (json.readValue(login.response.contentAsString, Map::class.java)["accessToken"] as String)
     }
 
-    private fun schedule(performanceId: Long, organizerId: Long): Long {
+    private fun schedule(performanceId: Long, organizerId: Long, startsAt: Instant = now.plusSeconds(86400)): Long {
         val id = System.nanoTime()
         register.register(
             RegisterScheduleSeatsCommand(
@@ -57,7 +57,7 @@ class BookingReadApiIntegrationTests(
                 performanceId,
                 "공연",
                 organizerId,
-                now.plusSeconds(86400),
+                startsAt,
                 (1L..6L).map { RegisterScheduleSeatsCommand.SeatInfo(it, "R", "좌석 $it", BigDecimal(100)) },
             ),
         )
@@ -99,6 +99,74 @@ class BookingReadApiIntegrationTests(
                 extractingPath("$[0].availableSeats").isEqualTo(3)
             }
         assertThat(mockMvcTester.get().uri("/api/v1/schedules/availability").param("scheduleIds", (1..51).joinToString(",")))
+            .hasStatus(HttpStatus.BAD_REQUEST)
+            .bodyJson().extractingPath("$.code").isEqualTo("INVALID_REQUEST")
+    }
+
+    private fun myIds(token: String, vararg params: Pair<String, String>): List<Long> {
+        val request = mockMvcTester.get().uri("/api/v1/bookings/me").header("Authorization", "Bearer $token")
+        params.forEach { (name, value) -> request.param(name, value) }
+        val response = request.exchange()
+        assertThat(response).hasStatus(HttpStatus.OK)
+        val items = json.readValue(response.response.contentAsString, Map::class.java)["items"] as List<*>
+        return items.map { ((it as Map<*, *>)["bookingId"] as Number).toLong() }
+    }
+
+    @Test
+    fun `view로 다가오는 공연, 지난 공연, 취소·만료 예매를 나눠 조회하고 생략하면 전부 반환한다`() {
+        val (memberId, token) = member()
+        val performance = System.nanoTime()
+        val future = schedule(performance, 1, now.plusSeconds(3600))
+        val past = schedule(performance + 1, 1, now.minusSeconds(3600))
+        val upcomingPending = booking(memberId, future, 1, "PENDING", now.plusSeconds(60))
+        val upcomingConfirmed = booking(memberId, future, 2, "CONFIRMED", now.plusSeconds(60))
+        val pastConfirmed = booking(memberId, past, 1, "CONFIRMED", now.plusSeconds(60))
+        val pastPending = booking(memberId, past, 2, "PENDING", now.plusSeconds(60))
+        val cancelled = booking(memberId, future, 3, "CANCELLED", now.plusSeconds(60))
+        val expired = booking(memberId, past, 3, "EXPIRED", now.plusSeconds(60))
+
+        assertThat(myIds(token, "view" to "UPCOMING")).containsExactly(upcomingConfirmed, upcomingPending)
+        assertThat(myIds(token, "view" to "PAST")).containsExactly(pastConfirmed)
+        assertThat(myIds(token, "view" to "CANCELLED")).containsExactly(expired, cancelled)
+        assertThat(myIds(token)).containsExactly(expired, cancelled, pastPending, pastConfirmed, upcomingConfirmed, upcomingPending)
+    }
+
+    @Test
+    fun `회차 시작이 현재와 같으면 지난 공연이고 1초 뒤면 다가오는 공연이다`() {
+        val (memberId, token) = member()
+        val performance = System.nanoTime()
+        val atNow = schedule(performance, 1, now)
+        val afterNow = schedule(performance + 1, 1, now.plusSeconds(1))
+        val started = booking(memberId, atNow, 1, "CONFIRMED", now.plusSeconds(60))
+        val notStarted = booking(memberId, afterNow, 1, "CONFIRMED", now.plusSeconds(60))
+
+        assertThat(myIds(token, "view" to "PAST")).containsExactly(started)
+        assertThat(myIds(token, "view" to "UPCOMING")).containsExactly(notStarted)
+    }
+
+    @Test
+    fun `view는 공연 필터와 커서와 함께 동작하고 다른 회원 예매는 포함하지 않는다`() {
+        val (memberId, token) = member()
+        val (otherId, _) = member()
+        val performance = System.nanoTime()
+        val future = schedule(performance, 1, now.plusSeconds(3600))
+        val otherPerformance = schedule(performance + 1, 1, now.plusSeconds(3600))
+        val first = booking(memberId, future, 1, "CONFIRMED", now.plusSeconds(60))
+        val second = booking(memberId, future, 2, "CONFIRMED", now.plusSeconds(60))
+        booking(memberId, otherPerformance, 1, "CONFIRMED", now.plusSeconds(60))
+        booking(otherId, future, 3, "CONFIRMED", now.plusSeconds(60))
+
+        assertThat(myIds(token, "view" to "UPCOMING", "performanceId" to "$performance")).containsExactly(second, first)
+        assertThat(myIds(token, "view" to "UPCOMING", "performanceId" to "$performance", "cursor" to "$second"))
+            .containsExactly(first)
+        assertThat(myIds(token, "view" to "UPCOMING", "performanceId" to "$performance", "size" to "1")).containsExactly(second)
+    }
+
+    @Test
+    fun `잘못된 view는 400 INVALID_REQUEST로 거부한다`() {
+        val (_, token) = member()
+
+        assertThat(mockMvcTester.get().uri("/api/v1/bookings/me").param("view", "upcoming").header("Authorization", "Bearer $token"))
             .hasStatus(HttpStatus.BAD_REQUEST)
             .bodyJson().extractingPath("$.code").isEqualTo("INVALID_REQUEST")
     }

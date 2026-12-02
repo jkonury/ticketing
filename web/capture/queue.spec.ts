@@ -12,6 +12,29 @@ import {
 // 캡처 스택 또는 --slow-queue로 띄운 스택에서 실행한다.
 test.skip(process.env.CAPTURE_QUEUE !== '1', 'CAPTURE_QUEUE=1일 때만 실행');
 
+// 예매 패널은 선택한 회차의 링크 하나만 보여 주므로 날짜와 회차를 차례로 눌러 링크를 모은다.
+async function bookingHrefs(page: Page) {
+  const hrefs: string[] = [];
+  const dates = page
+    .getByRole('group', { name: '날짜 선택' })
+    .getByRole('button');
+  for (let d = 0; d < (await dates.count()); d += 1) {
+    await dates.nth(d).click();
+    const slots = page
+      .getByRole('list', { name: '회차 선택' })
+      .getByRole('button');
+    for (let s = 0; s < (await slots.count()); s += 1) {
+      await slots.nth(s).click();
+      const href = await page
+        .locator('a[href^="/booking/"]')
+        .getAttribute('href')
+        .catch(() => null);
+      if (href && !hrefs.includes(href)) hrefs.push(href);
+    }
+  }
+  return hrefs;
+}
+
 // 폭마다 별도 회차를 써서 앞선 캡처에서 받은 입장 토큰과 겹치지 않게 한다.
 async function queueSchedule(page: Page, project: string) {
   const shows = [
@@ -23,10 +46,8 @@ async function queueSchedule(page: Page, project: string) {
   if (!show) throw new Error('CAPTURE_QUEUE_SHOW는 0, 1, 2 중 하나여야 해요');
   await gotoPerformance(page, show.title, show.genre);
   const performanceId = new URL(page.url()).pathname.split('/').at(-1);
-  const href = await page
-    .locator('a[href^="/booking/"]')
-    .nth(['compact', 'mobile', 'desktop'].indexOf(project))
-    .getAttribute('href');
+  const hrefs = await bookingHrefs(page);
+  const href = hrefs[['compact', 'mobile', 'desktop'].indexOf(project)];
   const scheduleId = href?.split('/').at(-1);
   if (!performanceId || !href || !scheduleId)
     throw new Error('시연 대기열 회차를 찾을 수 없어요');

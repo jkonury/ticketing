@@ -34,7 +34,12 @@ test('주최자가 올린 포스터를 상세와 장르별 목록에서 볼 수 
   await page.getByRole('button', { name: '등록', exact: true }).click();
 
   await expect(page).toHaveURL(/\/performances\/\d+$/);
-  await expect(page.getByText('콘서트', { exact: true })).toBeVisible();
+  await expect(
+    page
+      .getByRole('region', { name: '공연 개요' })
+      .getByText('콘서트', { exact: true })
+      .first(),
+  ).toBeVisible();
   await expect(page.getByRole('img', { name: title })).toHaveJSProperty(
     'naturalWidth',
     576,

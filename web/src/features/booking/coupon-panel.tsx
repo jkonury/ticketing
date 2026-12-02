@@ -8,7 +8,7 @@ import {
   InlineError,
   Skeleton,
 } from '@/components/ui/feedback';
-import { Select } from '@/components/ui/input';
+import { cx } from '@/lib/cx';
 import { call, codeOf } from './booking-shared';
 import { couponError, couponRejectReason } from './error-messages';
 import {
@@ -19,6 +19,44 @@ import {
   type AmountView,
   type MyCoupon,
 } from './coupon-shared';
+
+function CouponOption({
+  name,
+  label,
+  checked,
+  disabled,
+  onSelect,
+}: {
+  name: string;
+  label: string;
+  checked: boolean;
+  disabled: boolean;
+  onSelect: () => void;
+}) {
+  return (
+    <label
+      className={cx(
+        'relative flex min-h-11 items-center gap-3 rounded-control border px-4 py-2 text-body has-focus-visible:outline-3 has-focus-visible:outline-brand',
+        checked ? 'border-brand bg-brand-soft font-semibold' : 'border-line',
+        disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer',
+      )}
+    >
+      <input
+        type="radio"
+        name={name}
+        checked={checked}
+        disabled={disabled}
+        onChange={onSelect}
+        className="peer absolute -inset-px m-0 size-[calc(100%+2px)] cursor-[inherit] opacity-0"
+      />
+      <span
+        aria-hidden="true"
+        className="size-4 shrink-0 rounded-full border-2 border-line-strong peer-checked:border-[5px] peer-checked:border-brand"
+      />
+      <span className="min-w-0 wrap-anywhere">{label}</span>
+    </label>
+  );
+}
 
 export function CouponPanel({
   bookingId,
@@ -34,7 +72,7 @@ export function CouponPanel({
   disabled: boolean;
 }) {
   const [coupons, setCoupons] = useState<MyCoupon[]>([]);
-  const [selected, setSelected] = useState('');
+  const [picking, setPicking] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [resumeReservation] = useState(amount.coupon?.state === 'RESERVING');
@@ -108,14 +146,14 @@ export function CouponPanel({
     },
     [loadCoupons, pollResult, resumeReservation],
   );
-  async function apply() {
-    if (!selected) return;
+  async function apply(issuedCouponId: number) {
+    setPicking(issuedCouponId);
     setBusy(true);
     setMessage('');
     try {
       const next = amountSchema.parse(
         await call(`/api/bookings/${bookingId}/coupon`, 'PUT', {
-          issuedCouponId: Number(selected),
+          issuedCouponId,
         }),
       );
       onAmount(next);
@@ -126,9 +164,11 @@ export function CouponPanel({
       fail(error);
     } finally {
       setBusy(false);
+      setPicking(null);
     }
   }
   async function remove() {
+    setPicking(0);
     setBusy(true);
     setMessage('');
     try {
@@ -142,11 +182,23 @@ export function CouponPanel({
       fail(error);
     } finally {
       setBusy(false);
+      setPicking(null);
     }
   }
   const coupon = amount.coupon;
   const locked = disabled || busy;
   const applyLocked = locked || coupon?.state === 'RESERVING';
+  // 선택 표시는 서버 응답을 따른다. 요청 중에만 누른 항목을 먼저 보여 주고,
+  // 실패하면 picking이 비워져 이전 선택으로 돌아간다.
+  const active = coupon && coupon.state !== 'REJECTED' ? coupon : null;
+  const checkedId = picking ?? active?.issuedCouponId ?? 0;
+  const options = [
+    ...coupons.map((item) => ({ id: item.id, name: item.definition.name })),
+    ...(active && !coupons.some((item) => item.id === active.issuedCouponId)
+      ? [{ id: active.issuedCouponId, name: '적용된 쿠폰' }]
+      : []),
+  ];
+  const groupName = `coupon-${bookingId}`;
   return (
     <fieldset
       ref={couponPanelRef}
@@ -187,29 +239,25 @@ export function CouponPanel({
             </Button>
           }
         />
-      ) : coupons.length > 0 ? (
-        <div className="flex flex-wrap gap-2">
-          <Select
-            className="min-w-0 flex-1"
-            aria-label="쿠폰 선택"
-            value={selected}
-            disabled={applyLocked}
-            onChange={(event) => setSelected(event.target.value)}
-          >
-            <option value="">쿠폰 선택</option>
-            {coupons.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.definition.name}
-              </option>
-            ))}
-          </Select>
-          <Button
-            variant="secondary"
-            disabled={applyLocked || !selected}
-            onClick={() => void apply()}
-          >
-            쿠폰 적용
-          </Button>
+      ) : options.length > 0 ? (
+        <div role="radiogroup" aria-label="쿠폰 선택" className="grid gap-2">
+          <CouponOption
+            name={groupName}
+            label="쿠폰 사용 안 함"
+            checked={checkedId === 0}
+            disabled={locked}
+            onSelect={() => void remove()}
+          />
+          {options.map((item) => (
+            <CouponOption
+              key={item.id}
+              name={groupName}
+              label={item.name}
+              checked={checkedId === item.id}
+              disabled={applyLocked}
+              onSelect={() => void apply(item.id)}
+            />
+          ))}
         </div>
       ) : !coupon || coupon.state === 'REJECTED' ? (
         <EmptyState
@@ -218,17 +266,6 @@ export function CouponPanel({
           description="정가로 결제할 수 있어요."
         />
       ) : null}
-      {coupon && (
-        <div>
-          <Button
-            variant="secondary"
-            disabled={locked}
-            onClick={() => void remove()}
-          >
-            쿠폰 해제
-          </Button>
-        </div>
-      )}
       {message && <InlineError role="alert">{message}</InlineError>}
     </fieldset>
   );

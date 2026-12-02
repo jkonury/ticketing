@@ -99,7 +99,9 @@ test('관람객 화면과 예매 흐름', async ({ browser }, testInfo) => {
     await expect(currentStep).toHaveText('결제');
     // 쿠폰 패널은 마운트 후 목록을 불러오고, 불러오기 전에도 "없습니다"를 보여 준다.
     // 시드 관람객은 미사용 쿠폰이 있으므로 선택 상자가 뜰 때까지 기다린다.
-    await expect(page.getByRole('button', { name: '쿠폰 적용' })).toBeVisible();
+    await expect(
+      page.getByRole('radiogroup', { name: '쿠폰 선택' }),
+    ).toBeVisible();
     // 시각 비교에서는 공연 머리글, 남은 시간, 선택한 좌석, 결제 금액을 가린다.
     await capture(page, testInfo, '13-payment', {
       visual: {
@@ -117,7 +119,6 @@ test('관람객 화면과 예매 흐름', async ({ browser }, testInfo) => {
     await expect(page.getByRole('heading', { name: '예매 완료' })).toBeVisible({
       timeout: 45_000,
     });
-    await expect(currentStep).toHaveText('예매 완료');
     await capture(page, testInfo, '14-booking-done');
     const bookingId = await page
       .getByText('예매 번호', { exact: true })
@@ -140,7 +141,19 @@ test('관람객 화면과 예매 흐름', async ({ browser }, testInfo) => {
       .getByRole('dialog')
       .getByRole('button', { name: '확인' })
       .click();
-    await expect(latest.getByText('취소', { exact: true })).toBeVisible();
+    // 취소한 예매는 취소 탭에 나타난다.
+    await page
+      .getByRole('navigation', { name: '예매 구분' })
+      .getByRole('link', { name: '취소' })
+      .click();
+    await expect(page).toHaveURL(/tab=cancelled/);
+    await expect(
+      page
+        .getByRole('listitem')
+        .filter({ hasText: '라스트 발레 나이트' })
+        .first()
+        .getByText('취소', { exact: true }),
+    ).toBeVisible();
 
     await gotoReady(page, '/coupons');
     await capture(page, testInfo, '16-coupons');
@@ -184,7 +197,7 @@ test('좌석 구역 탭', async ({ browser }, testInfo) => {
     ).toBeFocused();
 
     const viewport = panel.locator('[data-seat-viewport]');
-    const rowNumber = viewport.getByText('1열', { exact: true });
+    const rowNumber = viewport.getByText('1열', { exact: true }).first();
     const firstSeat = panel.getByRole('button', {
       name: /^1층 B구역 1열 1번,/,
     });
@@ -217,8 +230,11 @@ test('좌석 구역 탭', async ({ browser }, testInfo) => {
     const viewportBox = await viewport.boundingBox();
     const rowBox = await rowNumber.boundingBox();
     if (!viewportBox || !rowBox) throw new Error('행 번호를 측정할 수 없어요.');
-    expect(rowBox.x - viewportBox.x).toBeGreaterThanOrEqual(0);
-    expect(rowBox.x - viewportBox.x).toBeLessThanOrEqual(6);
+    // 데스크톱은 격자를 가운데 정렬하므로, 스크롤 중 행 번호 고정은 모바일에서만 확인한다.
+    if (testInfo.project.use.isMobile) {
+      expect(rowBox.x - viewportBox.x).toBeGreaterThanOrEqual(0);
+      expect(rowBox.x - viewportBox.x).toBeLessThanOrEqual(6);
+    }
 
     await firstTab.click();
     await expect(panels).toHaveCount(1);

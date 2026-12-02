@@ -2,6 +2,8 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { ArrowDown, ArrowRight } from 'lucide-react';
 import { getPerformances } from '@/server/api/catalog';
+import { FeaturedHero } from '@/features/performance/featured-hero';
+import { pickFeatured, toFeaturedSlide } from '@/features/performance/featured';
 import { PerformanceCard } from '@/features/performance/performance-card';
 import { buttonClassName } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/feedback';
@@ -31,58 +33,44 @@ export default async function Home({
     Number.isSafeInteger(parsed) && parsed > 0 ? parsed : undefined;
   const page = await getPerformances(pageCursor, undefined, genre);
   const isFrontPage = !genre && !pageCursor;
-  const featured =
-    isFrontPage && page.items.length > 1
-      ? (page.items.find((item) => item.posterUrl && item.firstStartsAt) ??
-        page.items.find((item) => item.firstStartsAt) ??
-        page.items[0])
-      : undefined;
-  const items = featured
-    ? page.items.filter((item) => item.id !== featured.id)
-    : page.items;
+  const now = new Date();
+  const featured = isFrontPage ? pickFeatured(page.items) : [];
+  const featuredIds = new Set(featured.map((item) => item.id));
+  const items = page.items.filter((item) => !featuredIds.has(item.id));
   const CatalogHeading = isFrontPage ? 'h2' : 'h1';
 
   return (
     <main>
-      {isFrontPage && (
-        <section className="catalog-hero relative isolate overflow-hidden text-white">
-          <Image
-            src="/images/auditorium.webp"
-            alt=""
-            fill
-            preload
-            sizes="100vw"
-            className="-z-20 object-cover object-[65%_center] sm:object-[center_60%]"
-          />
-          <div className="mx-auto flex min-h-56 max-w-page flex-col items-start justify-center px-4 py-8 sm:min-h-72 md:px-6 lg:min-h-80">
-            <h1 className="text-[clamp(1.875rem,5vw,3.75rem)] leading-tight font-extrabold tracking-tight break-keep">
-              공연을 만나는 자리
-            </h1>
-            <a
-              href="#performances"
-              className="mt-4 inline-flex min-h-11 items-center gap-3 rounded-control bg-white px-4 text-caption font-bold text-fg no-underline hover:bg-brand-soft hover:no-underline focus-visible:outline-white sm:mt-6"
-            >
-              공연 둘러보기 <ArrowDown aria-hidden="true" size={16} />
-            </a>
-          </div>
-        </section>
+      {featured.length > 0 ? (
+        <FeaturedHero
+          slides={featured.map((item) => toFeaturedSlide(item, now))}
+        />
+      ) : (
+        isFrontPage && (
+          <section className="catalog-hero relative isolate overflow-hidden text-white">
+            <Image
+              src="/images/auditorium.webp"
+              alt=""
+              fill
+              preload
+              sizes="100vw"
+              className="-z-20 object-cover object-[65%_center] sm:object-[center_60%]"
+            />
+            <div className="mx-auto flex min-h-56 max-w-page flex-col items-start justify-center px-4 py-8 sm:min-h-72 md:px-6 lg:min-h-80">
+              <h1 className="text-[clamp(1.875rem,5vw,3.75rem)] leading-tight font-extrabold tracking-tight break-keep">
+                공연을 만나는 자리
+              </h1>
+              <a
+                href="#performances"
+                className="mt-4 inline-flex min-h-11 items-center gap-3 rounded-control bg-white px-4 text-caption font-bold text-fg no-underline hover:bg-brand-soft hover:no-underline focus-visible:outline-white sm:mt-6"
+              >
+                공연 둘러보기 <ArrowDown aria-hidden="true" size={16} />
+              </a>
+            </div>
+          </section>
+        )
       )}
       <div className="mx-auto max-w-page px-4 pt-4 pb-8 md:px-6 md:pt-6 md:pb-10">
-        {featured && (
-          <section
-            aria-labelledby="featured"
-            className="mb-section md:mb-section-wide"
-          >
-            <h2
-              id="featured"
-              className="mb-3 text-heading font-extrabold tracking-tight md:text-title"
-            >
-              추천 공연
-            </h2>
-            <PerformanceCard item={featured} featured />
-          </section>
-        )}
-
         <section aria-labelledby="performances">
           <CatalogHeading
             id="performances"
@@ -121,10 +109,10 @@ export default async function Home({
             />
           )}
           {items.length > 0 && (
-            <ul className="m-0 grid list-none grid-cols-2 gap-3 p-0 md:grid-cols-3 md:gap-5 lg:grid-cols-4">
+            <ul className="m-0 grid list-none grid-cols-2 gap-x-3 gap-y-6 p-0 md:grid-cols-3 md:gap-x-5 md:gap-y-8 lg:grid-cols-4">
               {items.map((item) => (
                 <li key={item.id} className="min-w-0">
-                  <PerformanceCard item={item} />
+                  <PerformanceCard item={item} now={now} />
                 </li>
               ))}
             </ul>

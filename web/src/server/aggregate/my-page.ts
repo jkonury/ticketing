@@ -3,10 +3,12 @@ import 'server-only';
 import { getBookings } from '@/server/api/booking';
 import { getPayments } from '@/server/api/payment';
 import { listMyCoupons } from '@/server/api/coupon';
+import { myTabs, type MyTab } from '@/lib/my-tabs';
 import { optional } from './section';
-export async function getMyPage(cursor?: number) {
+export async function getMyPage(cursor?: number, tab: MyTab = 'upcoming') {
+  const view = myTabs.find((item) => item.id === tab)?.view;
   const [page, coupons] = await Promise.all([
-    getBookings({ cursor, size: 6 }),
+    getBookings({ cursor, size: 6, view }),
     optional(listMyCoupons(2000)),
   ]);
   const payments = await optional(
@@ -15,6 +17,7 @@ export async function getMyPage(cursor?: number) {
       : Promise.resolve([]),
   );
   return {
+    tab,
     couponsStatus: coupons.status,
     coupons: coupons.status === 'ok' ? coupons.data : [],
     nextCursor: page.nextCursor ?? null,

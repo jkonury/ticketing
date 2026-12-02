@@ -53,3 +53,36 @@ export function seoulDate(date: Date) {
     day: '2-digit',
   }).format(date);
 }
+
+/** 서울 날짜 기준 남은 일수 라벨. 오늘이면 `D-day`, 지난 회차는 null. */
+export function dDayLabel(startsAt: string, now: Date) {
+  const days = Math.round(
+    (Date.parse(seoulDate(new Date(startsAt))) - Date.parse(seoulDate(now))) /
+      86_400_000,
+  );
+  if (days < 0) return null;
+  return days === 0 ? 'D-day' : `D-${days}`;
+}
+
+const seoulDayLabel = new Intl.DateTimeFormat('ko-KR', {
+  timeZone: 'Asia/Seoul',
+  month: 'long',
+  day: 'numeric',
+  weekday: 'short',
+});
+
+/** `12월 26일 (금)` 형태. 날짜 선택 칸과 예매 버튼 문구에 쓴다. */
+export function formatSeoulDay(value: string) {
+  return seoulDayLabel.format(new Date(value));
+}
+
+/** 서울 날짜(YYYY-MM-DD). 같은 날 회차를 묶는 키로 쓴다. */
+export function seoulDayKey(value: string) {
+  return seoulDate(new Date(value));
+}
+
+/** `12.26` 형태의 짧은 월.일 */
+export function formatSeoulMonthDay(value: string) {
+  const [, month, day] = seoulDayKey(value).split('-');
+  return `${Number(month)}.${Number(day)}`;
+}

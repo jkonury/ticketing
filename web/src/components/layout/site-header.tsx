@@ -4,6 +4,7 @@ import { logoutAction } from '@/features/auth/actions';
 import { siteConfig } from '@/lib/site';
 import { getCurrentUser } from '@/server/auth/current-user';
 import { HeaderNav } from './header-nav';
+import { MobileTabBar } from './mobile-tab-bar';
 
 async function HeaderUser() {
   const user = await getCurrentUser();
@@ -17,13 +18,13 @@ async function HeaderUser() {
 
 export function SiteHeader() {
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-surface/95 backdrop-blur-md">
+    <header className="sticky top-0 z-30 border-b border-line bg-surface/95 backdrop-blur-md hero:absolute hero:inset-x-0 hero:border-transparent hero:bg-transparent hero:backdrop-blur-none">
       <div className="mx-auto flex h-14 max-w-page items-center justify-between gap-2 px-4 sm:gap-4 md:h-16 md:px-6">
         <Link
           href="/"
           className="flex min-h-11 shrink-0 items-center gap-2 rounded-control no-underline hover:no-underline"
         >
-          <span className="text-heading font-extrabold text-brand">
+          <span className="text-heading font-extrabold text-brand hero:text-on-ink">
             {siteConfig.name}
           </span>
           <span className="hidden text-caption font-bold tracking-wide text-fg-muted sm:inline">
@@ -36,5 +37,23 @@ export function SiteHeader() {
         </Suspense>
       </div>
     </header>
+  );
+}
+
+async function TabBarUser() {
+  const user = await getCurrentUser();
+  return (
+    <MobileTabBar
+      user={user ? { name: user.name, role: user.role } : null}
+      logoutAction={logoutAction}
+    />
+  );
+}
+
+export function SiteTabBar() {
+  return (
+    <Suspense fallback={null}>
+      <TabBarUser />
+    </Suspense>
   );
 }

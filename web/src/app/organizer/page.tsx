@@ -2,14 +2,15 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Page, PageHeader } from '@/components/layout/page';
 import { Button, buttonClassName } from '@/components/ui/button';
-import { cx } from '@/lib/cx';
 import { Field } from '@/components/ui/field';
-import { Input, Select } from '@/components/ui/input';
+import { Input } from '@/components/ui/input';
 import { EmptyState, InlineError } from '@/components/ui/feedback';
 import { RecordTable } from '@/components/ui/record-table';
+import { AutoSubmitSelect } from '@/features/organizer/auto-submit-select';
+import { SalesGroups } from '@/features/organizer/sales-groups';
 import { SettlementTrend } from '@/features/organizer/settlement-trend';
 import { ApiError } from '@/lib/problem';
-import { formatSeoul, seoulDate } from '@/lib/datetime';
+import { seoulDate } from '@/lib/datetime';
 import { getOrganizerDashboard } from '@/server/aggregate/organizer-dashboard';
 import { requireUser, withSessionRedirect } from '@/server/auth/require-user';
 
@@ -25,20 +26,12 @@ function Metric({
   children?: ReactNode;
 }) {
   return (
-    <div
-      className={cx(
-        'grid content-start gap-2 rounded-card border border-line p-4',
-        children ? 'bg-brand-soft/60 lg:row-span-2' : 'bg-surface',
-      )}
-    >
-      <dt className="text-body font-semibold text-fg-muted">{label}</dt>
-      <dd
-        className={cx(
-          'font-extrabold tracking-tight tabular-nums wrap-anywhere',
-          children ? 'text-display' : 'text-title',
-        )}
-      >
-        {value}
+    <div className="grid content-start gap-1 rounded-card border border-line bg-surface p-4">
+      <dt className="text-caption font-semibold text-fg-muted">{label}</dt>
+      <dd className="m-0 grid gap-2">
+        <span className="text-heading font-extrabold tracking-tight tabular-nums wrap-anywhere sm:text-title">
+          {value}
+        </span>
         {children}
       </dd>
     </div>
@@ -61,8 +54,12 @@ export default async function Route({
   const now = new Date();
   const to = query.to ?? seoulDate(now);
   const from = query.from ?? seoulDate(new Date(now.getTime() - 6 * 86400000));
+  const recentRange = {
+    from: seoulDate(new Date(now.getTime() - 6 * 86400000)),
+    to: seoulDate(now),
+  };
   const view = await withSessionRedirect(() =>
-    getOrganizerDashboard({ from, to }),
+    getOrganizerDashboard({ from, to }, recentRange),
   ).catch((error: unknown) => {
     if (error instanceof ApiError && error.status === 403) return null;
     throw error;
@@ -86,6 +83,14 @@ export default async function Route({
   const totalSeats = schedules.reduce((sum, item) => sum + item.totalSeats, 0);
   const soldSeats = schedules.reduce((sum, item) => sum + item.soldSeats, 0);
   const amount = schedules.reduce((sum, item) => sum + item.confirmedAmount, 0);
+  const recentPayout =
+    view.recentSettlements.status === 'ok'
+      ? view.recentSettlements.data
+          .filter(
+            (item) => !filter || item.performanceId === filter.performanceId,
+          )
+          .reduce((sum, item) => sum + item.payoutAmount, 0)
+      : null;
   const rate = totalSeats ? Math.round((soldSeats / totalSeats) * 100) : 0;
 
   return (
@@ -113,7 +118,7 @@ export default async function Route({
               <input type="hidden" name="to" value={to} />
               <Field label="공연" className="w-full max-w-72">
                 {(control) => (
-                  <Select
+                  <AutoSubmitSelect
                     {...control}
                     name="performance"
                     defaultValue={filter?.performanceId ?? ''}
@@ -127,18 +132,20 @@ export default async function Route({
                         {show.title}
                       </option>
                     ))}
-                  </Select>
+                  </AutoSubmitSelect>
                 )}
               </Field>
-              <Button type="submit" variant="secondary">
-                적용
-              </Button>
+              <noscript>
+                <Button type="submit" variant="secondary">
+                  적용
+                </Button>
+              </noscript>
             </form>
-            <dl className="grid gap-3 sm:grid-cols-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+            <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               <Metric label="판매율" value={`${rate}%`}>
                 <div
                   aria-hidden="true"
-                  className="mt-4 h-2 overflow-hidden rounded-pill bg-surface"
+                  className="h-2 overflow-hidden rounded-pill bg-canvas"
                 >
                   <div
                     className="h-full rounded-pill bg-brand"
@@ -146,32 +153,23 @@ export default async function Route({
                   />
                 </div>
               </Metric>
-              <Metric label="확정 매출" value={won(amount)} />
+              <Metric label="확정 매출" value={won(amount)}>
+                <span className="text-caption text-fg-muted">
+                  {recentPayout === null
+                    ? '최근 7일 정산을 불러오지 못했어요'
+                    : `최근 7일 정산 ${won(recentPayout)}`}
+                </span>
+              </Metric>
+              <Metric
+                label="판매 좌석"
+                value={`${soldSeats.toLocaleString('ko-KR')}석`}
+              />
               <Metric
                 label="잔여석"
                 value={`${(totalSeats - soldSeats).toLocaleString('ko-KR')}석`}
               />
             </dl>
-            <RecordTable
-              label="회차별 판매 현황"
-              items={schedules}
-              getKey={(item) => item.scheduleId}
-              rowHeading={{
-                label: '공연',
-                cell: (item) => item.performanceTitle,
-              }}
-              columns={[
-                { label: '회차', cell: (item) => formatSeoul(item.startsAt) },
-                {
-                  label: '판매 / 전체',
-                  cell: (item) => `${item.soldSeats} / ${item.totalSeats}석`,
-                },
-                {
-                  label: '확정 금액',
-                  cell: (item) => won(item.confirmedAmount),
-                },
-              ]}
-            />
+            <SalesGroups schedules={schedules} />
           </>
         )}
       </section>

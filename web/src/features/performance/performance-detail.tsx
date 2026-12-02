@@ -1,153 +1,200 @@
+import { Fragment } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, CalendarDays, MapPin } from 'lucide-react';
+import Image from 'next/image';
+import { ArrowLeft, MapPin } from 'lucide-react';
 import type { PerformanceDetailView } from '@/server/aggregate/performance-detail';
 import { bookingLabel } from '@/lib/labels';
-import { formatSeoulParts } from '@/lib/datetime';
-import { Page } from '@/components/layout/page';
-import { Badge } from '@/components/ui/badge';
-import { Button, buttonClassName } from '@/components/ui/button';
-import { EmptyState } from '@/components/ui/feedback';
+import { formatSeoulMonthDay } from '@/lib/datetime';
+import { formatWon, priceRange } from '@/lib/money';
+import { seatGradeColors } from '@/lib/seat-grade';
+import { cx } from '@/lib/cx';
 import { Poster } from '@/components/ui/poster';
 import { genreLabels } from '@/lib/performance-genre';
+import { BookingPanel, type PanelSchedule } from './booking-panel';
+
+function period(schedules: { startsAt: string }[]) {
+  if (schedules.length === 0) return '회차 미정';
+  const times = schedules.map((item) => item.startsAt).sort();
+  const first = formatSeoulMonthDay(times[0]);
+  const last = formatSeoulMonthDay(times[times.length - 1]);
+  return first === last ? first : `${first} – ${last}`;
+}
 
 export function PerformanceDetail({ view }: { view: PerformanceDetailView }) {
+  const grades = seatGradeColors(view.prices);
+  const range = priceRange(view.prices.map((item) => item.price));
+  const panelSchedules: PanelSchedule[] = view.schedules.map((schedule) => {
+    const found =
+      view.availability.status === 'ok'
+        ? view.availability.data.find((item) => item.scheduleId === schedule.id)
+        : undefined;
+    return {
+      id: schedule.id,
+      startsAt: schedule.startsAt,
+      seats: found
+        ? { available: found.availableSeats, total: found.totalSeats }
+        : null,
+    };
+  });
+  const sectionsOf = (grade: string) =>
+    view.layout?.status === 'ok'
+      ? view.layout.data.gradeSections.find((item) => item.grade === grade)
+          ?.sections
+      : undefined;
+  const facts = [
+    { label: '기간', value: period(view.schedules) },
+    { label: '공연장', value: view.venue.name },
+    { label: '회차', value: `${view.schedules.length}회` },
+    ...(range ? [{ label: '가격', value: range }] : []),
+  ];
+
   return (
-    <Page className="pt-3 md:pt-5">
-      <Link
-        href="/#performances"
-        className="mb-4 inline-flex min-h-11 items-center gap-2 rounded-control text-caption font-semibold text-fg-muted hover:text-brand md:mb-6"
+    <main>
+      <section
+        data-hero
+        aria-label="공연 개요"
+        className="relative isolate overflow-hidden bg-ink text-on-ink"
       >
-        <ArrowLeft aria-hidden="true" size={16} />
-        공연 목록
-      </Link>
-
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-8">
-        <div className="detail-hero grid grid-cols-[clamp(5rem,24vw,8rem)_minmax(0,1fr)] items-center gap-4 rounded-card border border-brand-line/45 p-4 sm:grid-cols-[minmax(8rem,2fr)_minmax(0,3fr)] sm:gap-6 sm:p-6 lg:col-start-1 lg:row-start-1">
-          <Poster
-            id={view.id}
-            title={view.title}
-            imageUrl={view.posterUrl}
-            hideFallbackTitle
-            eager
-            className="rounded-control"
+        {view.posterUrl && (
+          <Image
+            src={view.posterUrl}
+            alt=""
+            fill
+            unoptimized
+            aria-hidden="true"
+            className="-z-20 scale-110 object-cover opacity-50 blur-2xl saturate-125"
           />
-          <div className="min-w-0">
-            {view.genre && (
-              <p className="mb-2 text-caption font-bold text-brand">
-                {genreLabels[view.genre]}
-              </p>
-            )}
-            <h1 className="text-[clamp(1.5rem,4vw,3.5rem)] leading-[1.09] font-extrabold tracking-tight break-keep wrap-anywhere">
-              {view.title}
-            </h1>
-            <p className="mt-3 flex items-start gap-1.5 text-caption break-keep wrap-anywhere text-fg-muted sm:text-body">
-              <MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-              {view.venue.name}
-            </p>
-          </div>
-        </div>
-
-        <div className="grid min-w-0 gap-5 lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1">
-          <section
-            aria-labelledby="schedules-title"
-            className="overflow-hidden rounded-card border border-line bg-surface"
+        )}
+        <div className="absolute inset-0 -z-10 bg-linear-to-t from-ink to-ink/60" />
+        <div className="mx-auto max-w-page px-4 pt-20 pb-10 md:px-6 md:pt-28 lg:pb-44">
+          <Link
+            href="/#performances"
+            className="mb-4 inline-flex min-h-11 items-center gap-2 rounded-control text-caption font-semibold text-on-ink-muted hover:text-on-ink focus-visible:outline-white"
           >
-            <h2
-              id="schedules-title"
-              className="border-b border-line bg-brand-soft/45 px-4 py-3 text-heading font-extrabold sm:px-5"
-            >
-              예매 회차
-            </h2>
-            {view.schedules.length === 0 ? (
-              <div className="p-4">
-                <EmptyState title="예매할 수 있는 회차가 없어요" />
+            <ArrowLeft aria-hidden="true" size={16} />
+            공연 목록
+          </Link>
+          <div className="grid grid-cols-[clamp(5.5rem,26vw,8rem)_minmax(0,1fr)] items-end gap-4 sm:gap-6 md:grid-cols-[15rem_minmax(0,1fr)] md:gap-10 lg:pr-[26rem]">
+            <Poster
+              id={view.id}
+              title={view.title}
+              imageUrl={view.posterUrl}
+              genre={view.genre ?? null}
+              eager
+              className="rounded-card shadow-float"
+            />
+            <div className="min-w-0">
+              {view.genre && (
+                <p className="mb-2 text-caption font-bold text-on-ink-muted">
+                  {genreLabels[view.genre]}
+                </p>
+              )}
+              <h1 className="text-[clamp(1.5rem,5vw,3.25rem)] leading-[1.1] font-extrabold tracking-tight break-keep wrap-anywhere">
+                {view.title}
+              </h1>
+            </div>
+          </div>
+          <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 border-t border-on-ink/15 pt-5 tabular-nums sm:flex sm:flex-wrap sm:gap-0 lg:pr-[26rem]">
+            {facts.map((fact) => (
+              <div
+                key={fact.label}
+                className="min-w-0 sm:mr-6 sm:border-r sm:border-on-ink/15 sm:pr-6 sm:last:mr-0 sm:last:border-0 sm:last:pr-0"
+              >
+                <dt className="text-caption text-on-ink-muted">{fact.label}</dt>
+                <dd className="m-0 mt-0.5 font-bold break-keep wrap-anywhere">
+                  {fact.value}
+                </dd>
               </div>
-            ) : (
-              <ul className="m-0 list-none divide-y divide-line px-4 sm:px-5">
-                {view.schedules.map((schedule) => {
-                  const { date, time } = formatSeoulParts(schedule.startsAt);
-                  const available =
-                    view.availability.status === 'ok'
-                      ? view.availability.data.find(
-                          (item) => item.scheduleId === schedule.id,
-                        )
-                      : undefined;
+            ))}
+          </dl>
+        </div>
+      </section>
+
+      <div className="mx-auto grid max-w-page items-start gap-x-12 gap-y-8 px-4 py-6 md:px-6 lg:grid-cols-[minmax(0,1fr)_25rem] lg:py-10">
+        <section
+          aria-labelledby="schedules-title"
+          className="relative z-10 overflow-hidden rounded-card border border-line bg-surface shadow-float lg:sticky lg:top-24 lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:-mt-40"
+        >
+          <h2
+            id="schedules-title"
+            className="px-5 pt-5 text-heading font-extrabold sm:px-6"
+          >
+            날짜와 회차 선택
+          </h2>
+          <BookingPanel
+            schedules={panelSchedules}
+            grades={grades.map(({ grade, price, color }) => ({
+              grade,
+              price,
+              color,
+            }))}
+          />
+        </section>
+
+        {view.prices.length > 0 && (
+          <section
+            aria-labelledby="prices-title"
+            className="min-w-0 lg:col-start-1 lg:row-start-2"
+          >
+            <h2 id="prices-title" className="mb-3 text-title font-extrabold">
+              좌석 등급과 가격
+            </h2>
+            <table className="w-full border-collapse tabular-nums">
+              <tbody>
+                {grades.map(({ grade, price, color }) => {
+                  const sections = sectionsOf(grade);
                   return (
-                    <li
-                      key={schedule.id}
-                      className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-3 sm:py-4"
-                    >
-                      <div className="flex min-w-0 items-start gap-2.5">
-                        <CalendarDays
-                          aria-hidden="true"
-                          className="mt-1 size-4 shrink-0 text-brand"
-                        />
-                        <div className="min-w-0">
-                          <time
-                            dateTime={schedule.startsAt}
-                            className="flex flex-wrap items-baseline gap-x-1.5 font-bold tabular-nums"
-                          >
-                            <span>{date}</span>
-                            <span>{time}</span>
-                          </time>
-                          {available?.availableSeats === 0 ? (
-                            <Badge tone="danger" className="mt-1 w-fit">
-                              매진
-                            </Badge>
-                          ) : (
-                            <p className="mt-1 text-caption text-fg-muted tabular-nums">
-                              {available
-                                ? `잔여 좌석 ${available.availableSeats} / ${available.totalSeats}`
-                                : '잔여 좌석 확인 불가'}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-                      {available?.availableSeats === 0 ? (
-                        <Button disabled className="max-[374px]:w-full">
-                          예매하기
-                        </Button>
-                      ) : (
-                        <Link
-                          className={`${buttonClassName()} max-[374px]:w-full`}
-                          href={`/booking/${schedule.id}`}
-                        >
-                          예매하기
-                        </Link>
-                      )}
-                    </li>
+                    <tr key={grade} className="border-b border-line">
+                      <th
+                        scope="row"
+                        className="py-3.5 pr-3 text-left font-bold"
+                      >
+                        <span className="flex items-center gap-2.5">
+                          <i
+                            aria-hidden="true"
+                            className={cx(
+                              'size-3 shrink-0 rounded-[4px] border-[1.5px]',
+                              color,
+                            )}
+                          />
+                          {grade}
+                        </span>
+                      </th>
+                      <td className="px-2 py-3.5 text-caption text-fg-muted">
+                        {view.layout?.status === 'unavailable'
+                          ? '구역 정보 조회 실패'
+                          : sections
+                            ? sections.map((name, i) => (
+                                <Fragment key={name}>
+                                  {i > 0 && ' '}
+                                  <span className="inline-block">
+                                    {name}구역{i < sections.length - 1 && ','}
+                                  </span>
+                                </Fragment>
+                              ))
+                            : null}
+                      </td>
+                      <td className="py-3.5 pl-3 text-right font-bold whitespace-nowrap">
+                        {formatWon(price)}
+                      </td>
+                    </tr>
                   );
                 })}
-              </ul>
-            )}
+              </tbody>
+            </table>
           </section>
+        )}
 
-          {view.prices.length > 0 && (
-            <section aria-labelledby="prices-title">
-              <h2 id="prices-title" className="mb-3 text-heading font-bold">
-                좌석 가격
-              </h2>
-              <ul className="m-0 grid list-none grid-cols-2 gap-2 p-0 sm:grid-cols-4 lg:grid-cols-2">
-                {view.prices.map((price) => (
-                  <li
-                    key={price.grade}
-                    className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2 rounded-pill border border-line bg-surface px-3 py-1.5 text-caption wrap-anywhere"
-                  >
-                    <span className="text-fg-muted">{price.grade}</span>
-                    <span className="font-bold tabular-nums">
-                      {price.price.toLocaleString('ko-KR')}원
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-        </div>
-        <div className="min-w-0 max-w-prose border-t border-line pt-5 lg:col-start-1 lg:row-start-2">
+        <div className="min-w-0 lg:col-start-1 lg:row-start-1">
           {view.description && (
-            <p className="text-body leading-relaxed break-keep wrap-anywhere whitespace-pre-line">
-              {view.description}
-            </p>
+            <section aria-labelledby="intro-title">
+              <h2 id="intro-title" className="mb-3 text-title font-extrabold">
+                공연 소개
+              </h2>
+              <p className="max-w-prose text-body leading-relaxed break-keep wrap-anywhere whitespace-pre-line text-fg">
+                {view.description}
+              </p>
+            </section>
           )}
           {view.mine?.status === 'unavailable' && (
             <p className="mt-4 rounded-control bg-warning-soft px-4 py-3 text-caption text-warning-strong">
@@ -161,7 +208,31 @@ export function PerformanceDetail({ view }: { view: PerformanceDetailView }) {
             </p>
           )}
         </div>
+
+        <section
+          aria-labelledby="venue-title"
+          className="min-w-0 lg:col-start-1 lg:row-start-3"
+        >
+          <h2 id="venue-title" className="mb-3 text-title font-extrabold">
+            공연장
+          </h2>
+          <div className="flex items-center gap-4 rounded-card border border-line bg-surface p-4">
+            <span className="grid size-14 shrink-0 place-items-center rounded-card bg-brand-soft text-brand">
+              <MapPin aria-hidden="true" size={24} />
+            </span>
+            <div className="min-w-0">
+              <p className="font-bold wrap-anywhere">{view.venue.name}</p>
+              <p className="text-caption text-fg-muted tabular-nums">
+                {view.layout?.status === 'ok'
+                  ? `${view.layout.data.sectionCount}개 구역 · ${view.layout.data.seatCount.toLocaleString('ko-KR')}석`
+                  : view.layout?.status === 'unavailable'
+                    ? '좌석 배치 조회 실패'
+                    : '회차가 생기면 좌석 배치를 보여 드려요'}
+              </p>
+            </div>
+          </div>
+        </section>
       </div>
-    </Page>
+    </main>
   );
 }

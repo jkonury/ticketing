@@ -53,10 +53,7 @@ function setup(result: unknown) {
   render(<Payment booking={booking} onRequested={vi.fn()} onReset={vi.fn()} />);
 }
 async function apply() {
-  fireEvent.change(await screen.findByLabelText('쿠폰 선택'), {
-    target: { value: '7' },
-  });
-  fireEvent.click(screen.getByRole('button', { name: '쿠폰 적용' }));
+  fireEvent.click(await screen.findByRole('radio', { name: '1000원 쿠폰' }));
 }
 describe('결제 화면 쿠폰', () => {
   beforeEach(() => vi.useRealTimers());
@@ -177,9 +174,9 @@ describe('결제 화면 쿠폰', () => {
         }),
       { timeout: 3000 },
     );
-    const remove = screen.getByRole('button', { name: '쿠폰 해제' });
+    const remove = screen.getByRole('radio', { name: '쿠폰 사용 안 함' });
     expect(remove).toBeEnabled();
-    expect(screen.getByRole('button', { name: '쿠폰 적용' })).toBeDisabled();
+    expect(screen.getByRole('radio', { name: '1000원 쿠폰' })).toBeDisabled();
     fireEvent.click(remove);
     await waitFor(() =>
       expect(screen.getByRole('button', { name: '결제하기' })).toBeEnabled(),
@@ -197,9 +194,60 @@ describe('결제 화면 쿠폰', () => {
         }),
       );
     });
-    expect(screen.queryByRole('button', { name: '쿠폰 해제' })).toBeNull();
+    expect(
+      screen.getByRole('radio', { name: '쿠폰 사용 안 함' }),
+    ).toBeChecked();
     expect(screen.getByTestId('payable-amount')).toHaveTextContent('10,000원');
     expect(screen.getByRole('button', { name: '결제하기' })).toBeEnabled();
+  });
+
+  it('적용 요청이 실패하면 이전 선택(사용 안 함)으로 돌아간다', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((path: string, init?: { method?: string }) =>
+        Promise.resolve(
+          path === '/api/me/coupons'
+            ? response(coupons)
+            : init?.method === 'PUT'
+              ? response({ code: 'X' }, 500)
+              : response({}),
+        ),
+      ),
+    );
+    render(
+      <Payment booking={booking} onRequested={vi.fn()} onReset={vi.fn()} />,
+    );
+    fireEvent.click(await screen.findByRole('radio', { name: '1000원 쿠폰' }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(
+      screen.getByRole('radio', { name: '쿠폰 사용 안 함' }),
+    ).toBeChecked();
+    expect(
+      screen.getByRole('radio', { name: '1000원 쿠폰' }),
+    ).not.toBeChecked();
+  });
+
+  it('요청 중에는 선택을 바꿀 수 없다', async () => {
+    const put = Promise.withResolvers<ReturnType<typeof response>>();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((path: string, init?: { method?: string }) =>
+        path === '/api/me/coupons'
+          ? Promise.resolve(response(coupons))
+          : init?.method === 'PUT'
+            ? put.promise
+            : Promise.resolve(response({})),
+      ),
+    );
+    render(
+      <Payment booking={booking} onRequested={vi.fn()} onReset={vi.fn()} />,
+    );
+    fireEvent.click(await screen.findByRole('radio', { name: '1000원 쿠폰' }));
+    expect(screen.getByRole('radio', { name: '1000원 쿠폰' })).toBeChecked();
+    expect(
+      screen.getByRole('radio', { name: '쿠폰 사용 안 함' }),
+    ).toBeDisabled();
+    await act(async () => put.resolve(response({ payableAmount: 10000 })));
   });
 
   describe('쿠폰 목록 3상태', () => {
@@ -235,7 +283,9 @@ describe('결제 화면 쿠폰', () => {
       ).toBeInTheDocument();
       expect(screen.queryByText(/사용할 수 있는 쿠폰이 없어요/)).toBeNull();
       fireEvent.click(screen.getByRole('button', { name: '다시 시도' }));
-      expect(await screen.findByLabelText('쿠폰 선택')).toBeInTheDocument();
+      expect(
+        await screen.findByRole('radiogroup', { name: '쿠폰 선택' }),
+      ).toBeInTheDocument();
     });
   });
 });

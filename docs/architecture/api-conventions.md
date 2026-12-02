@@ -180,7 +180,7 @@
 | `POST /api/v1/performances/{performanceId}/poster-uploads/{uploadId}/complete` | 공연 소유 ORGANIZER | 업로드 완료 확인 후 공개 `posterUrl` 반환. 같은 업로드 ID는 재시도 가능 |
 | `POST /api/v1/performances/{performanceId}/schedules` | ORGANIZER | 회차 등록 |
 | `POST /api/v1/bookings` | USER | 예매 생성. `Idempotency-Key`, `X-Admission-Token` 필요 |
-| `GET /api/v1/bookings/me` | USER | 내 예매 목록(커서, `performanceId` 필터) |
+| `GET /api/v1/bookings/me` | USER | 내 예매 목록(커서, `performanceId`·`view` 필터). `view`는 `UPCOMING`(결제 대기·확정이고 회차 시작이 현재 이후), `PAST`(확정이고 회차 시작이 현재 이전·같음), `CANCELLED`(취소·만료)이며 생략하면 전부 반환하고 그 밖의 값은 400 `INVALID_REQUEST`다 |
 | `GET /api/v1/bookings/{id}` | USER | 예매 상세 |
 | `PUT /api/v1/bookings/{id}/coupon` | USER | 쿠폰 적용·교체 |
 | `DELETE /api/v1/bookings/{id}/coupon` | USER | 쿠폰 해제. 만료되지 않은 결제 전 `PENDING` 예매는 예약 대기 중에도 해제 가능 |

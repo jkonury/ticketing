@@ -2,8 +2,7 @@
 
 import { useCallback, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Page, PageHeader } from '@/components/layout/page';
-import { formatSeoul } from '@/lib/datetime';
+import { Page } from '@/components/layout/page';
 import {
   call,
   type Admission,
@@ -11,7 +10,7 @@ import {
   type Schedule,
   type Seat,
 } from './booking-shared';
-import { BookingProgress } from './booking-progress';
+import { FlowHeader } from './booking-progress';
 import { Queue } from './queue';
 import { Seats } from './seats';
 
@@ -64,49 +63,36 @@ export function BookingFlow({
     }));
   };
   return (
-    <Page
-      ref={bookingPageRef}
-      width={admission === undefined ? 'page' : 'seats'}
-    >
-      <PageHeader
+    <>
+      <FlowHeader
         title={schedule.performanceTitle}
-        description={
-          <>
-            <time dateTime={schedule.startsAt}>
-              {formatSeoul(schedule.startsAt)}
-            </time>
-            {schedule.performance?.venueName && (
-              <>
-                {' '}
-                ·{' '}
-                <span className="wrap-anywhere">
-                  {schedule.performance.venueName}
-                </span>
-              </>
-            )}
-          </>
-        }
-      />
-      <BookingProgress
+        startsAt={schedule.startsAt}
+        venueName={schedule.performance?.venueName}
+        performanceId={schedule.performance?.id ?? schedule.id}
+        posterUrl={schedule.performance?.posterUrl}
         current={admission === undefined ? 'queue' : 'seats'}
-        className="mb-6"
       />
-      {admission !== undefined ? (
-        <Seats
-          schedule={schedule}
-          seats={seats}
-          admission={admission}
-          onBooking={(id) => router.push(`/bookings/${id}/payment`)}
-          onReset={reset}
-        />
-      ) : (
-        <Queue
-          key={queueReturn?.version ?? 0}
-          scheduleId={schedule.id}
-          onAdmitted={setAdmission}
-          returnReason={queueReturn?.reason}
-        />
-      )}
-    </Page>
+      <Page
+        ref={bookingPageRef}
+        width={admission === undefined ? 'page' : 'seats'}
+      >
+        {admission !== undefined ? (
+          <Seats
+            schedule={schedule}
+            seats={seats}
+            admission={admission}
+            onBooking={(id) => router.push(`/bookings/${id}/payment`)}
+            onReset={reset}
+          />
+        ) : (
+          <Queue
+            key={queueReturn?.version ?? 0}
+            schedule={schedule}
+            onAdmitted={setAdmission}
+            returnReason={queueReturn?.reason}
+          />
+        )}
+      </Page>
+    </>
   );
 }

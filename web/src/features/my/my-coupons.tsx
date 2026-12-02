@@ -21,8 +21,13 @@ export function discountText(definition: {
 }
 export function MyCoupons({ view }: { view: MyPageView }) {
   return (
-    <section className="mt-8 grid gap-3">
-      <h2 className="text-heading font-bold text-fg">내 쿠폰</h2>
+    <section
+      aria-labelledby="my-coupons-title"
+      className="grid content-start gap-3"
+    >
+      <h2 id="my-coupons-title" className="text-heading font-bold text-fg">
+        내 쿠폰
+      </h2>
       {view.couponsStatus === 'unavailable' ? (
         <InlineError>쿠폰을 불러오지 못했습니다</InlineError>
       ) : view.coupons.length === 0 ? (
@@ -31,7 +36,7 @@ export function MyCoupons({ view }: { view: MyPageView }) {
         <ul className="m-0 grid list-none gap-2 p-0">
           {view.coupons.map((coupon) => (
             <li key={coupon.id}>
-              <Card className="flex flex-wrap items-center justify-between gap-3">
+              <Card className="flex flex-wrap items-center justify-between gap-3 border-brand-line bg-brand-soft/40">
                 <div className="grid min-w-0 gap-1">
                   <strong className="break-words text-body text-fg">
                     {coupon.definition.name}

@@ -4,6 +4,12 @@
  * 시맨틱 토큰(ADR 0057). 화면 코드는 이 이름만 쓰고 색 값을 직접 쓰지 않는다.
  * 기본 팔레트를 비워 bg-blue-500 같은 원시 색 유틸리티가 생기지 않게 한다.
  */
+/*
+ * 어두운 Hero가 있는 화면(요소에 data-hero)에서는 헤더를 Hero 위에 얹는다.
+ * 클라이언트 이동 뒤에도 이전 화면은 `display: none !important`인 채 DOM에 남으므로 숨겨진 트리의 Hero는 뺀다.
+ */
+@custom-variant hero (body:has([data-hero]:not([style*="display: none"] *)) &);
+
 @theme {
   --color-*: initial;
   --color-white: #ffffff;
@@ -40,11 +46,22 @@
   --color-on-seat-sold: #ffffff;
 
   /* 선택 가능 좌석의 등급 색. 브랜드·경고·오류 계열은 상태에 남긴다. */
-  --color-seat-grade-1: #bae6fd;
-  --color-seat-grade-2: #99f6e4;
-  --color-seat-grade-3: #bbf7d0;
+  --color-seat-grade-1: #fbcfe8;
+  --color-seat-grade-1-line: #db2777;
+  --color-seat-grade-2: #fed7aa;
+  --color-seat-grade-2-line: #ea580c;
+  --color-seat-grade-3: #99f6e4;
+  --color-seat-grade-3-line: #0d9488;
   --color-seat-grade-4: #bfdbfe;
+  --color-seat-grade-4-line: #2563eb;
   --color-seat-grade-5: #d9f99d;
+  --color-seat-grade-5-line: #65a30d;
+
+  /* 어두운 Hero·티켓 본권에 쓰는 잉크 색 */
+  --color-ink: #0e1024;
+  --color-ink-2: #1a1d3a;
+  --color-on-ink: #f4f5ff;
+  --color-on-ink-muted: #a9adc9;
 
   /* 생성형 포스터 배경. 흰 글자가 읽히는 짙은 색만 둔다. */
   --color-poster-1: #3730a3;
@@ -239,42 +256,6 @@
       100% 100%;
   }
 
-  .poster-type {
-    container-type: inline-size;
-  }
-
-  .poster-type::before,
-  .poster-type > div {
-    grid-area: 1 / 1;
-  }
-
-  .poster-type::before {
-    aspect-ratio: 3 / 4;
-    content: '';
-  }
-
-  .poster-type:has(> img) > div {
-    position: absolute;
-    inset: 0;
-  }
-
-  .poster-type-title {
-    padding: 0.9em 0.65em 0.65em;
-    background: linear-gradient(
-      to top,
-      var(--color-fg),
-      rgb(20 26 51 / 0.72) 68%,
-      transparent
-    );
-    font-size: clamp(0.875rem, 8cqi, 1.5rem);
-    line-height: 1.12;
-    letter-spacing: -0.035em;
-  }
-
-  .poster-type > img {
-    background-color: inherit;
-  }
-
   .poster-initial {
     position: absolute;
     inset: 0;
@@ -294,13 +275,14 @@
     );
   }
 
-  .ticket-perforation {
+  /* 본권과 스텁 사이 절취선. 모바일은 가로, md 이상은 세로로 놓는다. */
+  .ticket-stub {
     position: relative;
-    border-block-start: 2px dashed var(--color-brand-line);
+    border-block-start: 2px dashed var(--color-line-strong);
   }
 
-  .ticket-perforation::before,
-  .ticket-perforation::after {
+  .ticket-stub::before,
+  .ticket-stub::after {
     position: absolute;
     inset-block-start: -0.75rem;
     width: 1.5rem;
@@ -310,11 +292,30 @@
     content: '';
   }
 
-  .ticket-perforation::before {
+  .ticket-stub::before {
     inset-inline-start: -0.75rem;
   }
-  .ticket-perforation::after {
+  .ticket-stub::after {
     inset-inline-end: -0.75rem;
+  }
+
+  @media (min-width: 48rem) {
+    .ticket-stub {
+      border-block-start: 0;
+      border-inline-start: 2px dashed var(--color-line-strong);
+    }
+
+    .ticket-stub::before,
+    .ticket-stub::after {
+      inset-inline: -0.75rem auto;
+    }
+
+    .ticket-stub::before {
+      inset-block-start: -0.75rem;
+    }
+    .ticket-stub::after {
+      inset-block: auto -0.75rem;
+    }
   }
 
   @media (min-width: 48rem) {

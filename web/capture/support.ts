@@ -131,7 +131,10 @@ export async function capture(
       smallControls: smallControls.map(
         (element) =>
           element.getAttribute('aria-label') ??
-          (element.textContent?.trim() || element.id),
+          (element.textContent?.trim() ||
+            element.id ||
+            element.outerHTML.slice(0, 80)) +
+            ` ${Math.round(element.getBoundingClientRect().width)}x${Math.round(element.getBoundingClientRect().height)}`,
       ),
       lcpMs:
         Math.round(
