@@ -100,21 +100,26 @@ export function Payment({
     total > 0 ? Math.round((displayedRemaining / total) * 100) : 0;
   const tone = warning || expired;
   const listAmount = amount.listAmount ?? booking.totalAmount;
+  const payable = amount.payableAmount ?? booking.totalAmount;
+  const discount =
+    amount.discountAmount ??
+    (amount.coupon?.state === 'RESERVED'
+      ? (amount.coupon.discountAmount ?? 0)
+      : 0);
   return (
-    <Card padding="lg" className="grid gap-5">
-      <h2 className="text-heading font-bold text-fg">결제</h2>
+    <div className="grid gap-5 max-lg:pb-28">
       <section
         ref={countdownRef}
         aria-label="남은 선점 시간"
         className={cx(
-          'grid gap-2 rounded-control p-4',
-          tone ? 'bg-warning-soft' : 'bg-canvas',
+          'grid gap-2 rounded-control px-4 py-3',
+          tone ? 'bg-warning-soft' : 'bg-brand-soft',
         )}
       >
         <div className="flex items-baseline justify-between gap-2">
           <span
             className={cx(
-              'text-caption',
+              'text-caption font-semibold',
               tone ? 'text-warning-strong' : 'text-fg-muted',
             )}
           >
@@ -122,7 +127,7 @@ export function Payment({
           </span>
           <span
             className={cx(
-              'text-title font-bold tabular-nums',
+              'text-heading font-bold tabular-nums',
               tone ? 'text-warning-strong' : 'text-fg',
             )}
           >
@@ -152,72 +157,87 @@ export function Payment({
           </p>
         )}
       </section>
-      <section aria-label="선택한 좌석" className="grid gap-2">
-        <h3 className="text-body font-semibold text-fg">선택한 좌석</h3>
-        <ul className="flex flex-wrap gap-2">
-          {booking.seats.map((seat) => (
-            <li
-              key={seat.seatId}
-              className="rounded-pill bg-canvas px-3 py-1 text-caption text-fg"
-            >
-              {seat.label}
-            </li>
-          ))}
-        </ul>
-      </section>
-      <CouponPanel
-        bookingId={booking.bookingId}
-        amount={amount}
-        onAmount={setAmount}
-        onSessionExpired={onSessionExpired}
-        disabled={pending || expired}
-      />
-      <div className="flex items-baseline justify-between gap-2 border-t border-line pt-4">
-        <span className="text-body text-fg-muted">결제 금액</span>
-        <span className="flex flex-wrap items-baseline justify-end gap-x-2">
-          {amount.payableAmount !== undefined &&
-            amount.payableAmount !== listAmount && (
-              <span className="text-caption text-fg-muted line-through">
-                {listAmount.toLocaleString('ko-KR')}원
-              </span>
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <Card padding="lg" className="grid min-w-0 gap-5">
+          <h2 className="text-heading font-bold text-fg">결제</h2>
+          <section aria-label="선택한 좌석" className="grid gap-2">
+            <h3 className="text-body font-semibold text-fg">선택한 좌석</h3>
+            <ul className="flex flex-wrap gap-2">
+              {booking.seats.map((seat) => (
+                <li
+                  key={seat.seatId}
+                  className="rounded-pill bg-canvas px-3 py-1 text-caption text-fg"
+                >
+                  {seat.label}
+                </li>
+              ))}
+            </ul>
+          </section>
+          <CouponPanel
+            bookingId={booking.bookingId}
+            amount={amount}
+            onAmount={setAmount}
+            onSessionExpired={onSessionExpired}
+            disabled={pending || expired}
+          />
+        </Card>
+        <aside aria-label="주문 요약" className="lg:sticky lg:top-24">
+          <Card padding="lg" className="grid gap-4">
+            <h3 className="text-body font-semibold text-fg">주문 요약</h3>
+            <dl className="grid gap-2 text-body">
+              <div className="flex justify-between gap-2">
+                <dt className="text-fg-muted">정가</dt>
+                <dd>{listAmount.toLocaleString('ko-KR')}원</dd>
+              </div>
+              {discount > 0 && (
+                <div className="flex justify-between gap-2">
+                  <dt className="text-fg-muted">쿠폰 할인</dt>
+                  <dd className="text-danger-strong">
+                    -{discount.toLocaleString('ko-KR')}원
+                  </dd>
+                </div>
+              )}
+              <div className="flex items-baseline justify-between gap-2 border-t border-line pt-3">
+                <dt className="text-fg-muted">결제 금액</dt>
+                <dd>
+                  <strong
+                    data-testid="payable-amount"
+                    className="text-title font-bold text-brand"
+                  >
+                    {payable.toLocaleString('ko-KR')}원
+                  </strong>
+                </dd>
+              </div>
+            </dl>
+            {notice && (
+              <InlineError role="alert">
+                <span>
+                  {notice}{' '}
+                  <Link href="/my" className="underline">
+                    마이페이지
+                  </Link>
+                </span>
+              </InlineError>
             )}
-          <strong
-            data-testid="payable-amount"
-            className="text-title font-bold text-brand"
-          >
-            {(amount.payableAmount ?? booking.totalAmount).toLocaleString(
-              'ko-KR',
-            )}
-            원
-          </strong>
-        </span>
-      </div>
-      {notice && (
-        <InlineError role="alert">
-          <span>
-            {notice}{' '}
-            <Link href="/my" className="underline">
-              마이페이지
-            </Link>
-          </span>
-        </InlineError>
-      )}
-      <div className="flex flex-col-reverse gap-2 sm:flex-row">
-        <Button
-          variant="secondary"
-          disabled={pending}
-          onClick={() => void cancel()}
-        >
-          취소
-        </Button>
-        <Button
-          className="sm:flex-1"
-          loading={pending}
-          disabled={expired || amount.coupon?.state === 'RESERVING'}
-          onClick={() => void pay()}
-        >
-          {pending ? '결제 중이에요…' : '결제하기'}
-        </Button>
+            <div className="flex gap-2 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-20 max-lg:border-t max-lg:border-line max-lg:bg-surface max-lg:p-4 lg:flex-col-reverse">
+              <Button
+                variant="secondary"
+                disabled={pending}
+                onClick={() => void cancel()}
+              >
+                취소
+              </Button>
+              <Button
+                className="flex-1"
+                loading={pending}
+                disabled={expired || amount.coupon?.state === 'RESERVING'}
+                onClick={() => void pay()}
+              >
+                {pending ? '결제 중이에요…' : '결제하기'}
+              </Button>
+            </div>
+          </Card>
+        </aside>
       </div>
       <Dialog
         open={expired}
@@ -237,6 +257,6 @@ export function Payment({
           }
         />
       </Dialog>
-    </Card>
+    </div>
   );
 }
