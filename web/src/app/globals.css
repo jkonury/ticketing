@@ -4,6 +4,9 @@
  * 시맨틱 토큰(ADR 0057). 화면 코드는 이 이름만 쓰고 색 값을 직접 쓰지 않는다.
  * 기본 팔레트를 비워 bg-blue-500 같은 원시 색 유틸리티가 생기지 않게 한다.
  */
+/* 어두운 Hero가 있는 화면(요소에 data-hero)에서는 헤더를 Hero 위에 얹는다. */
+@custom-variant hero (body:has([data-hero]) &);
+
 @theme {
   --color-*: initial;
   --color-white: #ffffff;

@@ -3,16 +3,11 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ChevronDown, CircleUserRound } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
 import { Button, buttonClassName } from '@/components/ui/button';
-import {
-  Sheet,
-  SheetClose,
-  SheetContent,
-  SheetTrigger,
-} from '@/components/ui/sheet';
+import { Sheet, SheetTrigger } from '@/components/ui/sheet';
 import { cx } from '@/lib/cx';
-import { navLinksFor, roleBadgeLabel, type HeaderRole } from './nav-links';
+import { AccountSheetContent } from './account-sheet';
+import { navLinksFor, type HeaderRole } from './nav-links';
 
 export interface HeaderNavUser {
   name: string;
@@ -27,15 +22,17 @@ export interface HeaderNavProps {
 
 function linkClassName(active: boolean) {
   return cx(
-    'inline-flex min-h-11 items-center rounded-control px-1.5 text-caption font-semibold whitespace-nowrap no-underline hover:bg-canvas hover:no-underline sm:px-3 sm:text-body',
-    active ? 'bg-brand-soft text-brand-strong' : 'text-fg',
+    'inline-flex min-h-11 items-center rounded-control px-1.5 text-caption font-semibold whitespace-nowrap no-underline hover:no-underline sm:px-3 sm:text-body',
+    'hover:bg-canvas hero:text-on-ink hero:hover:bg-on-ink/10',
+    active
+      ? 'bg-brand-soft text-brand-strong hero:bg-on-ink/15 hero:text-on-ink'
+      : 'text-fg',
   );
 }
 
 export function HeaderNav({ user, logoutAction }: HeaderNavProps) {
   const pathname = usePathname();
   const links = user ? navLinksFor(user.role) : null;
-  const badge = user ? roleBadgeLabel(user.role) : undefined;
   const current = (href: string) => (pathname === href ? 'page' : undefined);
 
   return (
@@ -65,50 +62,23 @@ export function HeaderNav({ user, logoutAction }: HeaderNavProps) {
             <Button
               variant="ghost"
               aria-label="계정 메뉴"
-              className="min-w-11 px-2! sm:px-3!"
+              className="min-w-11 px-2! hero:text-on-ink! hero:hover:bg-on-ink/10! sm:px-3!"
             >
               <CircleUserRound aria-hidden="true" className="size-5 shrink-0" />
-              <span className="hidden text-fg sm:block">계정 메뉴</span>
+              <span className="hidden text-fg hero:text-on-ink sm:block">
+                계정 메뉴
+              </span>
               <ChevronDown
                 aria-hidden="true"
                 className="hidden size-4 sm:block"
               />
             </Button>
           </SheetTrigger>
-          <SheetContent title="계정 메뉴" side="right">
-            <div className="flex items-start gap-2 border-b border-line pb-4">
-              <span className="min-w-0 font-semibold wrap-anywhere">
-                {user.name}
-              </span>
-              {badge && <Badge tone="brand">{badge}</Badge>}
-            </div>
-            <nav aria-label="계정 링크" className="flex flex-col gap-1">
-              {links.account.map((link) => (
-                <SheetClose asChild key={link.href}>
-                  <Link
-                    href={link.href}
-                    aria-current={current(link.href)}
-                    className={linkClassName(pathname === link.href)}
-                  >
-                    {link.label}
-                  </Link>
-                </SheetClose>
-              ))}
-            </nav>
-            <form
-              action={logoutAction}
-              className="mt-auto border-t border-line pt-3"
-            >
-              <Button
-                type="submit"
-                variant="ghost"
-                fullWidth
-                className="text-fg-muted"
-              >
-                로그아웃
-              </Button>
-            </form>
-          </SheetContent>
+          <AccountSheetContent
+            user={user}
+            pathname={pathname}
+            logoutAction={logoutAction}
+          />
         </Sheet>
       ) : (
         <Link

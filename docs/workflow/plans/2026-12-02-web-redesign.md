@@ -51,7 +51,7 @@ approved_at: 2026-12-02T20:31:56+09:00
 
 ### T2. 공통 헤더 변형과 모바일 하단 탭 막대
 
-- [ ] 완료
+- [x] 완료
 - Blocked by: T1
 - 변경 범위와 제약: `components/layout/site-header.tsx`, `header-nav.tsx`에 어두운 Hero 위에서 쓰는 투명 변형을 추가한다. 모바일(`md` 미만)에 하단 탭 막대(공연·내 예매·계정)를 추가하고, 계정 탭은 기존 계정 시트를 연다. 역할별 메뉴 노출은 `nav-links.ts`의 규칙을 따른다. 좌석 화면의 하단 고정 바와 겹치지 않도록 예매 흐름 화면에서는 탭 막대를 숨긴다. Safe Area를 적용한다.
 - 테스트 경계와 선례: `components/layout/header-nav.test.tsx`(역할별 메뉴, 비로그인 링크, 탭 막대의 현재 위치 `aria-current`).
