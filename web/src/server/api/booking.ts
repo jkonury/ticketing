@@ -28,11 +28,12 @@ export function getBookings(
     cursor?: number;
     size?: number;
     performanceId?: number;
+    view?: 'UPCOMING' | 'PAST' | 'CANCELLED';
     timeoutMs?: number;
   } = {},
 ) {
   const q = new URLSearchParams();
-  for (const key of ['cursor', 'size', 'performanceId'] as const) {
+  for (const key of ['cursor', 'size', 'performanceId', 'view'] as const) {
     const value = options[key];
     if (value !== undefined) q.set(key, String(value));
   }

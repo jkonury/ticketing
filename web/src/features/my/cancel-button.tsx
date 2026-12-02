@@ -43,7 +43,8 @@ export function CancelButton({
       <Dialog open={open} onOpenChange={(next) => !pending && setOpen(next)}>
         <DialogTrigger asChild>
           <Button
-            variant={awaitingPayment ? 'secondary' : 'ghost'}
+            variant="ghost"
+            className="text-danger-strong! hover:bg-danger-soft!"
             disabled={pending}
           >
             {pending ? '취소 중' : label}

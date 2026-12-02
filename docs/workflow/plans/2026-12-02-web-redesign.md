@@ -139,7 +139,7 @@ approved_at: 2026-12-02T20:31:56+09:00
 
 ### T10. 마이페이지: 탭, 다가오는 공연, 쿠폰 지갑
 
-- [ ] 완료
+- [x] 완료
 - Blocked by: T2, T9
 - 변경 범위와 제약: `server/api/booking.ts`의 `getBookings`에 `view`를 추가하고 `server/aggregate/my-page.ts`가 탭 값을 받아 조회한다. 탭은 URL 검색 파라미터로 표현해 링크로 이동한다. 예정 탭은 현재 페이지에서 회차 시작이 가장 이른 예매를 D-day 카드로, 나머지를 목록으로 보여 준다. 취소 탭은 흐린 한 줄 행이다. 예매 취소는 위험 색 텍스트 버튼과 기존 확인 다이얼로그를 쓴다. 결제 정보 부분 실패 안내, 페이지 이동, 예매·결제 상태 배지를 유지한다. 넓은 화면에서 쿠폰을 오른쪽 지갑 영역의 쿠폰 카드로 표시한다.
 - 테스트 경계와 선례: `server/aggregate/aggregate.test.ts`(탭별 `view` 전달, 결제 부분 실패), `features/my/booking-list.test.tsx`(탭 표시와 `aria-current`, 빈 탭의 공통 빈 상태, 취소 다이얼로그).

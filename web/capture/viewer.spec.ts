@@ -141,7 +141,19 @@ test('관람객 화면과 예매 흐름', async ({ browser }, testInfo) => {
       .getByRole('dialog')
       .getByRole('button', { name: '확인' })
       .click();
-    await expect(latest.getByText('취소', { exact: true })).toBeVisible();
+    // 취소한 예매는 취소 탭에 나타난다.
+    await page
+      .getByRole('navigation', { name: '예매 구분' })
+      .getByRole('link', { name: '취소' })
+      .click();
+    await expect(page).toHaveURL(/tab=cancelled/);
+    await expect(
+      page
+        .getByRole('listitem')
+        .filter({ hasText: '라스트 발레 나이트' })
+        .first()
+        .getByText('취소', { exact: true }),
+    ).toBeVisible();
 
     await gotoReady(page, '/coupons');
     await capture(page, testInfo, '16-coupons');

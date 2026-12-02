@@ -140,6 +140,27 @@ describe('화면 조합', () => {
     expect((await getMyPage()).bookings).toEqual([]);
     expect(getPayments).not.toHaveBeenCalled();
   });
+  it('탭에 맞는 view로 예매를 조회하고 탭 값을 돌려준다', async () => {
+    await getMyPage(undefined, 'past');
+    expect(getBookings).toHaveBeenLastCalledWith({
+      cursor: undefined,
+      size: 6,
+      view: 'PAST',
+    });
+    await getMyPage(9, 'cancelled');
+    expect(getBookings).toHaveBeenLastCalledWith({
+      cursor: 9,
+      size: 6,
+      view: 'CANCELLED',
+    });
+    const result = await getMyPage();
+    expect(getBookings).toHaveBeenLastCalledWith({
+      cursor: undefined,
+      size: 6,
+      view: 'UPCOMING',
+    });
+    expect(result.tab).toBe('upcoming');
+  });
   it('쿠폰 조회가 실패해도 마이페이지는 쿠폰 섹션만 비운다', async () => {
     vi.mocked(listMyCoupons).mockRejectedValue(new ApiError(503));
     const result = await getMyPage();
