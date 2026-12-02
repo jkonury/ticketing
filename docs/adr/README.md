@@ -61,7 +61,7 @@
 | [0045](0045-coupon-reservation-attempts.md) | 쿠폰 예약 시도 식별과 재전달 | 합의 |
 | [0046](0046-attested-client-ip.md) | 비회원 요청의 클라이언트 IP 신뢰 경계 | 수락 |
 | [0047](0047-openapi-codegen-for-bff-boundary.md) | HTTP API 계약을 OpenAPI 스펙으로 추출하고 BFF 경계 zod 스키마를 생성 | 합의 |
-| [0048](0048-ai-dev-workflow-pipeline.md) | Claude Code·Codex 공용 반자율 개발 파이프라인 | 합의 |
+| [0048](0048-ai-dev-workflow-pipeline.md) | Claude Code·Codex 공용 반자율 개발 파이프라인 | 합의 (일부 변경: 0062) |
 | [0049](0049-ui-redesign-direction.md) | web UI 개편 방향과 디자인 시스템 구성 | 대체됨 (0057) |
 | [0050](0050-poster-storage-minio-presigned.md) | 공연 포스터 저장소와 presigned URL 업로드 | 합의 |
 | [0051](0051-settlement-database-cutover.md) | 정산 전용 DB의 점검 창 전환과 기존 배치 실행 이력 보존 | 합의 |
@@ -75,3 +75,4 @@
 | [0059](0059-concise-booking-ui.md) | 간결한 예매 화면과 좌석 등급 색 | 합의 (일부 변경: 0061) |
 | [0060](0060-sales-stats-batch-on-settlement-copies.md) | 정산 사본에서 계산하는 판매 통계 집계 Batch | 합의 |
 | [0061](0061-poster-led-redesign.md) | 포스터 중심 탐색과 촘촘한 예매 흐름으로의 화면 개편 | 합의 |
+| [0062](0062-plan-pipeline-pr-finish.md) | 실행 계획 파이프라인의 PR 마무리와 검증 기준 | 합의 |

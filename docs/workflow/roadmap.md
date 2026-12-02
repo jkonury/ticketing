@@ -1,6 +1,6 @@
 # 개발 워크플로 로드맵 (W 트랙)
 
-- 결정: [ADR 0048](../adr/0048-ai-dev-workflow-pipeline.md)
+- 결정: [ADR 0048](../adr/0048-ai-dev-workflow-pipeline.md), [ADR 0062](../adr/0062-plan-pipeline-pr-finish.md)(PR 마무리와 검증 기준)
 - 작성일: 2026-11-25
 - 상태: W0~W4 완료. 다음 단계는 W5
 
