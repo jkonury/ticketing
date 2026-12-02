@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/problem';
 import { SessionExpiredError } from '@/server/api/gateway-client';
-import { getPerformance } from '@/server/api/catalog';
+import { getPerformance, getSeats } from '@/server/api/catalog';
 import { getAvailability, getBookings, getSales } from '@/server/api/booking';
 import { listMyCoupons } from '@/server/api/coupon';
 import { getPayments } from '@/server/api/payment';
@@ -10,7 +10,10 @@ import { getCurrentUser } from '@/server/auth/current-user';
 import { getPerformanceDetail } from './performance-detail';
 import { getMyPage } from './my-page';
 import { getOrganizerDashboard } from './organizer-dashboard';
-vi.mock('@/server/api/catalog', () => ({ getPerformance: vi.fn() }));
+vi.mock('@/server/api/catalog', () => ({
+  getPerformance: vi.fn(),
+  getSeats: vi.fn(),
+}));
 vi.mock('@/server/api/booking', () => ({
   getAvailability: vi.fn(),
   getBookings: vi.fn(),
@@ -38,6 +41,7 @@ beforeEach(() => {
     role: 'USER',
   });
   vi.mocked(getAvailability).mockResolvedValue([]);
+  vi.mocked(getSeats).mockResolvedValue([]);
   vi.mocked(getBookings).mockResolvedValue({ items: [], nextCursor: null });
   vi.mocked(getPayments).mockResolvedValue([]);
   vi.mocked(listMyCoupons).mockResolvedValue([]);
@@ -58,6 +62,56 @@ describe('화면 조합', () => {
     expect(result.availability.status).toBe('unavailable');
     expect(result.mine?.status).toBe('ok');
     vi.mocked(getBookings).mockRejectedValue(new SessionExpiredError());
+    await expect(getPerformanceDetail(1)).rejects.toBeInstanceOf(
+      SessionExpiredError,
+    );
+  });
+  it('첫 회차 좌석에서 구역 수·좌석 수·등급별 구역을 계산한다', async () => {
+    const seat = (seatId: number, section: string, grade: string) => ({
+      seatId,
+      section,
+      row: '1',
+      number: seatId,
+      grade,
+      price: 1000,
+    });
+    vi.mocked(getSeats).mockResolvedValue([
+      seat(1, 'A', 'VIP'),
+      seat(2, 'A', 'VIP'),
+      seat(3, 'B', 'R'),
+      seat(4, 'A', 'R'),
+    ]);
+    const result = await getPerformanceDetail(1);
+    expect(getSeats).toHaveBeenCalledWith(3);
+    expect(result.layout).toEqual({
+      status: 'ok',
+      data: {
+        sectionCount: 2,
+        seatCount: 4,
+        gradeSections: [
+          { grade: 'VIP', sections: ['A'] },
+          { grade: 'R', sections: ['B', 'A'] },
+        ],
+      },
+    });
+  });
+  it('좌석 조회 실패는 해당 부분만 unavailable로 두고 회차가 없으면 조회하지 않는다', async () => {
+    vi.mocked(getSeats).mockRejectedValue(
+      new ApiError(504, 'UPSTREAM_TIMEOUT'),
+    );
+    const result = await getPerformanceDetail(1);
+    expect(result.layout).toEqual({ status: 'unavailable' });
+    expect(result.availability.status).toBe('ok');
+    vi.mocked(getSeats).mockReset();
+    vi.mocked(getPerformance).mockResolvedValue({
+      ...performance,
+      schedules: [],
+    });
+    expect((await getPerformanceDetail(1)).layout).toBeNull();
+    expect(getSeats).not.toHaveBeenCalled();
+  });
+  it('좌석 조회의 인증 만료는 전파한다', async () => {
+    vi.mocked(getSeats).mockRejectedValue(new SessionExpiredError());
     await expect(getPerformanceDetail(1)).rejects.toBeInstanceOf(
       SessionExpiredError,
     );

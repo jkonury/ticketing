@@ -73,7 +73,7 @@ approved_at: 2026-12-02T20:31:56+09:00
 
 ### T4. 공연 상세: 머리글과 예매 패널
 
-- [ ] 완료
+- [x] 완료
 - Blocked by: T1, T2
 - 변경 범위와 제약: `features/performance/performance-detail.tsx`에 포스터 블러 머리글과 핵심 정보 4개(기간은 회차 목록에서, 회차 수, 가격 범위, 공연장)를 둔다. 예매 패널을 날짜 → 회차(잔여 좌석 막대) → 예매 버튼 하나로 바꾼다. 매진·잔여 좌석 확인 불가·회차 미정 표시와 내 예매 안내는 유지한다. `server/aggregate/performance-detail.ts`에서 `getSeats`로 등급별 구역과 공연장 구역 수·좌석 수를 계산해 부가 데이터로 내린다. 실패하면 해당 부분만 비우고 "조회 실패"를 빈 값과 구분한다. 가격표에는 T1의 등급 색 배정을 쓴다. 모바일 순서(회차, 가격, 소개)는 유지한다.
 - 테스트 경계와 선례: `server/aggregate/aggregate.test.ts`(좌석 조회 실패 시 부분 실패, 401 전파), `performance-detail.test.tsx`(날짜 선택에 따른 회차와 버튼 문구, 매진 시 비활성).

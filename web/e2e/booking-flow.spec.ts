@@ -67,7 +67,7 @@ test('브라우저 예매와 좌석 전파 및 JWT 비노출', async ({
       )
       .toBe(true);
     await buyer.getByRole('link', { name: show.title }).click();
-    await expect(buyer.getByText(/잔여 좌석 \d+ \/ 8/)).toBeVisible();
+    await expect(buyer.getByText(/잔여 \d+ \/ 8석/)).toBeVisible();
     await buyer.getByRole('link', { name: '예매하기' }).click();
     await expect(buyer.getByRole('heading', { name: '좌석 선택' })).toBeVisible(
       { timeout: 45_000 },
