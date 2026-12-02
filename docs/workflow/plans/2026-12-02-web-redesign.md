@@ -161,7 +161,7 @@ approved_at: 2026-12-02T20:31:56+09:00
 
 ### T12. 반응형·접근성 점검과 문서
 
-- [ ] 완료
+- [x] 완료
 - Blocked by: T3, T4, T6, T7, T8, T10, T11
 - 변경 범위와 제약: 1440·1280·1024·768·390·360px에서 바뀐 화면과 관리자·로그인 화면을 확인하고 깨진 곳만 고친다. Loading·Empty·Error·Disabled 상태와 키보드 조작을 확인한다. web E2E(`booking-flow.spec.ts`, `coupon-flow.spec.ts`, `a11y.spec.ts`)와 캡처 스펙(`web/capture/*.spec.ts`)의 선택자·문구와 시각 회귀 대상·마스크를 고친다. [UI 가이드](../../ui-guide.md)의 디자인 방향·공통 시각 규칙·레이아웃·화면별 구성을 ADR 0061에 맞게 갱신하고 [UI 로드맵](../../ui/roadmap.md)의 항목에 완료를 표시한다.
 - 테스트 경계와 선례: `web/e2e/*.spec.ts`(로컬 실행은 요청 시에만, 결과는 PR CI).
