@@ -4,14 +4,38 @@ import { getSales } from '@/server/api/booking';
 import { getSettlements } from '@/server/api/settlement';
 import { optional } from './section';
 import { ApiError } from '@/lib/problem';
-export async function getOrganizerDashboard(range: {
-  from: string;
-  to: string;
-}) {
-  const [sales, settlements] = await Promise.all([
+type DateRange = { from: string; to: string };
+type SettlementRows = Awaited<ReturnType<typeof getSettlements>>;
+function toSettlementView(items: SettlementRows) {
+  return items.map((item) => ({
+    date: item.settlementDate,
+    performanceId: item.performanceId,
+    saleCount: item.saleCount,
+    saleAmount: item.saleAmount,
+    refundCount: item.refundCount,
+    refundAmount: item.refundAmount,
+    netAmount: item.netAmount,
+    feeRate: item.feeRate,
+    feeAmount: item.feeAmount,
+    payoutAmount: item.payoutAmount,
+  }));
+}
+/**
+ * `range`는 정산 표의 조회 기간이고, `recentRange`는 지표 카드의 최근 7일 정산 합계다.
+ * 두 기간이 같으면 정산을 한 번만 조회한다. 최근 7일 조회만 실패해도 나머지 화면은 유지한다.
+ */
+export async function getOrganizerDashboard(
+  range: DateRange,
+  recentRange: DateRange = range,
+) {
+  const sameRange =
+    recentRange.from === range.from && recentRange.to === range.to;
+  const [sales, settlements, recent] = await Promise.all([
     optional(getSales(), true),
     optional(getSettlements(range), true),
+    sameRange ? null : optional(getSettlements(recentRange)),
   ]);
+  const recentSettlements = sameRange ? settlements : recent;
   if (sales.status === 'unavailable' && settlements.status === 'unavailable')
     throw new ApiError(502, 'UPSTREAM_UNAVAILABLE');
   const totals = new Map<
@@ -46,22 +70,15 @@ export async function getOrganizerDashboard(range: {
         : sales,
     settlements:
       settlements.status === 'ok'
+        ? { status: 'ok' as const, data: toSettlementView(settlements.data) }
+        : settlements,
+    recentSettlements:
+      recentSettlements?.status === 'ok'
         ? {
             status: 'ok' as const,
-            data: settlements.data.map((item) => ({
-              date: item.settlementDate,
-              performanceId: item.performanceId,
-              saleCount: item.saleCount,
-              saleAmount: item.saleAmount,
-              refundCount: item.refundCount,
-              refundAmount: item.refundAmount,
-              netAmount: item.netAmount,
-              feeRate: item.feeRate,
-              feeAmount: item.feeAmount,
-              payoutAmount: item.payoutAmount,
-            })),
+            data: toSettlementView(recentSettlements.data),
           }
-        : settlements,
+        : { status: 'unavailable' as const },
   };
 }
 export type OrganizerDashboardView = Awaited<

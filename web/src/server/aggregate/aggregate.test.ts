@@ -199,6 +199,77 @@ describe('화면 조합', () => {
     expect(Date.parse(result.serverTime)).toBeGreaterThanOrEqual(before);
     expect(Date.parse(result.serverTime)).toBeLessThanOrEqual(Date.now());
   });
+  describe('주최자 대시보드', () => {
+    const sale = (scheduleId: number, performanceId: number, sold: number) => ({
+      scheduleId,
+      performanceId,
+      performanceTitle: `공연 ${performanceId}`,
+      startsAt: '2026-12-20T10:00:00Z',
+      totalSeats: 10,
+      soldSeats: sold,
+      confirmedAmount: sold * 1000,
+    });
+    const settlement = (payoutAmount: number) => ({
+      settlementDate: '2026-12-01',
+      performanceId: 1,
+      saleCount: 1,
+      saleAmount: payoutAmount,
+      refundCount: 0,
+      refundAmount: 0,
+      netAmount: payoutAmount,
+      feeRate: 0,
+      feeAmount: 0,
+      payoutAmount,
+    });
+    const range = { from: '2026-11-01', to: '2026-11-30' };
+    const recentRange = { from: '2026-11-26', to: '2026-12-02' };
+
+    it('회차 판매를 공연 단위로 묶어 합계를 낸다', async () => {
+      vi.mocked(getSales).mockResolvedValue([
+        sale(1, 1, 2),
+        sale(2, 1, 3),
+        sale(3, 2, 4),
+      ]);
+      const { sales } = await getOrganizerDashboard(range);
+      expect(sales).toEqual({
+        status: 'ok',
+        data: [
+          expect.objectContaining({
+            performanceId: 1,
+            totalSeats: 20,
+            soldSeats: 5,
+            amount: 5000,
+          }),
+          expect.objectContaining({
+            performanceId: 2,
+            totalSeats: 10,
+            soldSeats: 4,
+            amount: 4000,
+          }),
+        ],
+      });
+    });
+
+    it('조회 기간과 다른 최근 7일 정산은 따로 조회하고, 실패하면 최근 7일만 비운다', async () => {
+      vi.mocked(getSettlements).mockImplementation(async (requested) =>
+        requested.from === recentRange.from
+          ? Promise.reject(new ApiError(503))
+          : [settlement(700)],
+      );
+      const result = await getOrganizerDashboard(range, recentRange);
+      expect(getSettlements).toHaveBeenCalledWith(range);
+      expect(getSettlements).toHaveBeenCalledWith(recentRange);
+      expect(result.settlements.status).toBe('ok');
+      expect(result.recentSettlements.status).toBe('unavailable');
+    });
+
+    it('조회 기간이 최근 7일과 같으면 정산을 한 번만 조회해 재사용한다', async () => {
+      vi.mocked(getSettlements).mockResolvedValue([settlement(300)]);
+      const result = await getOrganizerDashboard(recentRange, recentRange);
+      expect(getSettlements).toHaveBeenCalledTimes(1);
+      expect(result.recentSettlements).toMatchObject({ status: 'ok' });
+    });
+  });
   it('대시보드 호출은 병렬이고 둘 다 실패하면 오류다', async () => {
     let release: (() => void) | undefined;
     vi.mocked(getSales).mockImplementation(

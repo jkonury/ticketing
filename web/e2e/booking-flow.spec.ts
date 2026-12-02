@@ -111,7 +111,7 @@ test('브라우저 예매와 좌석 전파 및 JWT 비노출', async ({
     await login(organizer, show.organizer.email, show.organizer.password);
     await organizer.goto('/organizer');
     await expect(
-      organizer.getByRole('row').filter({ hasText: show.title }),
+      organizer.getByRole('group').filter({ hasText: show.title }),
     ).toContainText('2 / 8');
     await buyerGuard.assertClean();
     await viewerGuard.assertClean();
