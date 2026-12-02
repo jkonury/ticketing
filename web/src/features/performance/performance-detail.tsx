@@ -27,7 +27,6 @@ export function PerformanceDetail({ view }: { view: PerformanceDetailView }) {
             id={view.id}
             title={view.title}
             imageUrl={view.posterUrl}
-            hideFallbackTitle
             eager
             className="rounded-control"
           />

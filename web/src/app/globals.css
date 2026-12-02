@@ -253,42 +253,6 @@
       100% 100%;
   }
 
-  .poster-type {
-    container-type: inline-size;
-  }
-
-  .poster-type::before,
-  .poster-type > div {
-    grid-area: 1 / 1;
-  }
-
-  .poster-type::before {
-    aspect-ratio: 3 / 4;
-    content: '';
-  }
-
-  .poster-type:has(> img) > div {
-    position: absolute;
-    inset: 0;
-  }
-
-  .poster-type-title {
-    padding: 0.9em 0.65em 0.65em;
-    background: linear-gradient(
-      to top,
-      var(--color-fg),
-      rgb(20 26 51 / 0.72) 68%,
-      transparent
-    );
-    font-size: clamp(0.875rem, 8cqi, 1.5rem);
-    line-height: 1.12;
-    letter-spacing: -0.035em;
-  }
-
-  .poster-type > img {
-    background-color: inherit;
-  }
-
   .poster-initial {
     position: absolute;
     inset: 0;

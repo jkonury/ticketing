@@ -39,7 +39,6 @@ export function BookingDone({
             id={schedule.performance?.id ?? schedule.id}
             title={schedule.performanceTitle}
             imageUrl={schedule.performance?.posterUrl}
-            hideFallbackTitle
             className="rounded-control"
           />
           <div className="grid gap-2">

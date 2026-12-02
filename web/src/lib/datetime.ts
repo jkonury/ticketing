@@ -53,3 +53,13 @@ export function seoulDate(date: Date) {
     day: '2-digit',
   }).format(date);
 }
+
+/** 서울 날짜 기준 남은 일수 라벨. 오늘이면 `D-day`, 지난 회차는 null. */
+export function dDayLabel(startsAt: string, now: Date) {
+  const days = Math.round(
+    (Date.parse(seoulDate(new Date(startsAt))) - Date.parse(seoulDate(now))) /
+      86_400_000,
+  );
+  if (days < 0) return null;
+  return days === 0 ? 'D-day' : `D-${days}`;
+}

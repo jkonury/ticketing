@@ -62,7 +62,7 @@ approved_at: 2026-12-02T20:31:56+09:00
 
 ### T3. 공연 목록: 추천 Hero 레일과 카드
 
-- [ ] 완료
+- [x] 완료
 - Blocked by: T2
 - 변경 범위와 제약: `app/page.tsx`의 Hero를 추천 공연 포스터 블러 배경으로 바꾸고 최대 4건 레일을 둔다. 레일 전환은 클라이언트 최소 단위로 하고 `useEffect` 없이 구현한다. 자동 전환은 하지 않는다. `features/performance/performance-card.tsx`를 테두리 없는 카드와 D-day 배지로, `components/ui/poster.tsx`의 생성 포스터를 하단 띠 없는 타이포그래피로 바꾼다. 장르 칩, 커서 페이지네이션, 장르 선택·다음 페이지에서 Hero를 숨기는 규칙, 공연명 2줄 제한, 링크 접근성 이름은 유지한다.
 - 테스트 경계와 선례: `app/page.test.tsx`(추천 0·1·2·5건일 때 레일 표시와 목록 제외), `components/ui/poster.test.tsx`(대체 그래픽 결정성), D-day 계산은 서울 시간 기준 단위 테스트.

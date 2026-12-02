@@ -14,7 +14,7 @@ test('비로그인 화면', async ({ browser }, testInfo) => {
   const { page, errors, context } = await newWatchedPage(browser, testInfo);
   try {
     await gotoReady(page, '/');
-    const hero = page.locator('.catalog-hero');
+    const hero = page.locator('[data-hero], .catalog-hero');
     const heading = hero.getByRole('heading', { level: 1 });
     expect(await hero.evaluate((element) => element.clientWidth)).toBe(
       await page.evaluate(() => document.documentElement.clientWidth),
@@ -49,7 +49,10 @@ test('비로그인 화면', async ({ browser }, testInfo) => {
     });
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await expect(heading).toHaveCSS('animation-name', 'none');
-    await expect(hero.locator('img')).toHaveCSS('animation-name', 'none');
+    await expect(hero.locator('img').first()).toHaveCSS(
+      'animation-name',
+      'none',
+    );
 
     await gotoPerformance(page, '라스트 발레 나이트', 'CLASSICAL');
     await capture(page, testInfo, '02-performance');

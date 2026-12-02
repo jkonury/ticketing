@@ -45,7 +45,6 @@ export function BookingList({ view }: { view: MyPageView }) {
                   <Poster
                     id={booking.performanceId}
                     title={booking.title}
-                    hideFallbackTitle
                     className="hidden rounded-control sm:block"
                   />
                   <div className="grid min-w-0 gap-2">
