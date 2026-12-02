@@ -51,7 +51,7 @@ it('추천 공연을 Hero와 썸네일 레일에 표시하고 목록에서는 �
     4,
   );
   expect(
-    within(hero).getByRole('link', { name: '공연 상세 보기' }),
+    within(hero).getByRole('link', { name: '공연 1 공연 상세 보기' }),
   ).toHaveAttribute('href', '/performances/1');
   for (const title of ['공연 1', '공연 4'])
     expect(

@@ -75,6 +75,7 @@ export function FeaturedHero({ slides }: { slides: FeaturedSlide[] }) {
             <div className="mt-6 flex flex-wrap gap-2.5">
               <Link
                 href={`/performances/${slide.id}`}
+                aria-label={`${slide.title} 공연 상세 보기`}
                 className="inline-flex min-h-11 items-center rounded-control bg-white px-5 text-body font-bold text-fg no-underline hover:bg-brand-soft hover:no-underline focus-visible:outline-white"
               >
                 공연 상세 보기

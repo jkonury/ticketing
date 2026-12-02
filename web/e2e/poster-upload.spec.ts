@@ -37,7 +37,8 @@ test('주최자가 올린 포스터를 상세와 장르별 목록에서 볼 수 
   await expect(
     page
       .getByRole('region', { name: '공연 개요' })
-      .getByText('콘서트', { exact: true }),
+      .getByText('콘서트', { exact: true })
+      .first(),
   ).toBeVisible();
   await expect(page.getByRole('img', { name: title })).toHaveJSProperty(
     'naturalWidth',

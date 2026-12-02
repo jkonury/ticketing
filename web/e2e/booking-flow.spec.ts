@@ -56,12 +56,15 @@ test('브라우저 예매와 좌석 전파 및 JWT 비노출', async ({
     await expect
       .poll(
         async () => {
+          // 추천 Hero에 오른 공연은 목록에서 빠지고, 현재 슬라이드일 때만 링크가 보인다.
+          const rail = buyer.getByRole('button', {
+            name: `${show.title} 보기`,
+          });
+          if (await rail.count()) await rail.click();
           if (await buyer.getByRole('link', { name: show.title }).count())
             return true;
           await buyer.reload();
-          return (
-            (await buyer.getByRole('link', { name: show.title }).count()) > 0
-          );
+          return false;
         },
         { timeout: 45_000, intervals: [1000, 3000, 5000] },
       )
