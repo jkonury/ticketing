@@ -33,7 +33,7 @@
   - 관리자 대시보드는 core의 공연·회원 요약, 오늘 생성된 예매 요약과 최근 감사 로그 5건, settlement의 전일 정산 합계를 병렬로 조회한다. 날짜는 Asia/Seoul 기준이다. 조회 실패는 해당 카드에 표시한다. 세션 만료는 로그인으로, 백엔드 403은 페이지 오류 처리로 이어진다.
   - 관리자 판매 통계(`/admin/sales`)는 settlement의 일별·회차별 통계와 공연 순위를 병렬로 조회한다. 순위와 선택한 공연의 제목을 core 관리자 공연 목록의 `ids` 필터로 한 번에 조회한다. 제목 조회가 실패하면 공연 ID를 표시하고, 통계 조회가 실패하면 해당 섹션에 안내를 표시한다. 세션 만료는 로그인 처리로 이어진다.
   - 주최자 대시보드는 판매 현황을 core에서, `GET /api/v1/settlements` 결과를 Gateway를 통해 정산 앱에서 읽는다. 두 요청이 모두 실패하면 오류 화면을 표시한다.
-- 공연 상세·마이페이지·주최자 판매 현황 조합에 사용하는 API는 `GET /api/v1/schedules/availability?scheduleIds=...`, 확장된 `GET /api/v1/bookings/me?performanceId=...`, `GET /api/v1/payments/me?bookingIds=...`, `GET /api/v1/organizer/sales`다. `payments/me`는 Gateway가 payment 앱으로 보내고 나머지는 코어가 처리한다. 각 API는 소유 모듈(앱)의 스키마만 조회한다.
+- 공연 상세·마이페이지·주최자 판매 현황 조합에 사용하는 API는 `GET /api/v1/schedules/availability?scheduleIds=...`, 확장된 `GET /api/v1/bookings/me?performanceId=...&view=...`, `GET /api/v1/payments/me?bookingIds=...`, `GET /api/v1/organizer/sales`다. `payments/me`는 Gateway가 payment 앱으로 보내고 나머지는 코어가 처리한다. 각 API는 소유 모듈(앱)의 스키마만 조회한다.
 - 세션·갱신·조합 API 결정은 [ADR 0022](../adr/0022-bff-session-and-aggregation-apis.md)를 따른다.
 - 예매 화면은 공개 `GET /api/v1/schedules/{id}`에서 공연 ID·제목과 회차 시각을 조회한다 ([ADR 0023](../adr/0023-schedule-detail-api.md)).
 - 주최자 화면은 최소한으로 만들고, 초기 공연 데이터는 시드 스크립트로 넣는다.

@@ -3,6 +3,7 @@ package io.github.ticketing.booking.adapter.provided.warmup
 import io.github.ticketing.booking.application.port.provided.BookingDetailView
 import io.github.ticketing.booking.application.port.provided.BookingPage
 import io.github.ticketing.booking.application.port.provided.BookingQueryUseCase
+import io.github.ticketing.booking.application.port.provided.BookingView
 import io.github.ticketing.booking.application.port.provided.CreateBookingCommand
 import io.github.ticketing.booking.application.port.provided.CreateBookingResult
 import io.github.ticketing.booking.application.port.provided.CreateBookingUseCase
@@ -71,9 +72,9 @@ internal class WarmupAwareBookingQuery(
     @Qualifier("bookingQueryService") private val delegate: BookingQueryUseCase,
     private val work: BookingWarmupWork,
 ) : BookingQueryUseCase {
-    override fun myBookings(memberId: Long, cursor: Long?, size: Int, performanceId: Long?): BookingPage {
+    override fun myBookings(memberId: Long, cursor: Long?, size: Int, performanceId: Long?, view: BookingView?): BookingPage {
         if (isWarmupPrincipal()) throw AccessDeniedException("예열 템플릿이 아닙니다.")
-        return delegate.myBookings(memberId, cursor, size, performanceId)
+        return delegate.myBookings(memberId, cursor, size, performanceId, view)
     }
 
     override fun detail(memberId: Long, bookingId: Long): BookingDetailView {

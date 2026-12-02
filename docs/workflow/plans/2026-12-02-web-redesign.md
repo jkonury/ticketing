@@ -128,7 +128,7 @@ approved_at: 2026-12-02T20:31:56+09:00
 
 ### T9. core: 내 예매 목록 구분 필터
 
-- [ ] 완료
+- [x] 완료
 - Blocked by: 없음
 - 변경 범위와 제약: `BookingController.mine`에 선택 파라미터 `view`(`UPCOMING`, `PAST`, `CANCELLED`)를 추가하고 `BookingQueryUseCase`·`BookingQueryPort`·`BookingQueryJooqAdapter.findMyBookings`에 조건을 전달한다. `UPCOMING`은 `PENDING`·`CONFIRMED`이면서 회차 시작이 현재 이후, `PAST`는 `CONFIRMED`이면서 회차 시작이 현재 이전·같음, `CANCELLED`는 `CANCELLED`·`EXPIRED`다. 현재 시각은 주입한 `Clock`에서 얻는다. `view`를 생략하면 기존 결과와 같다. 잘못된 값은 API 규약의 400 `ProblemDetail`로 응답한다. 커서·정렬·`performanceId` 필터와 함께 동작한다. booking 스키마 안에서만 조회한다. 스펙을 갱신하고 BFF 스키마를 생성한다. [API 규약](../../architecture/api-conventions.md)과 [연동 문서](../../architecture/integrations.md)의 설명을 고친다.
 - 테스트 경계와 선례: `core/src/test/.../booking/adapter/provided/web/BookingReadApiIntegrationTests.kt`(필터별 결과, 경계 시각, 커서 이어 받기, 생략 시 기존 결과, 잘못된 값 400, 다른 회원 예매 제외), `OpenApiContractTests`.

@@ -1043,6 +1043,7 @@ export type MineData = {
   query?: {
     cursor?: number;
     performanceId?: number;
+    view?: 'UPCOMING' | 'PAST' | 'CANCELLED';
     size?: number;
   };
   url: '/api/v1/bookings/me';

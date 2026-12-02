@@ -2652,6 +2652,14 @@
           }
         }, {
           "in" : "query",
+          "name" : "view",
+          "required" : false,
+          "schema" : {
+            "enum" : [ "UPCOMING", "PAST", "CANCELLED" ],
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
           "name" : "size",
           "required" : false,
           "schema" : {

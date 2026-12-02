@@ -5,9 +5,12 @@ import io.github.ticketing.booking.application.port.provided.BookingDetailView
 import io.github.ticketing.booking.application.port.provided.BookingPage
 import io.github.ticketing.booking.application.port.provided.BookingSeatResult
 import io.github.ticketing.booking.application.port.provided.BookingSummaryView
+import io.github.ticketing.booking.application.port.provided.BookingView
 import io.github.ticketing.booking.application.port.required.BookingQueryPort
+import io.github.ticketing.booking.domain.BookingStatus
 import io.github.ticketing.booking.domain.CancelReason
 import io.github.ticketing.booking.domain.CouponState
+import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.impl.DSL
 import org.springframework.stereotype.Repository
@@ -48,7 +51,14 @@ internal class BookingQueryJooqAdapter(private val dsl: DSLContext) : BookingQue
             .orderBy(BOOKING.ID.asc()).limit(limit).fetch { requireNotNull(it[BOOKING.ID]) }
 
     /** ID 내림차순 커서 페이지. 다음 페이지 존재 여부를 알기 위해 1건 더 읽는다. */
-    override fun findMyBookings(memberId: Long, cursor: Long?, size: Int, performanceId: Long?): BookingPage {
+    override fun findMyBookings(
+        memberId: Long,
+        cursor: Long?,
+        size: Int,
+        performanceId: Long?,
+        view: BookingView?,
+        now: Instant,
+    ): BookingPage {
         val seatCount = DSL.field(
             DSL.selectCount().from(BOOKING_SEAT).where(BOOKING_SEAT.BOOKING_ID.eq(BOOKING.ID)),
         )
@@ -70,6 +80,7 @@ internal class BookingQueryJooqAdapter(private val dsl: DSLContext) : BookingQue
             .where(BOOKING.MEMBER_ID.eq(memberId))
             .and(if (cursor != null) BOOKING.ID.lt(cursor) else DSL.noCondition())
             .and(if (performanceId != null) SCHEDULE.PERFORMANCE_ID.eq(performanceId) else DSL.noCondition())
+            .and(viewCondition(view, now))
             .orderBy(BOOKING.ID.desc())
             .limit(size + 1)
             .fetch {
@@ -89,6 +100,16 @@ internal class BookingQueryJooqAdapter(private val dsl: DSLContext) : BookingQue
 
         val items = rows.take(size)
         return BookingPage(items, if (rows.size > size) items.last().bookingId else null)
+    }
+
+    private fun viewCondition(view: BookingView?, now: Instant): Condition {
+        val startsAfterNow = SCHEDULE.STARTS_AT.gt(now.atOffset(ZoneOffset.UTC))
+        return when (view) {
+            null -> DSL.noCondition()
+            BookingView.UPCOMING -> BOOKING.STATUS.`in`(BookingStatus.PENDING.name, BookingStatus.CONFIRMED.name).and(startsAfterNow)
+            BookingView.PAST -> BOOKING.STATUS.eq(BookingStatus.CONFIRMED.name).and(startsAfterNow.not())
+            BookingView.CANCELLED -> BOOKING.STATUS.`in`(BookingStatus.CANCELLED.name, BookingStatus.EXPIRED.name)
+        }
     }
 
     override fun findDetail(bookingId: Long): BookingDetailView? {

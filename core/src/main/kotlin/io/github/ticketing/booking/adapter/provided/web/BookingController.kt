@@ -6,6 +6,7 @@ import io.github.ticketing.booking.application.port.provided.BookingDetailView
 import io.github.ticketing.booking.application.port.provided.BookingPage
 import io.github.ticketing.booking.application.port.provided.BookingQueryUseCase
 import io.github.ticketing.booking.application.port.provided.BookingResult
+import io.github.ticketing.booking.application.port.provided.BookingView
 import io.github.ticketing.booking.application.port.provided.CancelBookingUseCase
 import io.github.ticketing.booking.application.port.provided.CreateBookingCommand
 import io.github.ticketing.booking.application.port.provided.CreateBookingUseCase
@@ -65,8 +66,9 @@ class BookingController(
         authentication: Authentication,
         @RequestParam(required = false) cursor: Long?,
         @RequestParam(required = false) performanceId: Long?,
+        @RequestParam(required = false) view: BookingView?,
         @RequestParam(defaultValue = "${BookingQueryUseCase.DEFAULT_PAGE_SIZE}") size: Int,
-    ): BookingPageResponse = BookingPageResponse.from(queries.myBookings(authentication.name.toLong(), cursor, size, performanceId))
+    ): BookingPageResponse = BookingPageResponse.from(queries.myBookings(authentication.name.toLong(), cursor, size, performanceId, view))
 
     @GetMapping("/{id}")
     fun detail(authentication: Authentication, @PathVariable id: Long): BookingDetailResponse =
