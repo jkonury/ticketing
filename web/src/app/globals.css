@@ -272,13 +272,14 @@
     );
   }
 
-  .ticket-perforation {
+  /* 본권과 스텁 사이 절취선. 모바일은 가로, md 이상은 세로로 놓는다. */
+  .ticket-stub {
     position: relative;
-    border-block-start: 2px dashed var(--color-brand-line);
+    border-block-start: 2px dashed var(--color-line-strong);
   }
 
-  .ticket-perforation::before,
-  .ticket-perforation::after {
+  .ticket-stub::before,
+  .ticket-stub::after {
     position: absolute;
     inset-block-start: -0.75rem;
     width: 1.5rem;
@@ -288,11 +289,30 @@
     content: '';
   }
 
-  .ticket-perforation::before {
+  .ticket-stub::before {
     inset-inline-start: -0.75rem;
   }
-  .ticket-perforation::after {
+  .ticket-stub::after {
     inset-inline-end: -0.75rem;
+  }
+
+  @media (min-width: 48rem) {
+    .ticket-stub {
+      border-block-start: 0;
+      border-inline-start: 2px dashed var(--color-line-strong);
+    }
+
+    .ticket-stub::before,
+    .ticket-stub::after {
+      inset-inline: -0.75rem auto;
+    }
+
+    .ticket-stub::before {
+      inset-block-start: -0.75rem;
+    }
+    .ticket-stub::after {
+      inset-block: auto -0.75rem;
+    }
   }
 
   @media (min-width: 48rem) {

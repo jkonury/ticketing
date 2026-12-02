@@ -65,7 +65,7 @@ test('결제 화면에서 쿠폰을 적용해 할인된 금액으로 결제한�
       timeout: 45_000,
     });
 
-    await page.getByRole('link', { name: '내 예매' }).click();
+    await page.getByRole('link', { name: '내 예매', exact: true }).click();
     await expect(
       page.getByRole('listitem').filter({ hasText: couponName }),
     ).toContainText('사용 완료', { timeout: 30_000 });

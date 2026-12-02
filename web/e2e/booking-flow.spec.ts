@@ -99,7 +99,7 @@ test('브라우저 예매와 좌석 전파 및 JWT 비노출', async ({
     await expect(buyer.getByRole('heading', { name: '예매 완료' })).toBeVisible(
       { timeout: 45_000 },
     );
-    await buyer.getByRole('link', { name: '내 예매' }).click();
+    await buyer.getByRole('link', { name: '내 예매', exact: true }).click();
     const row = buyer.getByRole('listitem').filter({ hasText: show.title });
     await expect(row).toContainText('예매 확정');
     await expect(row).toContainText('결제 완료');
