@@ -12,32 +12,11 @@ import {
 } from 'react';
 import { Button } from '@/components/ui/button';
 import { cx } from '@/lib/cx';
+import { seatGradeColors } from '@/lib/seat-grade';
 import { seatName, type Seat, type SeatStatus } from './booking-shared';
 
 export const won = (value: number) => `${value.toLocaleString('ko-KR')}원`;
 const rowOrder = new Intl.Collator('ko-KR', { numeric: true });
-const gradeOrder = new Intl.Collator('ko-KR');
-const gradeColors = [
-  'bg-seat-grade-1',
-  'bg-seat-grade-2',
-  'bg-seat-grade-3',
-  'bg-seat-grade-4',
-  'bg-seat-grade-5',
-];
-
-function seatGradeColors(seats: Seat[]) {
-  const prices = new Map(seats.map((seat) => [seat.grade, seat.price]));
-  return [...prices]
-    .sort(
-      ([gradeA, priceA], [gradeB, priceB]) =>
-        priceB - priceA || gradeOrder.compare(gradeA, gradeB),
-    )
-    .map(([grade, price], index) => ({
-      grade,
-      price,
-      color: gradeColors[index % gradeColors.length],
-    }));
-}
 
 export function statusText(status: SeatStatus | undefined) {
   return status === 'AVAILABLE'
@@ -90,7 +69,7 @@ function chipClass(
   if (selected)
     return 'border-2 border-brand-strong bg-brand text-on-brand ring-2 ring-on-brand/50 ring-inset';
   if (status === 'AVAILABLE')
-    return cx('border-line-strong text-fg hover:border-brand', gradeColor);
+    return cx('text-fg hover:border-brand', gradeColor ?? 'border-line-strong');
   if (status === 'HELD')
     return cx(
       'cursor-not-allowed border-seat-held-stripe bg-seat-held text-fg',

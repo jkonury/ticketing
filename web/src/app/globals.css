@@ -40,11 +40,22 @@
   --color-on-seat-sold: #ffffff;
 
   /* 선택 가능 좌석의 등급 색. 브랜드·경고·오류 계열은 상태에 남긴다. */
-  --color-seat-grade-1: #bae6fd;
-  --color-seat-grade-2: #99f6e4;
-  --color-seat-grade-3: #bbf7d0;
+  --color-seat-grade-1: #fbcfe8;
+  --color-seat-grade-1-line: #db2777;
+  --color-seat-grade-2: #fed7aa;
+  --color-seat-grade-2-line: #ea580c;
+  --color-seat-grade-3: #99f6e4;
+  --color-seat-grade-3-line: #0d9488;
   --color-seat-grade-4: #bfdbfe;
+  --color-seat-grade-4-line: #2563eb;
   --color-seat-grade-5: #d9f99d;
+  --color-seat-grade-5-line: #65a30d;
+
+  /* 어두운 Hero·티켓 본권에 쓰는 잉크 색 */
+  --color-ink: #0e1024;
+  --color-ink-2: #1a1d3a;
+  --color-on-ink: #f4f5ff;
+  --color-on-ink-muted: #a9adc9;
 
   /* 생성형 포스터 배경. 흰 글자가 읽히는 짙은 색만 둔다. */
   --color-poster-1: #3730a3;

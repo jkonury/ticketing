@@ -41,7 +41,7 @@ approved_at: 2026-12-02T20:31:56+09:00
 
 ### T1. 토큰과 등급 색 배정 공유
 
-- [ ] 완료
+- [x] 완료
 - Blocked by: 없음
 - 변경 범위와 제약: `web/src/app/globals.css`의 `--color-seat-grade-1..5`를 목업 값으로 바꾸고 `--color-seat-grade-*-line`과 `--color-ink`, `--color-ink-2`, `--color-on-ink`, `--color-on-ink-muted`를 추가한다. `features/booking/seat-grid.tsx`의 등급 색 배정 함수를 `lib/`의 순수 함수로 옮겨 상세 화면에서도 쓸 수 있게 하고, 좌석 칩에 테두리 토큰을 적용한다. 배정 규칙, 상태 표현(내 선택·선점·판매), 좌석 크기는 바꾸지 않는다. 체크·빗금·X의 대비를 새 색마다 확인한다.
 - 테스트 경계와 선례: `seat-grid.test.tsx`의 색 배정 세 경우(가격순, 동가 이름순, 팔레트 초과)가 옮긴 함수로 그대로 통과한다. `components/ui/primitives.test.tsx`.
