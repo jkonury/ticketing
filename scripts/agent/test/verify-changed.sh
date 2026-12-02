@@ -50,8 +50,8 @@ declare -A DEPENDENTS=(
 )
 
 declare -A modules=()
-full_check=0 web=0 web_build=0 api_contract=0 docs=0 skills=0 hook=0 loadtest_py=0 e2e=0 modulith=0 observability=0 images=0
-unmapped=() sh_files=()
+full_check=0 web=0 web_build=0 api_contract=0 docs=0 skills=0 hook=0 harness=0 ci_scripts=0 loadtest_py=0 e2e=0 modulith=0 observability=0 images=0
+unmapped=() sh_files=() workflows=()
 
 for f in "${files[@]}"; do
   case "$f" in
@@ -70,6 +70,9 @@ for f in "${files[@]}"; do
     web/*) web=1 ;;
     .agents/skills/*|.claude/skills/*) skills=1 ;;
     scripts/agent/hook/*) hook=1 ;;
+    harness/*) harness=1 ;;
+    scripts/ci/*) ci_scripts=1; [[ "$f" == *.sh && -f "$f" ]] && sh_files+=("$f") ;;
+    .github/workflows/*) [ -f "$f" ] && workflows+=("$f") ;;
     scripts/loadtest/*.py) loadtest_py=1 ;;
     observability/*|compose.observability.yaml|scripts/observability/*) observability=1 ;;
     docker/*|compose.apps.yaml|scripts/image/*|.dockerignore) images=1 ;;
@@ -108,7 +111,13 @@ fi
 [ "$skills" = 1 ] && checks+=("./scripts/agent/skills/check-skills.sh" "./scripts/agent/docs/check-docs.sh .agents/skills")
 [ "$docs" = 1 ] && checks+=("./scripts/agent/docs/check-docs.sh")
 [ "$hook" = 1 ] && checks+=("python3 -m unittest discover -s scripts/agent/hook -p test_*.py -q")
+[ "$harness" = 1 ] && checks+=("python3 -m unittest discover -s harness/tests -q")
 for f in "${sh_files[@]}"; do checks+=("bash -n $f"); done
+[ "$ci_scripts" = 1 ] && checks+=("bash scripts/ci/test-job-inputs.sh")
+if [ "${#workflows[@]}" -gt 0 ]; then
+  # actionlint가 없으면 워크플로는 직접 확인할 변경으로 남긴다.
+  if command -v actionlint >/dev/null; then checks+=("actionlint ${workflows[*]}"); else unmapped+=("${workflows[@]}"); fi
+fi
 [ "$loadtest_py" = 1 ] && checks+=("python3 -m unittest discover -s scripts/loadtest -p test_*.py -q")
 [ "$observability" = 1 ] && checks+=("./scripts/observability/check.sh")
 [ "$images" = 1 ] && checks+=("./scripts/image/check.sh")
