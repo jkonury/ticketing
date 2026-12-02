@@ -122,11 +122,11 @@ describe('예매 흐름', () => {
       '대기열',
       '좌석 선택',
       '결제',
-      '예매 완료',
     ]);
     expect(steps[0]).toHaveAttribute('aria-current', 'step');
     expect(screen.getByRole('heading', { name: '공연' })).toBeVisible();
-    expect(screen.getByText('2027. 1. 1. 오후 7:00')).toBeVisible();
+    // 흐름 머리글과 대기열 카드가 같은 공연 정보를 보여 준다.
+    expect(screen.getAllByText('2027. 1. 1. 오후 7:00')).toHaveLength(2);
     expect(screen.getByText('오픈 스테이지')).toBeVisible();
 
     await screen.findByRole('heading', { name: '좌석 선택' });
@@ -489,7 +489,7 @@ describe('예매 흐름', () => {
       response({ status: 'WAITING', position: 2 }) as Response,
     );
     stream.state = 'connecting';
-    const props = { scheduleId: 1, onAdmitted: vi.fn() };
+    const props = { schedule, onAdmitted: vi.fn() };
     const view = render(<Queue {...props} />);
     expect(
       await screen.findByText('대기열에 연결하고 있어요.'),
@@ -515,7 +515,7 @@ describe('예매 흐름', () => {
         response({ code: 'QUEUE_ENTRY_NOT_FOUND' }, 404) as Response,
       );
     stream.state = 'reconnecting';
-    render(<Queue scheduleId={1} onAdmitted={vi.fn()} />);
+    render(<Queue schedule={schedule} onAdmitted={vi.fn()} />);
     await screen.findByText(/대기열에 다시 연결하고 있어요/);
     await act(() => stream.beforeReconnect(new AbortController().signal));
     expect(fetch).toHaveBeenLastCalledWith('/api/queues/1/entries/me', {
@@ -541,7 +541,7 @@ describe('예매 흐름', () => {
       );
     stream.state = 'reconnecting';
     const onAdmitted = vi.fn();
-    render(<Queue scheduleId={1} onAdmitted={onAdmitted} />);
+    render(<Queue schedule={schedule} onAdmitted={onAdmitted} />);
     await screen.findByText(/대기열에 다시 연결하고 있어요/);
     await act(() => stream.beforeReconnect(new AbortController().signal));
     expect(stream.close).toHaveBeenCalled();
@@ -562,7 +562,7 @@ describe('예매 흐름', () => {
       response({ status: 'WAITING', position: 5 }) as Response,
     );
     stream.state = 'open';
-    const props = { scheduleId: 1, onAdmitted: vi.fn() };
+    const props = { schedule, onAdmitted: vi.fn() };
     const view = render(<Queue {...props} />);
     expect(
       await screen.findByText('내 앞에 4명이 있어요', {}, { timeout: 3000 }),

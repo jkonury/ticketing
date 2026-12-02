@@ -84,7 +84,7 @@ approved_at: 2026-12-02T20:31:56+09:00
 
 ### T5. 흐름 머리글과 대기열
 
-- [ ] 완료
+- [x] 완료
 - Blocked by: T2
 - 변경 범위와 제약: `features/booking/booking-progress.tsx`와 `booking-flow.tsx`의 큰 제목과 네 칸 단계를 포스터 썸네일·공연명·일시·단계의 한 줄 흐름 머리글로 바꾸고, 모바일은 진행 막대로 표시한다. 포스터 URL은 기존 조합 데이터에서 가져오고, 없으면 생성 포스터를 쓴다. `queue.tsx`를 중앙 카드(공연 정보, 순번, 앞 인원, 진행률, 연결 상태, 새로고침 안내)로 바꾸고 진행 막대에 최소 폭을 둔다. 순번 모션, 보조기술 알림 간격, 입장 만료 안내, `NOT_REQUIRED` 시 대기열 완료 표시를 유지한다.
 - 테스트 경계와 선례: `booking-flow.test.tsx`(단계와 `aria-current`, `NOT_REQUIRED`, 입장 만료 안내).

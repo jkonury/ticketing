@@ -117,7 +117,6 @@ test('관람객 화면과 예매 흐름', async ({ browser }, testInfo) => {
     await expect(page.getByRole('heading', { name: '예매 완료' })).toBeVisible({
       timeout: 45_000,
     });
-    await expect(currentStep).toHaveText('예매 완료');
     await capture(page, testInfo, '14-booking-done');
     const bookingId = await page
       .getByText('예매 번호', { exact: true })

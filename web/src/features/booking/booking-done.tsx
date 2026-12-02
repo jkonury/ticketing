@@ -4,7 +4,6 @@ import { buttonClassName } from '@/components/ui/button';
 import { Poster } from '@/components/ui/poster';
 import { formatSeoul } from '@/lib/datetime';
 import type { Booking, Schedule } from './booking-shared';
-import { BookingProgress } from './booking-progress';
 
 export function BookingDone({
   schedule,
@@ -32,7 +31,6 @@ export function BookingDone({
         />
         예매 완료
       </h1>
-      <BookingProgress current="done" />
       <div className="overflow-hidden rounded-card border border-brand-line bg-surface">
         <div className="grid grid-cols-[5rem_minmax(0,1fr)] items-center gap-4 bg-brand-soft/50 p-4 sm:grid-cols-[7rem_minmax(0,1fr)] sm:gap-6 sm:p-6">
           <Poster

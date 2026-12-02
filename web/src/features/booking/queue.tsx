@@ -2,10 +2,13 @@
 
 import { useCallback, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { Info } from 'lucide-react';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
+import { Poster } from '@/components/ui/poster';
+import { formatSeoul } from '@/lib/datetime';
 import { InlineError, LoadingState } from '@/components/ui/feedback';
 import { useEventStream } from '@/features/stream/use-event-stream';
 import {
@@ -15,6 +18,7 @@ import {
   queueSchema,
   type Admission,
   type AdmissionResetReason,
+  type Schedule,
 } from './booking-shared';
 import { bookingError } from './error-messages';
 
@@ -33,14 +37,15 @@ export function progressOf(initial: number, position: number) {
 const ANNOUNCE_INTERVAL_MS = 10_000;
 
 export function Queue({
-  scheduleId,
+  schedule,
   onAdmitted,
   returnReason,
 }: {
-  scheduleId: number;
+  schedule: Schedule;
   onAdmitted: (admission: Admission | null) => void;
   returnReason?: AdmissionResetReason;
 }) {
+  const scheduleId = schedule.id;
   const [waiting, setWaiting] = useState(false);
   const [showQueue, setShowQueue] = useState(false);
   const [removed, setRemoved] = useState(false);
@@ -153,7 +158,31 @@ export function Queue({
   const percent =
     position !== null && initial !== null ? progressOf(initial, position) : 0;
   return (
-    <Card ref={queueRef} padding="lg" className="grid gap-4">
+    <Card
+      ref={queueRef}
+      padding="lg"
+      className="mx-auto grid w-full max-w-md gap-4 shadow-float"
+    >
+      <div className="flex items-center gap-3 border-b border-line pb-4">
+        <div className="w-12 shrink-0">
+          <Poster
+            id={schedule.performance?.id ?? schedule.id}
+            title={schedule.performanceTitle}
+            imageUrl={schedule.performance?.posterUrl}
+            className="rounded-control"
+          />
+        </div>
+        <div className="min-w-0">
+          <p className="font-bold break-keep wrap-anywhere">
+            {schedule.performanceTitle}
+          </p>
+          <p className="text-caption text-fg-muted">
+            <time dateTime={schedule.startsAt}>
+              {formatSeoul(schedule.startsAt)}
+            </time>
+          </p>
+        </div>
+      </div>
       {returnReason && (
         <p
           role="status"
@@ -203,11 +232,12 @@ export function Queue({
             className="h-2 overflow-hidden rounded-pill bg-line"
           >
             <div
-              className="h-full rounded-pill bg-brand transition-[width] duration-500 motion-reduce:transition-none"
+              className="h-full min-w-3 rounded-pill bg-brand transition-[width] duration-500 motion-reduce:transition-none"
               style={{ width: `${percent}%` }}
             />
           </div>
-          <p className="text-caption text-fg-muted">
+          <p className="flex items-start gap-2 rounded-control bg-canvas p-3 text-caption text-fg-muted">
+            <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
             새로고침하면 순번이 뒤로 밀릴 수 있어요.
           </p>
         </>
