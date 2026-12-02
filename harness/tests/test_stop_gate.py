@@ -1,3 +1,4 @@
+import io
 import json
 import os
 import subprocess
@@ -109,6 +110,8 @@ class StopGateTest(unittest.TestCase):
                 self.assertEqual((row['plan'], row['task_id'], row['tool'], row['session_id']),
                                  ('p.md', '_', 'claude', 's1'))
                 self.assertEqual((row['source'], row['gate_blocks']), ('path_rules', 1))
+                self.assertEqual(row['commands'], ['test -e .ok'])
+                self.assertNotIn('tree_changed', row)
                 self.assertGreaterEqual(row['duration_seconds'], 0)
                 self.assertGreaterEqual(row['task_elapsed_seconds'], 0)
 
@@ -143,7 +146,8 @@ class StopGateTest(unittest.TestCase):
             (root / 'src').mkdir()
             (root / 'src' / 'a').write_text('x')
             self.assertIsNotNone(stop_gate.evaluate(stop_hook(root), root / 'rules.toml'))
-            pipeline.main(['task', 'T1', '--ac', 'echo ac-failed; false'])
+            ac = "printf 'ac-%s\\n' failed; false"
+            pipeline.main(['task', 'T1', '--ac', ac])
             pipeline.main(['resume'])
             bind_session.bind(bash_hook(root, 'harness/bin/pipeline.py resume', session='s2', tool='codex'))
             reason = stop_gate.evaluate(stop_hook(root, session='s2', tool='codex'), root / 'rules.toml')
@@ -152,7 +156,22 @@ class StopGateTest(unittest.TestCase):
             self.assertIn('ac-failed', reason)
             row = metric_events(root)[-1]
             self.assertEqual((row['task_id'], row['source'], row['tool'], row['session_id']), ('T1', 'ac', 'codex', 's2'))
-            self.assertNotIn('ac-failed', json.dumps(row))
+            self.assertEqual(row['commands'], [ac])
+            # 지표에는 실행한 명령만 남기고 검사 출력은 남기지 않는다.
+            self.assertNotIn('ac-failed', json.dumps(row, ensure_ascii=False))
+
+    def test_check_that_changes_tree_blocks_with_explicit_reason(self):
+        with PipelineRepo() as root:
+            (root / 'README.md').write_text('검사 전 변경')
+            pipeline.main(['task', 'T1', '--ac', 'echo 생성물 > README.md'])
+            reason = stop_gate.evaluate(stop_hook(root), root / 'rules.toml')
+            self.assertIn('1/3', reason)
+            self.assertIn('작업 트리를 바꿨다', reason)
+            self.assertIsNone(state.load(root)['task']['last_pass_fingerprint'])
+            # 바뀐 트리에서 같은 검사가 더는 트리를 바꾸지 않으면 통과한다.
+            self.assertIsNone(stop_gate.evaluate(stop_hook(root), root / 'rules.toml'))
+            self.assertEqual([(row['outcome'], row.get('tree_changed')) for row in metric_events(root)],
+                             [('blocked', True), ('passed', None)])
 
     def test_no_changes_never_blocks(self):
         with PipelineRepo() as root:
@@ -260,6 +279,62 @@ class PipelineCliTest(unittest.TestCase):
             (root / 'README.md').write_text('검사 전 변경')
             pipeline.main(['task', 'T1', '--ac', 'echo changed > README.md'])
             self.assertEqual(pipeline.main(['verify', '--config', 'rules.toml']), 1)
+
+    def test_tasks_reports_last_gate_of_each_planned_and_extra_task(self):
+        with PipelineRepo() as root:
+            (root / 'p.md').write_text('# 계획\n\n### T1. 첫 변경\n\n### T2. 둘째 변경\n\n## 최종 검증\n')
+            (root / 'src').mkdir()
+            change = root / 'src' / 'a'
+            verify = ['verify', '--config', 'rules.toml']
+            with unittest.mock.patch('sys.stderr'):
+                pipeline.main(['task', 'T1', '--ac', 'true'])
+                change.write_text('1')
+                self.assertEqual(pipeline.main(verify), 0)
+                self.assertEqual(run_tasks(), (1, ['T1\tpassed\t차단 0', 'T2\t게이트 기록 없음\t차단 0']))
+                pipeline.main(['task', 'T2', '--ac', 'false'])
+                change.write_text('2')
+                self.assertEqual(pipeline.main(verify), 1)
+                self.assertEqual(run_tasks()[1][1], 'T2\t마지막 게이트 blocked\t차단 1')
+                pipeline.main(['task', 'T2', '--ac', 'true'])
+                self.assertEqual(pipeline.main(verify), 0)
+                self.assertEqual(run_tasks(), (0, ['T1\tpassed\t차단 0', 'T2\tpassed\t차단 0']))
+                pipeline.main(['task', 'ci-fix-1', '--ac', 'false'])
+                change.write_text('3')
+                self.assertEqual(pipeline.main(verify), 1)
+                self.assertEqual(run_tasks()[0], 1)
+                self.assertEqual(run_tasks()[1][2], 'ci-fix-1\t마지막 게이트 blocked\t차단 1  (계획 밖 task)')
+
+    def test_tasks_marks_task_passed_after_unresolved_reregistration(self):
+        with PipelineRepo() as root:
+            (root / 'p.md').write_text('### T1. 변경\n')
+            (root / 'src').mkdir()
+            verify = ['verify', '--config', 'rules.toml']
+            with unittest.mock.patch('sys.stderr'):
+                pipeline.main(['task', 'T1', '--ac', 'false'])
+                for n in range(state.MAX_GATE_BLOCKS + 1):
+                    (root / 'src' / 'a').write_text(str(n))
+                    self.assertEqual(pipeline.main(verify), 1)
+                self.assertEqual(run_tasks(), (1, ['T1\t마지막 게이트 unresolved\t차단 3']))
+                pipeline.main(['task', 'T1', '--ac', 'true'])
+                self.assertEqual(pipeline.main(verify), 0)
+            self.assertEqual(run_tasks(), (0, ['T1\tpassed\t차단 0  (미해결 뒤 재등록)']))
+
+    def test_tasks_accepts_plan_without_active_pipeline(self):
+        with PipelineRepo() as root:
+            (root / 'p.md').write_text('### T1. 변경\n')
+            (root / 'empty.md').write_text('# task 없음\n')
+            pipeline.main(['end'])
+            self.assertEqual(run_tasks()[0], 1)
+            self.assertEqual(run_tasks('--plan', './p.md'), (1, ['T1\t게이트 기록 없음\t차단 0']))
+            self.assertEqual(run_tasks('--plan', 'empty.md'), (1, []))
+            self.assertEqual(run_tasks('--plan', 'missing.md'), (1, []))
+
+
+def run_tasks(*args):
+    out = io.StringIO()
+    with unittest.mock.patch('sys.stdout', out), unittest.mock.patch('sys.stderr'):
+        code = pipeline.main(['tasks', *args])
+    return code, out.getvalue().splitlines()
 
 
 if __name__ == '__main__':

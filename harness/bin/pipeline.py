@@ -6,11 +6,13 @@
   pipeline.py verify --config <gate-rules.toml>    현재 변경을 검증. 미검증·미해결이면 종료 코드 1
   pipeline.py resume                               다른 세션에서 이어 갈 때 세션 바인딩을 푼다(다음 훅이 다시 묶음)
   pipeline.py status                               상태 출력
+  pipeline.py tasks [--plan <계획 경로>]            계획 task마다 마지막 게이트 결과 확인. 통과 기록이 없으면 종료 코드 1
   pipeline.py end                                  상태 삭제(마지막 상태를 출력)
 """
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -19,6 +21,52 @@ from uuid import uuid4
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from lib import gate, metrics, state  # noqa: E402
+
+TASK_HEADING = re.compile(r'^###\s+(T\d+)\.', re.MULTILINE)
+
+
+def _plan_key(root: Path, plan: str) -> Path:
+    return (root / plan).resolve()
+
+
+def task_report(root: Path, plan: str) -> int:
+    """계획의 task(그리고 계획 밖에서 등록한 task)마다 마지막 게이트 결과를 출력한다."""
+    plan_path = _plan_key(root, plan)
+    if not plan_path.is_file():
+        print(f'계획 파일이 없다: {plan}', file=sys.stderr)
+        return 1
+    planned = TASK_HEADING.findall(plan_path.read_text(encoding='utf-8'))
+    if not planned:
+        print('계획에서 `### T<n>.` 형식의 task를 찾지 못했다.', file=sys.stderr)
+        return 1
+    last: dict[str, dict[str, Any]] = {}
+    unresolved: set[str] = set()
+    for row in metrics.load(root):
+        # '_'는 task 등록 전에 Stop 훅이 검사한 기록이다.
+        if row.get('event') != 'gate' or row.get('task_id') in (None, '_'):
+            continue
+        if _plan_key(root, row.get('plan', '')) == plan_path:
+            last[row['task_id']] = row
+            if row.get('outcome') == 'unresolved':
+                unresolved.add(row['task_id'])
+    failed = False
+    for task_id in planned + [t for t in last if t not in planned]:
+        row = last.get(task_id)
+        if row is None:
+            result = '게이트 기록 없음'
+        elif row['outcome'] == 'passed':
+            result = 'passed'
+        else:
+            result = f'마지막 게이트 {row["outcome"]}'
+        failed = failed or result != 'passed'
+        notes = [] if task_id in planned else ['계획 밖 task']
+        if result == 'passed' and task_id in unresolved:
+            notes.append('미해결 뒤 재등록')
+        note = f'  ({", ".join(notes)})' if notes else ''
+        print(f'{task_id}\t{result}\t차단 {row["gate_blocks"] if row else 0}{note}')
+    if failed:
+        print('마지막 게이트 결과가 통과가 아닌 task가 있다.', file=sys.stderr)
+    return 1 if failed else 0
 
 
 def verify(root: Path, current: dict[str, Any], config: Path) -> int:
@@ -55,6 +103,8 @@ def main(argv: list[str] | None = None) -> int:
     task.add_argument('--ac', action='append', default=[])
     verify_parser = sub.add_parser('verify')
     verify_parser.add_argument('--config', type=Path, required=True)
+    tasks_parser = sub.add_parser('tasks')
+    tasks_parser.add_argument('--plan', help='생략하면 활성 파이프라인의 계획')
     for name in ('resume', 'status', 'end'):
         sub.add_parser(name)
     args = parser.parse_args(argv)
@@ -62,6 +112,12 @@ def main(argv: list[str] | None = None) -> int:
     root = state.repo_root(Path.cwd())
     current = state.load(root)
 
+    if args.cmd == 'tasks':
+        plan = args.plan or (current or {}).get('plan')
+        if not plan:
+            print('확인할 계획이 없다. 활성 파이프라인이 없으면 --plan을 지정한다.', file=sys.stderr)
+            return 1
+        return task_report(root, plan)
     if args.cmd == 'start':
         if current is not None and not args.force:
             print(f'이미 진행 중인 파이프라인이 있다: {current.get("plan")}. '

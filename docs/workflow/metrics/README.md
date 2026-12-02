@@ -8,12 +8,14 @@
 
 | `event` | 추가 필드 |
 | --- | --- |
-| `gate` | `outcome`은 `blocked`(차단), `passed`(검사 통과), `unresolved`(차단 상한 초과) 중 하나다. 검사를 실행한 경우 `source`(`ac` 또는 `path_rules`)와 `duration_seconds`(검사 명령 실행 시간)를 기록한다. `unresolved`는 task당 한 번 기록한다. |
+| `gate` | `outcome`은 `blocked`(차단), `passed`(검사 통과), `unresolved`(차단 상한 초과) 중 하나다. 검사를 실행한 경우 `source`(`ac` 또는 `path_rules`), `duration_seconds`(검사 명령 실행 시간), `commands`(실행한 검사 명령 목록, 출력은 남기지 않음)를 기록한다. 검사 명령이 작업 트리를 바꿔 차단했으면 `tree_changed: true`를 더한다. `unresolved`는 task당 한 번 기록한다. |
 | `task_ended` | `reason`은 `task_changed`(다음 task로 전환), `pipeline_ended`(종료), `replaced`(강제 재시작) 중 하나다. |
 
 공통 필드는 `timestamp`(UTC), `run_id`, `plan`, `task_id`, `task_started_at`, `task_elapsed_seconds`, `tool`, `session_id`, `gate_blocks`(해당 task의 누적 차단 횟수)다. `task_elapsed_seconds`에는 세션을 이어 가기 전의 대기 시간도 들어간다. 같은 실행을 `resume`으로 이어 가면 `run_id`가 유지되고 세션 정보가 갱신된다.
 
 작업 트리가 깨끗하거나 직전 통과 상태와 같거나 실행할 검사 명령이 없으면 게이트 시도에 포함하지 않는다. 지표 파일에 쓸 수 없으면 표준 오류에 원인을 남기고 게이트 판단은 그대로 전달한다.
+
+`./harness/bin/pipeline.py tasks [--plan <계획 경로>]`는 계획의 `### T<n>.` task와 계획 밖에서 등록한 task(`ci-fix-<n>` 등)마다 마지막 `gate` 이벤트를 보여 준다. 기록이 없거나 마지막 결과가 `passed`가 아닌 task가 있으면 종료 코드 1이다. 차단 상한을 넘긴 뒤 다시 등록해 통과한 task에는 "미해결 뒤 재등록"을 붙인다.
 
 ## W4 집계 리포트
 
