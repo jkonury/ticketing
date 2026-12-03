@@ -42,5 +42,5 @@
 
 - 대화·문서·커밋 메시지는 한국어로 쓰고, 코드 식별자는 영어로 쓴다. 주석은 코드에서 드러나지 않는 이유를 설명할 때 쓴다.
 - 비밀 값은 저장소에 넣지 않는다.
-- 커밋은 요청받은 범위에서만 한다. 승인된 계획이나 명시적 herdr 위임은 해당 task의 로컬 커밋 요청으로 본다. [계획 승인](docs/workflow/plans/README.md#실행과-재개) · [herdr 위임](.agents/skills/delegate/references/workflow.md#2-실행-범위)
+- 커밋은 요청받은 범위에서만 한다. 승인된 계획이나 명시적 herdr 위임은 해당 task의 로컬 커밋 요청으로 본다. `/finish-plan` 호출은 그 계획 브랜치의 push, PR 생성, 계획 완료 커밋, squash 머지 요청으로 본다. [계획 승인](docs/workflow/plans/README.md#실행과-재개) · [herdr 위임](.agents/skills/delegate/references/workflow.md#2-실행-범위) · [finish-plan](.agents/skills/finish-plan/SKILL.md)
 - 커밋 메시지는 `<type>(<scope>): <요약>` 형식을 쓴다. type은 `feat`, `fix`, `refactor`, `test`, `docs`, `chore` 중 하나이며 scope는 모듈명이다. 도구 서명은 넣지 않는다. PR은 [템플릿](.github/pull_request_template.md)을 따른다.

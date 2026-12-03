@@ -27,6 +27,11 @@ from lib import metrics, state
 
 OUTPUT_TAIL_LINES = 40
 COMMAND_TIMEOUT_SECONDS = 1500
+TREE_CHANGED_MESSAGE = (
+    '검사 명령이 작업 트리를 바꿨다. 통과는 검사 전 작업 트리로만 기록하므로 바뀐 트리는 검증되지 않았다. '
+    'AC와 경로 규칙은 작업 트리를 바꾸지 않는 검사여야 한다. git status와 git diff로 바뀐 내용을 확인하고, '
+    '필요한 갱신(스냅샷·생성 코드)은 구현 단계에서 실행한 뒤 다시 검증한다.'
+)
 
 
 @dataclass(frozen=True)
@@ -164,17 +169,21 @@ def evaluate(root: Path, current: dict[str, Any], config_path: Path) -> str | No
     started = monotonic()
     failures = run(root, commands)
     duration = round(monotonic() - started, 3)
+    tree_changed = fingerprint(root) != tree_print
+    blocked = bool(failures) or tree_changed
     source = 'ac' if task.get('ac') else 'path_rules'
     task['last_gate_at'] = state.now()
-    if failures:
+    if blocked:
         task['gate_blocks'] += 1
     else:
         task['last_pass_fingerprint'] = tree_print
         task['gate_unresolved'] = False
     state.save(root, current)
-    metrics.record(root, current, 'gate', outcome='blocked' if failures else 'passed',
-                   source=source, duration_seconds=duration)
-    if not failures:
+    details: dict[str, Any] = {'source': source, 'duration_seconds': duration, 'commands': commands}
+    if tree_changed:
+        details['tree_changed'] = True
+    metrics.record(root, current, 'gate', outcome='blocked' if blocked else 'passed', **details)
+    if not blocked:
         return None
 
     source_label = 'task AC' if source == 'ac' else '변경 경로 규칙'
@@ -182,6 +191,8 @@ def evaluate(root: Path, current: dict[str, Any], config_path: Path) -> str | No
         f'[검증 게이트] {source_label} 검사 실패 ({task["gate_blocks"]}/{state.MAX_GATE_BLOCKS}회 차단). '
         '실패를 고친 뒤 작업을 마친다. Stop 훅은 상한을 넘기면 종료를 허용하고 미해결로 기록한다.',
     ]
+    if tree_changed:
+        parts.append(TREE_CHANGED_MESSAGE)
     for failure in failures:
         parts.append(f'$ {failure.command}  (exit {failure.returncode})\n{failure.output}')
     return '\n\n'.join(parts)

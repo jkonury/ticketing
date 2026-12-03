@@ -24,7 +24,7 @@ TDD는 red → green 루프다. 이 스킬은 그 루프가 남길 가치가 있
 
 **미리 합의한 seam에서만 테스트한다.** 테스트를 쓰기 전에 테스트 대상 seam을 적고 사용자에게 확인받는다. 확인하지 않은 seam에는 테스트를 쓰지 않는다. 모든 것을 테스트할 수는 없으므로, seam을 먼저 합의해야 테스트 노력이 모든 경계 사례가 아니라 핵심 경로와 복잡한 로직에 쓰인다.
 
-"공개 인터페이스가 무엇이고 어떤 seam을 테스트할까요?"라고 묻는다. 제안한 seam마다 무엇을 잡고 무엇을 놓치는지 한 줄을 붙인다. 위임 실행(지시서를 받은 서브에이전트)이라면 seam이 지시서에 이미 합의되어 있어야 하고, 없으면 임의로 정하지 않고 보고한다.
+"공개 인터페이스가 무엇이고 어떤 seam을 테스트할까요?"라고 묻는다. 제안한 seam마다 무엇을 잡고 무엇을 놓치는지 한 줄을 붙인다. 위임 실행(지시서를 받은 서브에이전트)이라면 seam이 지시서에 이미 합의되어 있어야 하고, 없으면 임의로 정하지 않고 보고한다. [`/implement`](../implement/SKILL.md)에서는 승인된 계획의 테스트 경계가 합의된 seam이므로 task마다 다시 묻지 않는다. 계획에 없는 seam이 필요하면 임의로 정하지 않고 사용자와 확인한다.
 
 인터페이스의 모양 자체가 문제일 때(모듈이 얼마나 깊은지, seam이 어디여야 하는지, 인터페이스가 무엇을 드러내야 하는지)는 [codebase-design.md](references/codebase-design.md)의 어휘를 참고한다. 참고서이고 따로 진행하는 세션이 아니다.
 
@@ -44,6 +44,11 @@ TDD는 red → green 루프다. 이 스킬은 그 루프가 남길 가치가 있
 
 ## 실행
 
-- 슬라이스의 red·green 확인은 해당 테스트만 `./scripts/agent/test/run-tests.sh --tests "패턴"`으로 실행한다.
-- 작업을 마치기 전에는 필터 없이 `run-tests.sh`와 `./scripts/agent/test/verify-changed.sh`를 실행한다([AGENTS.md 6절](../../../AGENTS.md#6-테스트와-검사)). 이 검사 결과가 끝났다는 근거다.
+- 슬라이스의 red·green은 해당 테스트만 실행해 확인한다. 필터와 맞는 테스트가 없어도 실패하므로, red에서는 실패 메시지가 기대한 단언인지 본다.
+  - 백엔드: `./scripts/agent/test/run-tests.sh :<모듈>:test --tests "패턴"`. `--tests`는 모듈 경로와 함께 쓴다. 모듈 없이 쓰면 일치하는 테스트가 없는 모듈이 실패한다.
+  - web: `pnpm --dir web test <테스트 파일 경로>`
+- 끝났다는 근거는 실행 방식마다 다르다.
+  - 단독 실행: 작업을 마치기 전에 필터 없이 `run-tests.sh`와 `./scripts/agent/test/verify-changed.sh`를 실행한다([AGENTS.md 6절](../../../AGENTS.md#6-테스트와-검사)).
+  - [`/implement`](../implement/SKILL.md)의 task: task AC와 `pipeline.py verify` 통과가 근거다. 필터 없는 전체 테스트와 변경 범위 검사는 implement의 최종 검사에서 한 번 실행한다.
+  - 위임 실행: 지시서의 AC가 근거다. 필터 없는 검증은 메인 에이전트가 한다([서브에이전트 위임](../../../docs/rules/subagent-delegation.md)).
 - 실패는 실패한 그대로 보고한다. 통과시키려고 테스트를 지우거나 `@Disabled` 처리하지 않는다.

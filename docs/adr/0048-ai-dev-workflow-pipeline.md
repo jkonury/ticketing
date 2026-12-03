@@ -5,7 +5,7 @@
 - 합의일: 2026-11-25
 - 결정 주체: 사용자 합의
 - 대체: 없음
-- 대체됨·일부 변경: 없음
+- 대체됨·일부 변경: [ADR 0062](0062-plan-pipeline-pr-finish.md)가 결정 1, 결정 6의 E2E 실행 위치, 결정 7의 푸시 주체를 변경
 - 관련: [워크플로 로드맵](../workflow/roadmap.md), [서브에이전트 위임 지침](../rules/subagent-delegation.md), [delegate 워크플로](../../.agents/skills/delegate/references/workflow.md)
 
 ## 배경
@@ -79,3 +79,4 @@
 
 - 2026-11-25: 작성·합의
 - 2026-11-26: 링크 정정. herdr 워크플로 문서가 `delegate` 스킬 안으로 옮겨짐
+- 2026-12-03: ADR 0062로 결정 1·6·7 일부 변경
