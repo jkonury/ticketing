@@ -6,7 +6,7 @@ import {
   screen,
   within,
 } from '@testing-library/react';
-import { StrictMode } from 'react';
+import { Activity, StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BookingFlow } from './booking-flow';
 import { Payment } from './payment';
@@ -279,6 +279,55 @@ describe('예매 흐름', () => {
       expect(router.push).toHaveBeenCalledWith('/bookings/4/payment'),
     );
     expect(screen.queryByRole('heading', { name: /^결제$/ })).toBeNull();
+  });
+  it('결제로 떠났다가 돌아오면 이전 선택 없이 대기열부터 다시 시작한다', async () => {
+    // cacheComponents는 떠난 화면을 Activity로 숨겨 상태를 보존한다.
+    const flow = (mode: 'visible' | 'hidden') => (
+      <Activity mode={mode}>
+        <BookingFlow schedule={schedule} seats={seats} />
+      </Activity>
+    );
+    const { rerender } = render(flow('visible'));
+    await screen.findByRole('heading', { name: '좌석 선택' });
+    act(() =>
+      stream.handlers.snapshot(
+        {
+          seats: seats.map((seat) => ({
+            seatId: seat.seatId,
+            status: 'AVAILABLE',
+          })),
+        },
+        null,
+      ),
+    );
+    vi.mocked(fetch).mockReturnValueOnce(new Promise<Response>(() => {}));
+    fireEvent.click(
+      screen.getByRole('button', { name: /A구역 3열 1번.*선택 가능/ }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: '1석 예매하기' }));
+    expect(
+      screen.getByRole('button', { name: '좌석을 확보하고 있어요' }),
+    ).toBeDisabled();
+
+    rerender(flow('hidden'));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(fetch).toHaveBeenCalledWith('/api/queues/1/entries/me', {
+      method: 'DELETE',
+    });
+    vi.mocked(fetch).mockClear();
+    rerender(flow('visible'));
+
+    await screen.findByRole('heading', { name: '좌석 선택' });
+    expect(fetch).toHaveBeenCalledWith(
+      '/api/queues/1/entries',
+      expect.objectContaining({ method: 'POST' }),
+    );
+    expect(
+      screen.queryByRole('button', { name: '좌석을 확보하고 있어요' }),
+    ).toBeNull();
+    expect(screen.getByText('선택한 좌석이 없어요.')).toBeVisible();
   });
   it('선점 응답에 포함된 좌석 이름을 알리고 남은 좌석은 새 멱등 키로 제출한다', async () => {
     await openSeats();

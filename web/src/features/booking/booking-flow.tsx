@@ -45,6 +45,9 @@ export function BookingFlow({
         pendingLeave.current = null;
       }
       return () => {
+        // cacheComponents는 떠난 화면을 Activity로 숨겨 상태를 보존한다. 숨길 때 대기열에서
+        // 나가므로 입장과 좌석 선택 상태도 버려야 돌아왔을 때 대기열부터 다시 시작한다.
+        setAdmission(undefined);
         const timer = setTimeout(() => {
           void call(`/api/queues/${scheduleId}/entries/me`, 'DELETE').catch(
             () => {},
