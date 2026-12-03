@@ -61,7 +61,7 @@ export function SalesGroups({ schedules }: { schedules: Schedules }) {
                 {won(amount)}
                 <span
                   aria-hidden="true"
-                  className="text-fg-muted transition-transform group-open:rotate-180"
+                  className="text-fg-muted transition-transform motion-reduce:transition-none group-open:rotate-180"
                 >
                   ▾
                 </span>
