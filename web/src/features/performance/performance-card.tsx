@@ -29,7 +29,7 @@ export function PerformanceCard({
       href={`/performances/${item.id}`}
       className="group block h-full min-w-0 rounded-card text-fg no-underline hover:no-underline"
     >
-      <div className="relative transition-transform motion-safe:group-hover:-translate-y-1">
+      <div className="relative transition-transform motion-reduce:transition-none motion-safe:group-hover:-translate-y-1">
         <Poster
           id={item.id}
           title={item.title}

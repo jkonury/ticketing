@@ -16,6 +16,14 @@ describe('Button', () => {
     expect(button).toHaveAttribute('aria-busy', 'true');
   });
 
+  it('색 전환은 감소된 모션 설정에서 끈다', () => {
+    render(<Button>확인</Button>);
+    expect(screen.getByRole('button', { name: '확인' })).toHaveClass(
+      'transition-colors',
+      'motion-reduce:transition-none',
+    );
+  });
+
   it('기본 type은 button이라 폼을 실수로 제출하지 않는다', () => {
     render(<Button>취소</Button>);
     expect(screen.getByRole('button', { name: '취소' })).toHaveAttribute(

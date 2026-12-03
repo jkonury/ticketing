@@ -118,7 +118,7 @@ export function FeaturedHero({ slides }: { slides: FeaturedSlide[] }) {
             >
               <span
                 className={cx(
-                  'block w-11 overflow-hidden rounded-[6px] outline-2 outline-offset-2 transition-opacity',
+                  'block w-11 overflow-hidden rounded-[6px] outline-2 outline-offset-2 transition-opacity motion-reduce:transition-none',
                   i === index
                     ? 'opacity-100 outline-white'
                     : 'opacity-50 outline-transparent',

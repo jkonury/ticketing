@@ -6,7 +6,7 @@ export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
 export type ButtonSize = 'md' | 'icon';
 
 const base =
-  'inline-flex min-h-11 items-center justify-center gap-2 rounded-control border font-semibold text-body no-underline transition-colors ' +
+  'inline-flex min-h-11 items-center justify-center gap-2 rounded-control border font-semibold text-body no-underline transition-colors motion-reduce:transition-none ' +
   'cursor-pointer focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-brand ' +
   'disabled:cursor-not-allowed disabled:border-transparent disabled:bg-disabled disabled:text-on-disabled ' +
   'hover:no-underline';
