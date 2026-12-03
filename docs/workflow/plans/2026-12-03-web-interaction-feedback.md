@@ -37,7 +37,7 @@ approved_at: 2026-12-03T14:32:04+09:00
 
 ### T1. 모션 결정 기록과 공통 키프레임
 
-- [ ] 완료
+- [x] 완료
 - Blocked by: 없음
 - 변경 범위와 제약: [ADR 템플릿](../../templates/adr.md)으로 `docs/adr/0063-interaction-feedback-motion.md`를 쓰고 ADR 목록에 추가한다. ADR 0059에 "대체됨·일부 변경" 필드와 변경 이력 한 줄을 추가하고 결정 본문은 고치지 않는다. UI 가이드의 원칙(10행)과 모션 규칙(107행)을 위 결정으로 고친다. `globals.css`에서 `queue-swap`을 `value-swap`으로 바꾸고 `fade-in`(구역·목록 전환), `seat-pick`(선택 칩), `ticket-in`(완료 진입) 키프레임을 추가한다. `queue.tsx`의 클래스를 새 이름으로 바꾸고 대기열 동작은 바꾸지 않는다.
 - 테스트 경계와 선례: 문서 검사, `booking-flow.test.tsx`의 대기열 순번 표시가 그대로 통과한다.

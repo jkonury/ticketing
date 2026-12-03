@@ -5,7 +5,7 @@
 - 합의일: 2026-11-30
 - 결정 주체: 사용자 합의
 - 대체: [ADR 0057](0057-editorial-ui.md)의 모션 허용 범위, [ADR 0049](0049-ui-redesign-direction.md)의 결정 4(좌석 상태 색) 중 선택 가능·선점 표현
-- 대체됨·일부 변경: [ADR 0061](0061-poster-led-redesign.md)(결정 3의 팔레트 색 값, 결정 4의 미니맵 제외)
+- 대체됨·일부 변경: [ADR 0061](0061-poster-led-redesign.md)(결정 3의 팔레트 색 값, 결정 4의 미니맵 제외), [ADR 0063](0063-interaction-feedback-motion.md)(결정 1의 모션 허용 범위)
 - 관련: [실행 계획](../workflow/plans/2026-11-30-web-ui-ux-overhaul.md), [UI 가이드](../ui-guide.md), [UI 로드맵](../ui/roadmap.md)
 
 ## 배경
@@ -58,3 +58,4 @@
 
 - 2026-11-30: 작성·합의
 - 2026-12-02: ADR 0061로 결정 3의 팔레트 색 값과 결정 4의 미니맵 제외를 일부 변경
+- 2026-12-03: ADR 0063으로 결정 1의 모션 허용 범위를 일부 변경
