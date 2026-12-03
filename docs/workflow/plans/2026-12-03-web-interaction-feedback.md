@@ -1,5 +1,5 @@
 ---
-status: approved
+status: done
 approved_at: 2026-12-03T14:32:04+09:00
 ---
 
