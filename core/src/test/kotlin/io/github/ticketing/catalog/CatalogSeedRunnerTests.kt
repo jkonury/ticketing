@@ -7,12 +7,13 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.boot.DefaultApplicationArguments
 import org.springframework.test.context.ActiveProfiles
+import java.time.Instant
 
 @ActiveProfiles("seed")
 class CatalogSeedRunnerTests(private val runner: CatalogSeedRunner, private val queries: CatalogQueryRepository) :
     IntegrationTestSupport() {
 
-    private fun seededTitles() = queries.findPerformances(null, 100).items.filter { it.title.startsWith("시드 ") }
+    private fun seededTitles() = queries.findPerformances(null, 100, Instant.EPOCH).items.filter { it.title.startsWith("시드 ") }
 
     @Test
     fun `시드를 실행하면 공연 3편이 생기고 다시 실행해도 늘지 않는다`() {

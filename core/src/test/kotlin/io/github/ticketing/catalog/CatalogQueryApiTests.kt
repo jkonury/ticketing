@@ -1,6 +1,7 @@
 package io.github.ticketing.catalog
 
 import io.github.ticketing.IntegrationTestSupport
+import io.github.ticketing.MutableClock
 import io.github.ticketing.catalog.config.CatalogCaches
 import io.github.ticketing.catalog.domain.PerformanceGenre
 import io.github.ticketing.catalog.domain.SeatGrade
@@ -24,6 +25,7 @@ class CatalogQueryApiTests(
     private val mockMvcTester: MockMvcTester,
     private val registration: CatalogRegistrationService,
     private val cacheManager: CacheManager,
+    private val clock: MutableClock,
 ) : IntegrationTestSupport() {
 
     private val json = JsonMapper.builder().build()
@@ -98,6 +100,25 @@ class CatalogQueryApiTests(
     }
 
     @Test
+    fun `공연 목록은 시작 시각이 지난 회차만 있는 공연을 빼고 다음 회차를 첫 시작 시각으로 보인다`() {
+        val venueId = venue()
+        val ended = performance(venueId, "끝난 공연")
+        val running = performance(venueId, "진행 중 공연")
+        val startingNow = performance(venueId, "지금 시작한 공연")
+        val unscheduled = performance(venueId, "회차 미정 공연")
+        schedule(ended, "2027-01-10T10:00:00Z")
+        schedule(running, "2027-01-10T10:00:00Z")
+        schedule(running, "2027-02-01T10:00:00Z")
+        schedule(startingNow, "2027-01-15T00:00:00Z")
+        clock.now = Instant.parse("2027-01-15T00:00:00Z")
+
+        val items = body("/api/v1/performances?size=100")["items"].values().associateBy { it["id"].asLong() }
+
+        assertThat(items).doesNotContainKeys(ended, startingNow).containsKeys(running, unscheduled)
+        assertThat(Instant.parse(items.getValue(running)["firstStartsAt"].asString())).isEqualTo(Instant.parse("2027-02-01T10:00:00Z"))
+    }
+
+    @Test
     fun `장르 필터는 커서 페이징 전에 적용된다`() {
         val venueId = venue()
         val older = performance(venueId, genre = PerformanceGenre.CONCERT)
@@ -141,6 +162,20 @@ class CatalogQueryApiTests(
             .assertThat()
             .hasStatus(HttpStatus.NOT_FOUND)
             .bodyJson().extractingPath("$.code").isEqualTo("PERFORMANCE_NOT_FOUND")
+    }
+
+    @Test
+    fun `공연 상세는 시작 시각이 지난 회차를 빼고 캐시된 상세에도 현재 시각을 적용한다`() {
+        val performanceId = performance(venue())
+        val past = schedule(performanceId, "2027-01-10T10:00:00Z")
+        val upcoming = schedule(performanceId, "2027-02-01T10:00:00Z")
+        clock.now = Instant.parse("2027-01-01T00:00:00Z")
+        val path = "/api/v1/performances/$performanceId"
+        assertThat(body(path)["schedules"].values().map { it["id"].asLong() }).containsExactly(past, upcoming)
+
+        clock.now = Instant.parse("2027-01-15T00:00:00Z")
+
+        assertThat(body(path)["schedules"].values().map { it["id"].asLong() }).containsExactly(upcoming)
     }
 
     @Test

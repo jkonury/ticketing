@@ -11,22 +11,26 @@ import io.github.ticketing.catalog.query.SeatLayout
 import org.springframework.cache.annotation.Cacheable
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.time.Clock
 
 @Service
-class CatalogQueryService(private val queries: CatalogQueryRepository, private val cached: CachedCatalogViews) {
+class CatalogQueryService(private val queries: CatalogQueryRepository, private val cached: CachedCatalogViews, private val clock: Clock) {
 
     @Transactional(readOnly = true)
     fun schedule(id: Long): ScheduleDetail = queries.findSchedule(id) ?: throw ScheduleNotFoundException()
 
     @Transactional(readOnly = true)
     fun performances(cursor: Long?, size: Int, genre: PerformanceGenre? = null): PerformancePage =
-        queries.findPerformances(cursor, size.coerceIn(1, MAX_PAGE_SIZE), genre)
+        queries.findPerformances(cursor, size.coerceIn(1, MAX_PAGE_SIZE), clock.instant(), genre)
 
     // 중지 직전에 캐시를 읽거나 채운 요청이 있어도 중지 후 공개 응답에 노출되지 않게 한다
     @Transactional(readOnly = true)
     fun performance(id: Long): PerformanceDetail {
         if (!queries.isPublicPerformance(id)) throw PerformanceNotFoundException()
-        return cached.performance(id)
+        // 캐시된 상세에는 모든 회차가 있으므로 판매가 끝난 회차는 조회할 때 거른다
+        val now = clock.instant()
+        val detail = cached.performance(id)
+        return detail.copy(schedules = detail.schedules.filter { now.isBefore(it.startsAt) })
     }
 
     @Transactional(readOnly = true)

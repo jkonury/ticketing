@@ -12,6 +12,8 @@ import ticketing.jooq.catalog.tables.references.SCHEDULE
 import ticketing.jooq.catalog.tables.references.VENUE
 import ticketing.jooq.catalog.tables.references.VENUE_SEAT
 import java.math.BigDecimal
+import java.time.Instant
+import java.time.ZoneOffset
 
 @Repository
 class CatalogQueryRepository(private val dsl: DSLContext) {
@@ -39,11 +41,16 @@ class CatalogQueryRepository(private val dsl: DSLContext) {
             )
         }
 
-    /** ID 내림차순 커서 페이지. 다음 페이지 존재 여부를 알기 위해 1건 더 읽는다. */
-    fun findPerformances(cursor: Long?, size: Int, genre: PerformanceGenre? = null): PerformancePage {
-        val firstStartsAt = DSL.field(
-            DSL.select(DSL.min(SCHEDULE.STARTS_AT)).from(SCHEDULE).where(SCHEDULE.PERFORMANCE_ID.eq(PERFORMANCE.ID)),
-        )
+    /**
+     * ID 내림차순 커서 페이지. 다음 페이지 존재 여부를 알기 위해 1건 더 읽는다.
+     * 회차가 모두 시작된 공연은 빼고, 회차가 아직 없는 공연은 남긴다. 첫 시작 시각은 [now] 이후 회차 기준이다.
+     */
+    fun findPerformances(cursor: Long?, size: Int, now: Instant, genre: PerformanceGenre? = null): PerformancePage {
+        val ownSchedule = SCHEDULE.PERFORMANCE_ID.eq(PERFORMANCE.ID)
+        val upcoming = ownSchedule.and(SCHEDULE.STARTS_AT.gt(now.atOffset(ZoneOffset.UTC)))
+        val firstStartsAt = DSL.field(DSL.select(DSL.min(SCHEDULE.STARTS_AT)).from(SCHEDULE).where(upcoming))
+        val notEnded = DSL.notExists(DSL.selectOne().from(SCHEDULE).where(ownSchedule))
+            .or(DSL.exists(DSL.selectOne().from(SCHEDULE).where(upcoming)))
 
         val minimumPrice = DSL.field(
             DSL.select(DSL.min(PERFORMANCE_PRICE.PRICE)).from(PERFORMANCE_PRICE)
@@ -62,6 +69,7 @@ class CatalogQueryRepository(private val dsl: DSLContext) {
             .from(PERFORMANCE)
             .join(VENUE).on(VENUE.ID.eq(PERFORMANCE.VENUE_ID))
             .where(activePerformance)
+            .and(notEnded)
             .and(if (cursor != null) PERFORMANCE.ID.lt(cursor) else DSL.noCondition())
             .and(if (genre != null) PERFORMANCE.GENRE.eq(genre.name) else DSL.noCondition())
             .orderBy(PERFORMANCE.ID.desc())
