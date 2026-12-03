@@ -23,23 +23,25 @@ export function BookingDone({
       <div className="grid justify-items-center gap-2 text-center">
         <CircleCheck
           aria-hidden="true"
-          className="size-12 text-success-strong"
+          className="size-12 text-success-strong motion-safe:animate-ticket-in"
         />
-        <h1
-          id="booking-done-title"
-          tabIndex={-1}
-          ref={(heading) => heading?.focus()}
-          className="text-title font-extrabold tracking-tight sm:text-display"
-        >
-          예매 완료
-        </h1>
-        <p className="text-fg-muted">
-          예매가 끝났어요. 예매 내역은 내 예매에서 확인할 수 있어요.
-        </p>
+        <div className="grid justify-items-center gap-2 motion-safe:animate-ticket-in motion-safe:[animation-delay:80ms]">
+          <h1
+            id="booking-done-title"
+            tabIndex={-1}
+            ref={(heading) => heading?.focus()}
+            className="text-title font-extrabold tracking-tight sm:text-display"
+          >
+            예매 완료
+          </h1>
+          <p className="text-fg-muted">
+            예매가 끝났어요. 예매 내역은 내 예매에서 확인할 수 있어요.
+          </p>
+        </div>
       </div>
       <article
         aria-label="예매 티켓"
-        className="grid overflow-hidden rounded-card border border-line bg-surface md:grid-cols-[minmax(0,1fr)_15rem]"
+        className="grid overflow-hidden rounded-card border border-line bg-surface motion-safe:animate-ticket-in motion-safe:[animation-delay:120ms] md:grid-cols-[minmax(0,1fr)_15rem]"
       >
         <div className="grid grid-cols-[5rem_minmax(0,1fr)] items-center gap-4 bg-ink p-5 text-white sm:grid-cols-[7rem_minmax(0,1fr)] sm:gap-6 sm:p-6">
           <Poster
@@ -87,7 +89,7 @@ export function BookingDone({
           </div>
         </dl>
       </article>
-      <div className="flex flex-wrap justify-center gap-2">
+      <div className="flex flex-wrap justify-center gap-2 motion-safe:animate-ticket-in motion-safe:[animation-delay:200ms]">
         <Link href="/my" className={buttonClassName()}>
           내 예매 보기
         </Link>
