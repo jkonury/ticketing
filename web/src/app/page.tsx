@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import Image from 'next/image';
+import { connection } from 'next/server';
 import { ArrowDown, ArrowRight } from 'lucide-react';
 import { getPerformances } from '@/server/api/catalog';
 import { FeaturedHero } from '@/features/performance/featured-hero';
@@ -33,6 +34,8 @@ export default async function Home({
     Number.isSafeInteger(parsed) && parsed > 0 ? parsed : undefined;
   const page = await getPerformances(pageCursor, undefined, genre);
   const isFrontPage = !genre && !pageCursor;
+  // D-day 표시가 요청 시각을 따르도록 현재 시각은 요청 시점에 읽는다
+  await connection();
   const now = new Date();
   const featured = isFrontPage ? pickFeatured(page.items) : [];
   const featuredIds = new Set(featured.map((item) => item.id));

@@ -10,6 +10,8 @@ import { getPerformances } from '@/server/api/catalog';
 import Home from './page';
 
 vi.mock('@/server/api/catalog', () => ({ getPerformances: vi.fn() }));
+// 요청 밖에서 렌더하므로 요청 시점 표시만 대신한다.
+vi.mock('next/server', () => ({ connection: async () => {} }));
 
 afterEach(cleanup);
 

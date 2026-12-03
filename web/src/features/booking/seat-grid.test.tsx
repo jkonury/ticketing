@@ -148,6 +148,30 @@ describe('좌석 그리드', () => {
     expect(seat(/2열 1번/)).toHaveClass('bg-seat-grade-1');
   });
 
+  it('마우스로 좌석 배치를 끌면 좌우로 옮기고 좌석은 선택하지 않는다', () => {
+    const onToggle = setup();
+    const viewport = document.querySelector<HTMLElement>(
+      '[data-seat-viewport]',
+    )!;
+    viewport.scrollLeft = 100;
+    const target = seat(/^A구역 1열 1번,/);
+    const pointer = { pointerId: 1, pointerType: 'mouse', button: 0 };
+
+    fireEvent.pointerDown(target, { ...pointer, clientX: 200 });
+    fireEvent.pointerMove(target, { ...pointer, clientX: 160 });
+    expect(viewport.scrollLeft).toBe(140);
+    fireEvent.pointerUp(target, { ...pointer, clientX: 160 });
+    fireEvent.click(target);
+    expect(onToggle).not.toHaveBeenCalled();
+
+    // 움직임이 기준보다 작으면 클릭으로 보고 좌석을 고른다.
+    fireEvent.pointerDown(target, { ...pointer, clientX: 200 });
+    fireEvent.pointerMove(target, { ...pointer, clientX: 198 });
+    fireEvent.pointerUp(target, { ...pointer, clientX: 198 });
+    fireEvent.click(target);
+    expect(onToggle).toHaveBeenCalledTimes(1);
+    expect(viewport.scrollLeft).toBe(140);
+  });
   it('탭 정지는 하나이고 방향키로 행과 열을 이동한다', () => {
     setup();
     const stops = screen

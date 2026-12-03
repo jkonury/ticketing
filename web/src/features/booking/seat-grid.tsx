@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { cx } from '@/lib/cx';
 import { seatGradeColors } from '@/lib/seat-grade';
 import { seatName, type Seat, type SeatStatus } from './booking-shared';
+import { useDragScroll } from './use-drag-scroll';
 
 export const won = (value: number) => `${value.toLocaleString('ko-KR')}원`;
 const rowOrder = new Intl.Collator('ko-KR', { numeric: true });
@@ -380,6 +381,7 @@ function SeatSection({
   const { section, rows } = layout;
   const [tip, setTip] = useState<Seat | null>(null);
   const [scroll, setScroll] = useState<'none' | 'more' | 'end'>('none');
+  const dragScroll = useDragScroll();
   const measureScroll = useCallback((element: HTMLDivElement) => {
     const maxScroll = element.scrollWidth - element.clientWidth;
     if (maxScroll <= 1) setScroll('none');
@@ -406,7 +408,12 @@ function SeatSection({
       <div className="sticky top-[57px] z-20 -mx-3 rounded-t-control border-b border-line bg-surface px-3 py-2 md:top-[65px]">
         <p className="text-body font-semibold text-fg">{section}구역</p>
         {scroll !== 'none' && (
-          <p className="text-caption text-fg-muted">좌우로 밀어 보세요.</p>
+          <p className="text-caption text-fg-muted">
+            <span className="pointer-fine:hidden">좌우로 밀어 보세요.</span>
+            <span className="hidden pointer-fine:inline">
+              좌석 배치를 끌어 좌우로 옮겨 보세요.
+            </span>
+          </p>
         )}
         <p role="status" className="min-h-5 text-caption font-semibold text-fg">
           {tip && seatTip(tip)}
@@ -417,8 +424,13 @@ function SeatSection({
           ref={observeScroll}
           data-seat-viewport
           data-more-seats={scroll === 'more'}
-          className="overflow-x-auto scroll-pr-6 scroll-pl-12 p-1.5"
+          className={cx(
+            'overflow-x-auto scroll-pr-6 scroll-pl-12 p-1.5',
+            scroll !== 'none' &&
+              'pointer-fine:cursor-grab pointer-fine:data-dragging:cursor-grabbing pointer-fine:data-dragging:select-none',
+          )}
           onScroll={(event) => measureScroll(event.currentTarget)}
+          {...dragScroll}
         >
           <SeatRows rows={rows} onTip={setTip} {...props} />
         </div>
