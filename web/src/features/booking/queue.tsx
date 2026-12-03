@@ -214,7 +214,7 @@ export function Queue({
               <span
                 key={position}
                 data-testid="queue-position"
-                className="text-display font-bold text-brand tabular-nums motion-safe:animate-queue-swap"
+                className="text-display font-bold text-brand tabular-nums motion-safe:animate-value-swap"
               >
                 {position}
               </span>

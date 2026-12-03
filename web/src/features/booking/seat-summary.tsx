@@ -132,7 +132,12 @@ export function SeatSummary({
       </div>
       <div className="hidden border-t border-line pt-3 lg:block">
         <p className="text-heading font-bold text-fg tabular-nums">
-          {countText}
+          <span
+            key={countText}
+            className="inline-block motion-safe:animate-value-swap"
+          >
+            {countText}
+          </span>
         </p>
         <p className="text-caption text-fg-muted">{SEAT_LIMIT_MESSAGE}</p>
       </div>
@@ -174,7 +179,12 @@ export function SeatSummary({
               aria-label={`선택한 좌석 보기 ${countText}`}
               className="bg-brand-soft/50 px-2 text-caption tabular-nums"
             >
-              {countText}
+              <span
+                key={countText}
+                className="inline-block motion-safe:animate-value-swap"
+              >
+                {countText}
+              </span>
               <ChevronUp aria-hidden="true" size={16} />
             </Button>
           </SheetTrigger>
@@ -208,9 +218,18 @@ export function SeatSummary({
         aria-live="polite"
         className="flex flex-wrap items-baseline justify-end gap-x-2 text-fg lg:justify-between lg:border-t lg:border-line lg:pt-3"
       >
-        <span className="sr-only">{count}석 선택, </span>
-        <span className="text-caption font-semibold">합계</span>
-        <span className="text-body font-bold tabular-nums wrap-anywhere lg:text-heading">
+        <span className="sr-only">
+          {count}석 선택, 합계 {total}
+        </span>
+        <span aria-hidden="true" className="text-caption font-semibold">
+          합계
+        </span>
+        {/* 값이 바뀌면 다시 마운트해 전환을 재생한다. 알림은 위의 sr-only 문구가 맡는다. */}
+        <span
+          key={total}
+          aria-hidden="true"
+          className="text-body font-bold tabular-nums wrap-anywhere motion-safe:animate-value-swap lg:text-heading"
+        >
           {total}
         </span>
       </p>

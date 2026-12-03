@@ -73,7 +73,7 @@ export function BookingPanel({
                 )
               }
               className={cx(
-                'min-h-14 min-w-16 cursor-pointer rounded-card border px-3 py-1.5 text-center text-caption font-semibold tabular-nums focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-brand',
+                'min-h-14 min-w-16 cursor-pointer rounded-card border px-3 py-1.5 text-center text-caption font-semibold tabular-nums transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-brand',
                 on
                   ? 'border-brand bg-brand text-on-brand'
                   : 'border-line bg-surface text-fg-muted hover:border-brand-line',
@@ -88,8 +88,9 @@ export function BookingPanel({
       </div>
 
       <ul
+        key={selectedDay}
         aria-label="회차 선택"
-        className="m-0 grid list-none gap-2 px-5 pt-3 pb-1 sm:px-6"
+        className="m-0 grid list-none gap-2 px-5 pt-3 pb-1 motion-safe:animate-fade-in sm:px-6"
       >
         {slots.map((slot) => {
           const on = slot.id === selected.id;
@@ -104,7 +105,7 @@ export function BookingPanel({
                 aria-pressed={on}
                 onClick={() => setSelectedId(slot.id)}
                 className={cx(
-                  'w-full cursor-pointer rounded-card border-[1.5px] px-4 py-3 text-left focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-brand',
+                  'w-full cursor-pointer rounded-card border-[1.5px] px-4 py-3 text-left transition-colors duration-200 motion-reduce:transition-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-brand',
                   on
                     ? 'border-brand bg-brand-soft/60'
                     : 'border-line bg-surface hover:border-brand-line',
@@ -131,7 +132,7 @@ export function BookingPanel({
                     className="mt-2 block h-1.5 overflow-hidden rounded-pill bg-line"
                   >
                     <span
-                      className="block h-full rounded-pill bg-brand"
+                      className="block h-full rounded-pill bg-brand transition-[width] duration-300 motion-reduce:transition-none"
                       style={{ width: `${percent}%` }}
                     />
                   </span>
@@ -172,7 +173,12 @@ export function BookingPanel({
             fullWidth
             className="min-h-12 text-body font-bold break-keep"
           >
-            {day} {time} 매진
+            <span
+              key={selected.id}
+              className="inline-block motion-safe:animate-value-swap"
+            >
+              {day} {time} 매진
+            </span>
           </Button>
         ) : (
           <Link
@@ -182,7 +188,12 @@ export function BookingPanel({
               'min-h-12 text-body font-bold break-keep',
             )}
           >
-            {day} {time} 예매하기
+            <span
+              key={selected.id}
+              className="inline-block motion-safe:animate-value-swap"
+            >
+              {day} {time} 예매하기
+            </span>
           </Link>
         )}
         <p className="text-center text-caption text-fg-muted">

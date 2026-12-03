@@ -4,6 +4,7 @@ import type { ComponentProps } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { PerformanceDetail } from './performance-detail';
 import type { PerformanceDetailView } from '@/server/aggregate/performance-detail';
+import { motionViolations } from '@/lib/motion-classes';
 vi.mock('next/link', () => ({
   default: (props: ComponentProps<'a'>) => <a {...props} />,
 }));
@@ -167,4 +168,65 @@ it('등급별 구역과 공연장 구역 수·좌석 수를 보여 주고 조회
   );
   expect(screen.getByText('좌석 배치 조회 실패')).toBeVisible();
   expect(screen.getAllByText('구역 정보 조회 실패')).toHaveLength(2);
+});
+
+it('회차를 고르면 예매 버튼 문구가, 날짜를 고르면 회차 목록이 전환되고 모션은 motion-safe로만 붙는다', async () => {
+  const user = userEvent.setup();
+  render(
+    <PerformanceDetail
+      view={{ ...view, schedules, availability: availability([5, 5, 5]) }}
+    />,
+  );
+  const list = () => screen.getByRole('list', { name: '회차 선택' });
+  const label = () =>
+    screen.getByRole('link', { name: /예매하기$/ }).firstElementChild!;
+  expect(label()).toHaveClass('motion-safe:animate-value-swap');
+  expect(list()).toHaveClass('motion-safe:animate-fade-in');
+  for (const button of within(list()).getAllByRole('button')) {
+    expect(button).toHaveClass(
+      'transition-colors',
+      'motion-reduce:transition-none',
+    );
+  }
+  const date = within(screen.getByRole('group', { name: '날짜 선택' }));
+  for (const button of date.getAllByRole('button')) {
+    expect(button).toHaveClass(
+      'transition-colors',
+      'motion-reduce:transition-none',
+    );
+  }
+
+  // 같은 날짜 안에서 회차만 바꾸면 문구만 다시 그리고 회차 목록은 그대로다.
+  const firstList = list();
+  const firstLabel = label();
+  await user.click(within(list()).getAllByRole('button')[1]);
+  expect(label()).not.toBe(firstLabel);
+  expect(list()).toBe(firstList);
+
+  // 날짜를 바꾸면 회차 목록을 다시 그린다.
+  await user.click(date.getAllByRole('button')[1]);
+  expect(list()).not.toBe(firstList);
+  expect(list()).toHaveClass('motion-safe:animate-fade-in');
+  expect(motionViolations(document.body)).toEqual([]);
+});
+
+it('매진 문구에도 전환을 붙이고 잔여 좌석 막대는 폭 전환을 쓴다', () => {
+  render(
+    <PerformanceDetail view={{ ...view, availability: availability([4]) }} />,
+  );
+  const bar = document.querySelector<HTMLElement>('[style*="width"]')!;
+  expect(bar).toHaveClass(
+    'transition-[width]',
+    'motion-reduce:transition-none',
+  );
+  cleanup();
+  render(
+    <PerformanceDetail view={{ ...view, availability: availability([0]) }} />,
+  );
+  const soldOutLabel = screen
+    .getAllByRole('button')
+    .find((button) => (button as HTMLButtonElement).disabled)!;
+  expect(soldOutLabel.firstElementChild).toHaveClass(
+    'motion-safe:animate-value-swap',
+  );
 });

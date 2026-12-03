@@ -178,6 +178,43 @@ describe('예매 흐름', () => {
       screen.getByRole('button', { name: /A구역 3열 2번.*내 선택/ }),
     ).toHaveAttribute('aria-pressed', 'true');
   });
+  it('좌석을 고르고 풀 때 합계 알림 문구가 선택마다 한 번만 바뀐다', async () => {
+    await openSeats();
+    const live = document.querySelector<HTMLElement>('[aria-live="polite"]')!;
+    const spoken = () =>
+      Array.from(live.children)
+        .filter((node) => node.getAttribute('aria-hidden') !== 'true')
+        .map((node) => node.textContent)
+        .join('');
+    const changes: string[] = [];
+    const observer = new MutationObserver(() => changes.push(spoken()));
+    observer.observe(live, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+    });
+    expect(spoken()).toBe('0석 선택, 합계 0원');
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /A구역 3열 1번.*선택 가능/ }),
+    );
+    await act(async () => {});
+    expect(spoken()).toBe('1석 선택, 합계 10,000원');
+    fireEvent.click(
+      screen.getByRole('button', { name: /A구역 3열 1번.*내 선택/ }),
+    );
+    await act(async () => {});
+    observer.disconnect();
+
+    expect(spoken()).toBe('0석 선택, 합계 0원');
+    expect(changes.filter((text, i) => text !== changes[i - 1])).toEqual([
+      '1석 선택, 합계 10,000원',
+      '0석 선택, 합계 0원',
+    ]);
+    expect(
+      screen.getByText('0원', { selector: '[aria-hidden]' }),
+    ).toBeInTheDocument();
+  });
   it('구역을 바꿔도 선택한 좌석과 합계를 유지한다', async () => {
     await openSeats([
       ...seats,
