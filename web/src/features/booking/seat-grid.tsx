@@ -58,7 +58,7 @@ function Mark({ kind }: { kind: 'check' | 'x' }) {
 }
 
 const chipBase =
-  'relative m-0 flex items-center justify-center rounded-control border p-0 text-caption cursor-pointer';
+  'relative m-0 flex items-center justify-center rounded-control border p-0 text-caption cursor-pointer transition-colors duration-150 motion-reduce:transition-none';
 
 function chipClass(
   status: SeatStatus | undefined,
@@ -401,7 +401,7 @@ function SeatSection({
     <div
       role="group"
       aria-label={`${section}구역`}
-      className="min-w-0 rounded-control border border-line px-3 pb-3"
+      className="min-w-0 rounded-control border border-line px-3 pb-3 motion-safe:animate-fade-in"
     >
       <div className="sticky top-[57px] z-20 -mx-3 rounded-t-control border-b border-line bg-surface px-3 py-2 md:top-[65px]">
         <p className="text-body font-semibold text-fg">{section}구역</p>
@@ -539,6 +539,7 @@ const SeatChip = memo(function SeatChip({
         chipBase,
         'aspect-square min-w-0 scroll-mt-44 scroll-mb-[calc(var(--seat-summary-height,8rem)+1rem)] focus-visible:z-1 lg:scroll-mb-4',
         chipClass(status, selected, flashing, gradeColor),
+        selected && 'motion-safe:animate-seat-pick',
       )}
       onFocus={(event) => {
         focusSeat(event.currentTarget);

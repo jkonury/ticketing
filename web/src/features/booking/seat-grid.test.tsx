@@ -6,10 +6,12 @@ import {
   screen,
   within,
 } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SeatGrid, seatLabel } from './seat-grid';
 import { SeatSummary } from './seat-summary';
 import type { Seat, SeatStatus } from './booking-shared';
+import { motionViolations } from '@/lib/motion-classes';
 
 const seats: Seat[] = [
   ...[1, 2, 3].map((number) => ({
@@ -261,5 +263,89 @@ describe('좌석 그리드', () => {
     expect(onToggle).not.toHaveBeenCalled();
     fireEvent.click(seat(/1열 1번/));
     expect(onToggle).toHaveBeenCalledWith(seats[0]);
+  });
+
+  it('선택한 칩과 구역 전환에만 모션을 붙이고 감소된 모션에서는 끈다', () => {
+    const layout = [...seats, { ...seats[0], seatId: 30, section: 'E' }];
+    setup([11], vi.fn(), layout);
+    expect(seat(/2열 1번.*내 선택/)).toHaveClass(
+      'motion-safe:animate-seat-pick',
+    );
+    expect(seat(/1열 1번.*선택 가능/)).not.toHaveClass(
+      'motion-safe:animate-seat-pick',
+    );
+    expect(screen.getByRole('group', { name: 'A구역' })).toHaveClass(
+      'motion-safe:animate-fade-in',
+    );
+    expect(seat(/1열 1번.*선택 가능/)).toHaveClass(
+      'transition-colors',
+      'motion-reduce:transition-none',
+    );
+    expect(motionViolations(document.body)).toEqual([]);
+    fireEvent.click(screen.getByRole('tab', { name: /^E구역/ }));
+    expect(screen.getByRole('group', { name: 'E구역' })).toHaveClass(
+      'motion-safe:animate-fade-in',
+    );
+    expect(motionViolations(document.body)).toEqual([]);
+  });
+
+  it('선택과 해제 뒤에도 접근성 이름과 눌림 상태가 바뀐다', () => {
+    function Harness() {
+      const [selected, setSelected] = useState<number[]>([]);
+      return (
+        <SeatGrid
+          seats={seats}
+          statuses={statuses}
+          selected={selected}
+          flashing={new Set()}
+          interactive
+          onToggle={(item) =>
+            setSelected((current) =>
+              current.includes(item.seatId)
+                ? current.filter((id) => id !== item.seatId)
+                : [...current, item.seatId],
+            )
+          }
+        />
+      );
+    }
+    render(<Harness />);
+    fireEvent.click(seat(/1열 1번/));
+    expect(seat(/1열 1번.*내 선택/)).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(seat(/1열 1번/));
+    expect(seat(/1열 1번.*선택 가능/)).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('합계는 보조기술에 한 번만 알리고 시각 값만 숫자 전환으로 다시 그린다', () => {
+    const props = {
+      schedule: {
+        id: 1,
+        performanceTitle: '공연',
+        startsAt: '2027-01-01T10:00:00Z',
+      },
+      colors: new Map([[seats[0].grade, 'bg-seat-grade-1']]),
+      ready: true,
+      pending: false,
+      notice: '',
+      onRemove: vi.fn(),
+      onSubmit: vi.fn(),
+    };
+    const view = render(<SeatSummary {...props} seats={[seats[0]]} />);
+    const live = () =>
+      document.querySelector<HTMLElement>('[aria-live="polite"]')!;
+    const announced = () => {
+      const copy = live().cloneNode(true) as HTMLElement;
+      copy.querySelectorAll('[aria-hidden="true"]').forEach((n) => n.remove());
+      return copy.textContent;
+    };
+    expect(announced()).toBe('1석 선택, 합계 150,000원');
+    const before = screen.getByText('150,000원', { selector: '[aria-hidden]' });
+    expect(before).toHaveClass('motion-safe:animate-value-swap');
+
+    view.rerender(<SeatSummary {...props} seats={[seats[0], seats[3]]} />);
+    expect(announced()).toBe('2석 선택, 합계 250,000원');
+    const after = screen.getByText('250,000원', { selector: '[aria-hidden]' });
+    expect(after).not.toBe(before);
+    expect(motionViolations(view.container)).toEqual([]);
   });
 });

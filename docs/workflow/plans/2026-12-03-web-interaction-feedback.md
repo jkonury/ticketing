@@ -48,7 +48,7 @@ approved_at: 2026-12-03T14:32:04+09:00
 
 ### T2. 좌석 선택의 선택·합계·구역 전환 피드백
 
-- [ ] 완료
+- [x] 완료
 - Blocked by: T1
 - 변경 범위와 제약: `seat-grid.tsx`의 칩에 색·테두리 전환을 두고, 내 선택 칩에 `seat-pick`을 재생한다. 선점·판매로 바뀌는 칩은 색 전환을 쓰고 기존 선점 깜빡임은 유지한다. 구역을 바꾸면 그리드에 `fade-in`을 재생한다. `seat-summary.tsx`의 좌석 수·합계(데스크톱 패널, 모바일 하단 바)를 `value-swap`으로 바꾼다. roving tabindex, 방향키 이동, 구역 전환 시 선택 보존, 4석 제한, 스냅샷 전 잠금, 칩 크기, `aria-live` 문구와 알림 횟수를 보존한다.
 - 테스트 경계와 선례: `seat-grid.test.tsx`(선택·해제 후 접근성 이름과 `aria-pressed`, 구역 전환 후 선택 보존, 모션 클래스가 `motion-safe:`로만 붙는지), `booking-flow.test.tsx`(합계 표시와 `aria-live` 영역의 문구가 한 번만 바뀌는지).
