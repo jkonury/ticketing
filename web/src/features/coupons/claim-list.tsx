@@ -40,7 +40,7 @@ export function ClaimList({ coupons }: { coupons: ClaimableCoupon[] }) {
     }
   }
   if (coupons.length === 0)
-    return <EmptyState title="받을 수 있는 쿠폰이 없습니다." />;
+    return <EmptyState title="받을 수 있는 쿠폰이 없어요." />;
   return (
     <>
       {message && (

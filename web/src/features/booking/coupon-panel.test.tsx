@@ -140,7 +140,7 @@ describe('결제 화면 쿠폰', () => {
     await apply();
     expect(
       await screen.findByText(
-        /최소 주문 금액에 못 미칩니다/,
+        /최소 주문 금액에 못 미쳐요/,
         {},
         { timeout: 4000 },
       ),

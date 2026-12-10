@@ -68,7 +68,7 @@ export function BookingList({ view }: { view: MyPageView }) {
         </div>
       </nav>
       {view.paymentsStatus === 'unavailable' && (
-        <InlineError>결제 상태를 불러오지 못했습니다</InlineError>
+        <InlineError>결제 상태를 불러오지 못했어요</InlineError>
       )}
       {rows.length === 0 ? (
         <EmptyState title="예매 내역이 없어요." />

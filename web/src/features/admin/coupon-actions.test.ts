@@ -77,7 +77,7 @@ describe.each(actions)('쿠폰 %s 액션', (_name, action, api, values) => {
   it('관리자가 아니면 거부한다', async () => {
     vi.mocked(requireAdmin).mockRejectedValue(new ForbiddenError());
     const result = await action(empty, form(values));
-    expect(result.message).toContain('FORBIDDEN');
+    expect(result.message).toMatch(/\(FORBIDDEN\)$/);
     expect(api).not.toHaveBeenCalled();
   });
 });
@@ -101,19 +101,55 @@ describe('쿠폰 액션 오류 매핑', () => {
       definitionId: '1',
     };
     const result = await action(empty, form(values));
-    expect(result.message).toContain(`(${code})`);
+    expect(result.message.endsWith(`(${code})`)).toBe(true);
   });
-  it('알 수 없는 오류는 일반 메시지', async () => {
-    vi.mocked(stopCoupon).mockRejectedValue(new ApiError(500, 'X'));
+  it.each([[new ApiError(500, 'X')], [new Error('boom')]])(
+    '알 수 없는 오류는 (UNKNOWN)으로 끝나는 일반 메시지',
+    async (error) => {
+      vi.mocked(stopCoupon).mockRejectedValue(error);
+      const result = await stopCouponAction(empty, form({ id: '1' }));
+      expect(result.message).toContain('다시 시도');
+      expect(result.message).toMatch(/\(UNKNOWN\)$/);
+    },
+  );
+  it('403 응답은 (FORBIDDEN)으로 끝나는 권한 메시지', async () => {
+    vi.mocked(stopCoupon).mockRejectedValue(new ApiError(403, 'FORBIDDEN'));
     const result = await stopCouponAction(empty, form({ id: '1' }));
-    expect(result.message).toContain('다시 시도');
+    expect(result.message).toMatch(/\(FORBIDDEN\)$/);
   });
+  it.each([
+    ['잘못된 ID', { id: '0', name: 'a' }, updateCouponAction],
+    ['잘못된 ID', { id: 'x' }, stopCouponAction],
+    ['잘못된 ID', { id: '0', memberIds: '1' }, grantCouponsAction],
+    [
+      '잘못된 ID',
+      { issuedCouponId: '0', definitionId: '1' },
+      revokeCouponAction,
+    ],
+  ] as const)(
+    '%s 입력은 (INVALID_REQUEST)로 거부한다',
+    async (_n, values, action) => {
+      const result = await action(empty, form(values));
+      expect(result.message).toMatch(/\(INVALID_REQUEST\)$/);
+    },
+  );
   it('잘못된 회원 ID 입력은 API를 호출하지 않는다', async () => {
     const result = await grantCouponsAction(
       empty,
       form({ id: '1', memberIds: 'a' }),
     );
     expect(result.message).toContain('숫자');
+    expect(result.message).toMatch(/\(INVALID_REQUEST\)$/);
+    expect(grantCoupons).not.toHaveBeenCalled();
+  });
+  it('한 번에 지급할 수 있는 인원을 넘으면 API를 호출하지 않는다', async () => {
+    const ids = Array.from({ length: 101 }, (_, i) => i + 1).join(',');
+    const result = await grantCouponsAction(
+      empty,
+      form({ id: '1', memberIds: ids }),
+    );
+    expect(result.message).toContain('최대 100명');
+    expect(result.message).toMatch(/\(INVALID_REQUEST\)$/);
     expect(grantCoupons).not.toHaveBeenCalled();
   });
   it('지급 결과에 granted·alreadyClaimed를 보여 준다', async () => {

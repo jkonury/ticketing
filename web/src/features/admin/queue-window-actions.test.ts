@@ -57,6 +57,7 @@ describe('대기열 적용 기간 관리 액션', () => {
     async (endsAt) => {
       const result = await changeQueueWindowAction(initial, change({ endsAt }));
       expect(result.message).toContain('시작과 종료');
+      expect(result.message).toMatch(/\(INVALID_REQUEST\)$/);
       expect(putQueueWindow).not.toHaveBeenCalled();
       expect(revalidatePath).not.toHaveBeenCalled();
     },
@@ -93,9 +94,26 @@ describe('대기열 적용 기간 관리 액션', () => {
       new ApiError(404, 'SCHEDULE_NOT_FOUND', '내부 메시지'),
     );
     const result = await changeQueueWindowAction(initial, change());
-    expect(result).toEqual({ message: '회차를 찾을 수 없어요.' });
+    expect(result).toEqual({
+      message: '회차를 찾을 수 없어요. (SCHEDULE_NOT_FOUND)',
+    });
     expect(revalidatePath).not.toHaveBeenCalled();
   });
+
+  it.each([
+    [new ApiError(400, 'INVALID_REQUEST_BODY'), '(INVALID_REQUEST_BODY)'],
+    [new ApiError(403, 'FORBIDDEN'), '(FORBIDDEN)'],
+    [new ApiError(500, 'X'), '(UNKNOWN)'],
+    [new Error('boom'), '(UNKNOWN)'],
+  ])(
+    '그 밖의 실패도 오류 코드로 끝나는 문구로 안내한다',
+    async (error, suffix) => {
+      vi.mocked(putQueueWindow).mockRejectedValue(error);
+      const result = await changeQueueWindowAction(initial, change());
+      expect(result.message.endsWith(suffix)).toBe(true);
+      expect(revalidatePath).not.toHaveBeenCalled();
+    },
+  );
 
   it('다른 출처의 요청은 관리자 권한을 확인하기 전에 거부한다', async () => {
     vi.mocked(headers).mockResolvedValue(
@@ -109,7 +127,7 @@ describe('대기열 적용 기간 관리 액션', () => {
   it('화면을 연 뒤 권한을 잃은 회원은 변경할 수 없다', async () => {
     vi.mocked(requireAdmin).mockRejectedValue(new ForbiddenError());
     const result = await changeQueueWindowAction(initial, change());
-    expect(result.message).toContain('FORBIDDEN');
+    expect(result.message).toMatch(/\(FORBIDDEN\)$/);
     expect(putQueueWindow).not.toHaveBeenCalled();
   });
 });

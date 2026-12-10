@@ -31,9 +31,7 @@ it('결제 상태 조회 실패를 안내한다', () => {
       }}
     />,
   );
-  expect(
-    screen.getByText('결제 상태를 불러오지 못했습니다'),
-  ).toBeInTheDocument();
+  expect(screen.getByText('결제 상태를 불러오지 못했어요')).toBeInTheDocument();
 });
 
 it('서버 시각 기준으로 결제를 재개할 수 있는 카드에만 결제 버튼과 마감 시각을 표시한다', () => {

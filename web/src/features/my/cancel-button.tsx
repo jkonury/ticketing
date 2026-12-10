@@ -74,7 +74,7 @@ export function CancelButton({
       </Dialog>
       {error && (
         <InlineError role="alert" className="mt-2">
-          취소하지 못했습니다. 다시 시도해 주세요.
+          취소하지 못했어요. 다시 시도해 주세요.
         </InlineError>
       )}
     </>

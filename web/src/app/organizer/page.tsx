@@ -47,7 +47,7 @@ export default async function Route({
   if (user.role !== 'ORGANIZER')
     return (
       <Page>
-        <PageHeader title="접근 권한이 없습니다 (403)" />
+        <PageHeader title="접근 권한이 없어요 (403)" />
       </Page>
     );
   const query = await searchParams;
@@ -67,7 +67,7 @@ export default async function Route({
   if (!view)
     return (
       <Page>
-        <PageHeader title="접근 권한이 없습니다 (403)" />
+        <PageHeader title="접근 권한이 없어요 (403)" />
       </Page>
     );
 

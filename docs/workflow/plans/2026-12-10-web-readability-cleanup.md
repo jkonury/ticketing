@@ -41,7 +41,7 @@ approved_at: 2026-12-10T16:39:46+09:00
 
 ### T1. 화면 문구 해요체 통일과 관리자 오류 코드 표기
 
-- [ ] 완료
+- [x] 완료
 - Blocked by: 없음
 - 변경 범위와 제약: `features/booking/error-messages.ts`, `features/my/`(my-coupons, cancel-button, booking-list), `features/coupons/claim-list.tsx`, `features/admin/actions.ts`, `features/admin/coupon-actions.ts`, `features/organizer/actions.ts`, `app/booking/[scheduleId]/{loading,error}.tsx`, `app/admin/layout.tsx`, `app/admin/coupons/[id]/page.tsx`, `app/organizer/page.tsx`, `app/organizer/new/page.tsx`의 "~습니다" 문구를 해요체로 바꾼다. `/admin` Server Action(actions, suspension, cancellation, coupon, queue-window)의 오류 문구는 모두 `(CODE)`로 끝나게 맞춘다. 일반 실패는 `(UNKNOWN)`이다. 주최자 문구에서는 코드를 뺀다. 오류 코드와 분기는 바꾸지 않는다. 문구를 검사하는 테스트(`booking-list.test.tsx:35`, `coupon-panel.test.tsx:143`, admin 액션 테스트)는 새 문구로 고친다.
 - 테스트 경계와 선례: 화면 문구는 기존 컴포넌트 테스트로 확인한다. 관리자 Server Action은 `suspension-actions.test.ts`처럼 액션 함수를 호출하고 반환 `message`를 검사한다. 각 액션 테스트에 오류 문구가 `/\([A-Z_]+\)$/`로 끝나는지 확인하는 단언을 추가한다.

@@ -36,10 +36,12 @@ const invalidDates =
 function queueWindowError(error: unknown) {
   if (error instanceof ApiError) {
     if (error.status === 403) return forbidden;
-    if (error.code === 'SCHEDULE_NOT_FOUND') return '회차를 찾을 수 없어요.';
-    if (error.code === 'INVALID_REQUEST_BODY') return invalidDates;
+    if (error.code === 'SCHEDULE_NOT_FOUND')
+      return '회차를 찾을 수 없어요. (SCHEDULE_NOT_FOUND)';
+    if (error.code === 'INVALID_REQUEST_BODY')
+      return `${invalidDates} (INVALID_REQUEST_BODY)`;
   }
-  return '대기열 적용 기간을 변경하지 못했어요. 잠시 뒤 다시 시도해 주세요.';
+  return '대기열 적용 기간을 변경하지 못했어요. 잠시 뒤 다시 시도해 주세요. (UNKNOWN)';
 }
 
 export async function changeQueueWindowAction(
@@ -55,10 +57,10 @@ export async function changeQueueWindowAction(
   }
 
   const parsed = input.safeParse(Object.fromEntries(form));
-  if (!parsed.success) return { message: invalidDates };
+  if (!parsed.success) return { message: `${invalidDates} (INVALID_REQUEST)` };
   const data = parsed.data;
   if (data.intent === 'save' && data.startsAt >= data.endsAt)
-    return { message: invalidDates };
+    return { message: `${invalidDates} (INVALID_REQUEST)` };
 
   const failure = await withSessionRedirect(async () => {
     try {

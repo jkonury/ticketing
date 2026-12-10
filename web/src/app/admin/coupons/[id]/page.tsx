@@ -87,7 +87,7 @@ async function CouponDetail({ params, searchParams }: Props) {
       </p>
       {locked && (
         <p className="mt-2 text-body text-fg-muted">
-          발급이 시작되어 이름·설명·종료일만 수정할 수 있습니다.
+          발급이 시작돼서 이름·설명·종료일만 수정할 수 있어요.
         </p>
       )}
       <h2 className="mb-4 mt-8 text-heading font-bold">수정</h2>
@@ -114,7 +114,7 @@ async function CouponDetail({ params, searchParams }: Props) {
         <GrantForm id={coupon.id} />
       ) : (
         <p className="text-body text-fg-muted">
-          중지된 쿠폰은 지급할 수 없습니다.
+          중지된 쿠폰은 지급할 수 없어요.
         </p>
       )}
       <h2 className="mb-4 mt-8 text-heading font-bold">발급 목록</h2>

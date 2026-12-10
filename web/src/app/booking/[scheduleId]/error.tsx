@@ -8,7 +8,7 @@ export default function ErrorPage({ reset }: { reset: () => void }) {
   return (
     <Page>
       <ErrorState
-        title="예매 정보를 불러오지 못했습니다."
+        title="예매 정보를 불러오지 못했어요."
         action={
           <Button variant="secondary" onClick={reset}>
             다시 시도

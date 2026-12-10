@@ -62,7 +62,7 @@ describe('관리자 취소 액션', () => {
       await expect(
         action(initial, cancellation('운영 조치')),
       ).resolves.toMatchObject({
-        message: expect.stringContaining('FORBIDDEN'),
+        message: expect.stringMatching(/\(FORBIDDEN\)$/),
       });
       expect(requireAdmin).toHaveBeenCalledOnce();
       expect(forceCancelBooking).not.toHaveBeenCalled();
@@ -77,6 +77,7 @@ describe('관리자 취소 액션', () => {
   ])('잘못된 사유나 대상은 처리하지 않는다', async (form) => {
     const result = await cancelPerformanceAction(initial, form);
     expect(result.message).toContain('확인해 주세요');
+    expect(result.message).toMatch(/\(INVALID_REQUEST\)$/);
     expect(cancelPerformance).not.toHaveBeenCalled();
   });
 
@@ -113,6 +114,7 @@ describe('관리자 취소 액션', () => {
       cancellation('중복 예매'),
     );
     expect(result.message).toContain('현재 상태의 예매는 취소할 수 없어요');
+    expect(result.message).toMatch(/\(INVALID_BOOKING_STATE\)$/);
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 
@@ -125,6 +127,24 @@ describe('관리자 취소 액션', () => {
       cancellation('공연장 사정'),
     );
     expect(result.message).toContain('이미 취소된 공연이에요');
+    expect(result.message).toMatch(/\(PERFORMANCE_CANCELLED\)$/);
     expect(revalidatePath).not.toHaveBeenCalled();
   });
+
+  it.each([
+    [new ApiError(403, 'FORBIDDEN'), '(FORBIDDEN)'],
+    [new ApiError(500, 'X'), '(UNKNOWN)'],
+    [new Error('boom'), '(UNKNOWN)'],
+  ])(
+    '그 밖의 실패도 오류 코드로 끝나는 문구로 안내한다',
+    async (error, suffix) => {
+      vi.mocked(forceCancelBooking).mockRejectedValue(error);
+      const result = await forceCancelBookingAction(
+        initial,
+        cancellation('중복 예매'),
+      );
+      expect(result.message.endsWith(suffix)).toBe(true);
+      expect(revalidatePath).not.toHaveBeenCalled();
+    },
+  );
 });

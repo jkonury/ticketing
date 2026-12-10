@@ -48,10 +48,10 @@ const errors: Record<string, string> = {
 function errorMessage(error: unknown) {
   if (error instanceof ApiError) {
     if (error.code && Object.hasOwn(errors, error.code))
-      return errors[error.code];
+      return `${errors[error.code]} (${error.code})`;
     if (error.status === 403) return forbidden;
   }
-  return '요청을 처리하지 못했어요. 잠시 뒤 다시 시도해 주세요.';
+  return '요청을 처리하지 못했어요. 잠시 뒤 다시 시도해 주세요. (UNKNOWN)';
 }
 
 const operations = {
@@ -91,7 +91,7 @@ async function changeSuspension(
   if (!parsed.success)
     return {
       message:
-        '대상과 사유를 확인해 주세요. 사유는 200자까지 입력할 수 있어요.',
+        '대상과 사유를 확인해 주세요. 사유는 200자까지 입력할 수 있어요. (INVALID_REQUEST)',
     };
 
   const data = parsed.data;

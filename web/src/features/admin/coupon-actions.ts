@@ -17,19 +17,18 @@ import { buildCouponBody, parseMemberIds } from './coupon-input';
 
 export type CouponActionState = { message: string };
 
-const FORBIDDEN = '관리자만 처리할 수 있습니다. (FORBIDDEN)';
+const FORBIDDEN = '관리자만 처리할 수 있어요. (FORBIDDEN)';
 const INVALID = '입력 내용을 확인해 주세요. (INVALID_REQUEST)';
-const FAILED = '요청을 처리하지 못했습니다. 다시 시도해 주세요.';
+const FAILED = '요청을 처리하지 못했어요. 다시 시도해 주세요. (UNKNOWN)';
 const CODE_MESSAGES: Record<string, string> = {
   COUPON_DEFINITION_LOCKED:
-    '발급이 시작된 쿠폰은 이름·설명·종료일만 바꿀 수 있습니다. (COUPON_DEFINITION_LOCKED)',
+    '발급이 시작된 쿠폰은 이름·설명·종료일만 바꿀 수 있어요. (COUPON_DEFINITION_LOCKED)',
   COUPON_VALID_UNTIL_SHORTENED:
-    '종료일은 앞당길 수 없습니다. (COUPON_VALID_UNTIL_SHORTENED)',
-  COUPON_NOT_ISSUABLE:
-    '중지된 쿠폰은 발급할 수 없습니다. (COUPON_NOT_ISSUABLE)',
+    '종료일은 앞당길 수 없어요. (COUPON_VALID_UNTIL_SHORTENED)',
+  COUPON_NOT_ISSUABLE: '중지된 쿠폰은 발급할 수 없어요. (COUPON_NOT_ISSUABLE)',
   COUPON_NOT_REVOCABLE:
-    '사용 전(ISSUED) 쿠폰만 회수할 수 있습니다. (COUPON_NOT_REVOCABLE)',
-  COUPON_NOT_FOUND: '쿠폰을 찾을 수 없습니다. (COUPON_NOT_FOUND)',
+    '사용 전(ISSUED) 쿠폰만 회수할 수 있어요. (COUPON_NOT_REVOCABLE)',
+  COUPON_NOT_FOUND: '쿠폰을 찾을 수 없어요. (COUPON_NOT_FOUND)',
   INVALID_REQUEST: INVALID,
 };
 
@@ -96,7 +95,7 @@ export async function updateCouponAction(
   }
   revalidatePath(`/admin/coupons/${id}`);
   revalidatePath('/admin/coupons');
-  return { message: '쿠폰을 수정했습니다.' };
+  return { message: '쿠폰을 수정했어요.' };
 }
 
 export async function stopCouponAction(
@@ -114,7 +113,7 @@ export async function stopCouponAction(
   }
   revalidatePath(`/admin/coupons/${id}`);
   revalidatePath('/admin/coupons');
-  return { message: '쿠폰 발급을 중지했습니다.' };
+  return { message: '쿠폰 발급을 중지했어요.' };
 }
 
 export async function grantCouponsAction(
@@ -130,8 +129,8 @@ export async function grantCouponsAction(
     return {
       message:
         parsed.reason === 'TOO_MANY'
-          ? '한 번에 최대 100명까지 지급할 수 있습니다.'
-          : '회원 ID를 숫자로 쉼표나 줄바꿈으로 구분해 입력해 주세요.',
+          ? '한 번에 최대 100명까지 지급할 수 있어요. (INVALID_REQUEST)'
+          : '회원 ID를 숫자로 쉼표나 줄바꿈으로 구분해 입력해 주세요. (INVALID_REQUEST)',
     };
   try {
     const result = await withSessionRedirect(() =>
@@ -164,5 +163,5 @@ export async function revokeCouponAction(
     return { message: couponErrorMessage(error) };
   }
   revalidatePath(`/admin/coupons/${definitionId}`);
-  return { message: '회수했습니다.' };
+  return { message: '회수했어요.' };
 }
