@@ -1,9 +1,12 @@
 import 'server-only';
 import { getBooking } from '@/server/api/booking';
+import { toBookingAmount } from '@/server/api/booking-view';
 import { getPerformance, getSchedule } from '@/server/api/catalog';
 import { optional } from './section';
 
 const OPTIONAL_TIMEOUT_MS = 1500;
+
+export type PaymentPageView = Awaited<ReturnType<typeof getPaymentPage>>;
 
 export async function getPaymentPage(id: number) {
   const booking = await getBooking(id);
@@ -28,12 +31,7 @@ export async function getPaymentPage(id: number) {
       totalAmount: booking.totalAmount,
       seats: booking.seats,
     },
-    initialAmount: {
-      listAmount: booking.listAmount,
-      discountAmount: booking.discountAmount,
-      payableAmount: booking.payableAmount,
-      coupon: booking.coupon,
-    },
+    initialAmount: toBookingAmount(booking),
     schedule: {
       id: booking.scheduleId,
       performanceTitle: booking.performanceTitle,

@@ -70,7 +70,9 @@ describe('관리자 정지 액션', () => {
         initial,
         change('suspend', '운영 조치'),
       ),
-    ).resolves.toMatchObject({ message: expect.stringContaining('FORBIDDEN') });
+    ).resolves.toMatchObject({
+      message: expect.stringMatching(/\(FORBIDDEN\)$/),
+    });
     expect(suspendPerformance).not.toHaveBeenCalled();
   });
 
@@ -81,6 +83,7 @@ describe('관리자 정지 액션', () => {
   ])('%s 요청을 처리하지 않는다', async (_, form) => {
     const result = await changePerformanceSuspensionAction(initial, form);
     expect(result.message).toContain('확인해 주세요');
+    expect(result.message).toMatch(/\(INVALID_REQUEST\)$/);
     expect(suspendPerformance).not.toHaveBeenCalled();
     expect(resumePerformance).not.toHaveBeenCalled();
   });
@@ -114,6 +117,24 @@ describe('관리자 정지 액션', () => {
       change('suspend', '운영 조치'),
     );
     expect(result.message).toContain('이미 요청한 상태');
+    expect(result.message).toMatch(/\(PERFORMANCE_SUSPENSION_UNCHANGED\)$/);
     expect(revalidatePath).not.toHaveBeenCalled();
   });
+
+  it.each([
+    [new ApiError(403, 'FORBIDDEN'), '(FORBIDDEN)'],
+    [new ApiError(500, 'X'), '(UNKNOWN)'],
+    [new Error('boom'), '(UNKNOWN)'],
+  ])(
+    '그 밖의 실패도 오류 코드로 끝나는 문구로 안내한다',
+    async (error, suffix) => {
+      vi.mocked(suspendMember).mockRejectedValue(error);
+      const result = await changeMemberSuspensionAction(
+        initial,
+        change('suspend', '운영 조치'),
+      );
+      expect(result.message.endsWith(suffix)).toBe(true);
+      expect(revalidatePath).not.toHaveBeenCalled();
+    },
+  );
 });

@@ -7,8 +7,7 @@ import { Page } from '@/components/layout/page';
 import { buttonClassName } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { canResumePayment } from '@/lib/payment-resume';
-import type { Booking, Schedule } from './booking-shared';
-import type { AmountView } from './coupon-shared';
+import type { PaymentPageView } from '@/server/aggregate/payment-page';
 import { BookingDone } from './booking-done';
 import { FlowHeader } from './booking-progress';
 import { Payment } from './payment';
@@ -18,11 +17,7 @@ export function PaymentScreen({
   booking,
   initialAmount,
   schedule,
-}: {
-  booking: Booking & { status: string; paymentRequestedAt: string | null };
-  initialAmount: AmountView;
-  schedule: Schedule;
-}) {
+}: PaymentPageView) {
   const router = useRouter();
   const [requested, setRequested] = useState(false);
   const [result, setResult] = useState<PaymentResult | null>(null);
@@ -38,11 +33,7 @@ export function PaymentScreen({
         <BookingDone
           booking={booking}
           schedule={schedule}
-          payableAmount={
-            result?.payableAmount ??
-            initialAmount.payableAmount ??
-            booking.totalAmount
-          }
+          payableAmount={result?.payableAmount ?? initialAmount.payableAmount}
         />
       </Page>
     );

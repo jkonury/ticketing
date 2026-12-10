@@ -42,13 +42,12 @@ export async function registerAction(
   assertSameOrigin(new Headers(await headers()));
   const user = await requireUser();
   if (user.role !== 'ORGANIZER')
-    return { message: '주최자만 등록할 수 있습니다. (FORBIDDEN)' };
+    return { message: '주최자만 등록할 수 있어요.' };
   let venueId: number | undefined;
   let performanceId: number | undefined;
   try {
     const parsed = schema.safeParse(Object.fromEntries(form));
-    if (!parsed.success)
-      return { message: '입력 내용을 확인해 주세요. (INVALID_REQUEST)' };
+    if (!parsed.success) return { message: '입력 내용을 확인해 주세요.' };
     const input = parsed.data;
     const seats = makeSeats(
       input.sections.split(',').map((section) => section.trim()),

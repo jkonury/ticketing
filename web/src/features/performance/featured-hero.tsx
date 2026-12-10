@@ -9,6 +9,7 @@ import { cx } from '@/lib/cx';
 import { formatSeoulParts } from '@/lib/datetime';
 import { genreLabels } from '@/lib/performance-genre';
 import type { FeaturedSlide } from './featured';
+import { formatWon } from '@/lib/money';
 
 /** 추천 공연 포스터를 흐리게 깐 Hero. 썸네일 레일로 전환하며 자동 전환은 하지 않는다. */
 export function FeaturedHero({ slides }: { slides: FeaturedSlide[] }) {
@@ -66,7 +67,7 @@ export function FeaturedHero({ slides }: { slides: FeaturedSlide[] }) {
               {slide.minimumPrice != null && (
                 <span>
                   <b className="font-semibold text-on-ink">
-                    {slide.minimumPrice.toLocaleString('ko-KR')}원
+                    {formatWon(slide.minimumPrice)}
                   </b>
                   {slide.minimumPrice > 0 && '부터'}
                 </span>

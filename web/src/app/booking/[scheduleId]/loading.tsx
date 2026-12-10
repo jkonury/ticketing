@@ -4,7 +4,7 @@ import { LoadingState } from '@/components/ui/feedback';
 export default function Loading() {
   return (
     <Page>
-      <LoadingState label="예매 정보를 불러오는 중입니다." />
+      <LoadingState label="예매 정보를 불러오는 중이에요." />
     </Page>
   );
 }

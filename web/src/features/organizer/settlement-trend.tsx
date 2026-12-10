@@ -1,5 +1,6 @@
 import { Card } from '@/components/ui/card';
 import type { OrganizerDashboardView } from '@/server/aggregate/organizer-dashboard';
+import { formatWon } from '@/lib/money';
 
 export function SettlementTrend({
   settlements,
@@ -55,7 +56,7 @@ export function SettlementTrend({
               </div>
             </div>
             <span className="font-bold tabular-nums sm:text-right">
-              {amount.toLocaleString('ko-KR')}원
+              {formatWon(amount)}
             </span>
           </li>
         ))}

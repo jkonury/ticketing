@@ -12,7 +12,7 @@ import type { Section } from '@/lib/section';
 import { getAdminDashboard } from '@/server/aggregate/admin-dashboard';
 import { withSessionRedirect } from '@/server/auth/require-user';
 import { env } from '@/server/env';
-import { formatWon } from '@/lib/money';
+import { formatCount, formatWon } from '@/lib/money';
 
 export default function Route() {
   return (
@@ -107,11 +107,11 @@ async function Dashboard() {
               items={[
                 [
                   '판매',
-                  `${totals.saleCount.toLocaleString('ko-KR')}건 · ${formatWon(totals.saleAmount)}`,
+                  `${formatCount(totals.saleCount)} · ${formatWon(totals.saleAmount)}`,
                 ],
                 [
                   '환불',
-                  `${totals.refundCount.toLocaleString('ko-KR')}건 · ${formatWon(totals.refundAmount)}`,
+                  `${formatCount(totals.refundCount)} · ${formatWon(totals.refundAmount)}`,
                 ],
                 ['순매출', formatWon(totals.netAmount)],
                 ['수수료', formatWon(totals.feeAmount)],
@@ -210,9 +210,7 @@ function Metrics({
             {href ? <Link href={href}>{label}</Link> : label}
           </dt>
           <dd className="text-right text-body font-semibold tabular-nums">
-            {typeof value === 'number'
-              ? `${value.toLocaleString('ko-KR')}건`
-              : value}
+            {typeof value === 'number' ? formatCount(value) : value}
           </dd>
         </div>
       ))}

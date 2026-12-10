@@ -10,7 +10,8 @@ import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { RecordTable } from '@/components/ui/record-table';
 import { readSalesStatsFilters } from '@/features/admin/admin-filters';
-import { formatWon } from '@/lib/money';
+import { AmountAndCount } from '@/features/admin/amount-and-count';
+import { formatCount, formatNumber, formatWon } from '@/lib/money';
 import { getAdminSales } from '@/server/aggregate/admin-sales';
 import { withSessionRedirect } from '@/server/auth/require-user';
 
@@ -41,12 +42,11 @@ const salesColumns = [
   },
   {
     label: '매수',
-    cell: (item: SalesTotals) => item.seatCount.toLocaleString('ko-KR'),
+    cell: (item: SalesTotals) => formatNumber(item.seatCount),
   },
   {
     label: '매수 미상',
-    cell: (item: SalesTotals) =>
-      `${item.unknownSeatSaleCount.toLocaleString('ko-KR')}건`,
+    cell: (item: SalesTotals) => formatCount(item.unknownSeatSaleCount),
   },
   { label: '순판매액', cell: (item: SalesTotals) => formatWon(item.netAmount) },
 ];
@@ -196,17 +196,6 @@ async function Sales({ searchParams }: { searchParams: SearchParams }) {
         </>
       )}
     </Page>
-  );
-}
-
-function AmountAndCount({ amount, count }: { amount: number; count: number }) {
-  return (
-    <>
-      <div>{formatWon(amount)}</div>
-      <div className="text-caption text-fg-muted">
-        {count.toLocaleString('ko-KR')}건
-      </div>
-    </>
   );
 }
 

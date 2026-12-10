@@ -11,7 +11,10 @@ import type { MyPageView } from '@/server/aggregate/my-page';
 import { CancelButton } from './cancel-button';
 
 const refresh = vi.fn();
-vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
+const push = vi.fn();
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ refresh, push }),
+}));
 
 import { BookingList } from './booking-list';
 
@@ -31,9 +34,7 @@ it('결제 상태 조회 실패를 안내한다', () => {
       }}
     />,
   );
-  expect(
-    screen.getByText('결제 상태를 불러오지 못했습니다'),
-  ).toBeInTheDocument();
+  expect(screen.getByText('결제 상태를 불러오지 못했어요')).toBeInTheDocument();
 });
 
 it('서버 시각 기준으로 결제를 재개할 수 있는 카드에만 결제 버튼과 마감 시각을 표시한다', () => {
@@ -200,7 +201,7 @@ it('취소 탭은 취소·만료 예매를 한 줄 행으로 보여 준다', () 
 });
 
 it('예매 취소는 확인 다이얼로그를 거친다', async () => {
-  const fetchMock = vi.fn().mockResolvedValue({ ok: true });
+  const fetchMock = vi.fn().mockResolvedValue(Response.json({}));
   vi.stubGlobal('fetch', fetchMock);
   render(<CancelButton id={7} />);
   fireEvent.click(screen.getByRole('button', { name: '예매 취소' }));
@@ -219,4 +220,27 @@ it('예매 취소는 확인 다이얼로그를 거친다', async () => {
     }),
   );
   await waitFor(() => expect(refresh).toHaveBeenCalled());
+});
+
+it('예매 취소가 실패하면 안내하고, 세션이 만료됐으면 로그인 화면으로 이동한다', async () => {
+  push.mockClear();
+  refresh.mockClear();
+  vi.stubGlobal(
+    'fetch',
+    vi
+      .fn()
+      .mockResolvedValue(
+        Response.json({ code: 'SESSION_EXPIRED' }, { status: 401 }),
+      ),
+  );
+  render(<CancelButton id={7} />);
+  fireEvent.click(screen.getByRole('button', { name: '예매 취소' }));
+  fireEvent.click(await screen.findByRole('button', { name: '확인' }));
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    '취소하지 못했어요. 다시 시도해 주세요.',
+  );
+  expect(push).toHaveBeenCalledTimes(1);
+  expect(push).toHaveBeenCalledWith('/login');
+  expect(refresh).not.toHaveBeenCalled();
 });

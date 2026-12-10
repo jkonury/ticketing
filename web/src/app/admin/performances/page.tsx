@@ -19,6 +19,7 @@ import {
 } from '@/features/admin/admin-filters';
 import { SuspensionForm } from '@/features/admin/suspension-form';
 import { CancellationForm } from '@/features/admin/cancellation-form';
+import { NextPageLink } from '@/features/admin/next-page-link';
 import { formatSeoul } from '@/lib/datetime';
 import { listAdminPerformances } from '@/server/api/admin';
 import { withSessionRedirect } from '@/server/auth/require-user';
@@ -99,11 +100,6 @@ async function Performances({ searchParams }: { searchParams: SearchParams }) {
   const page = await withSessionRedirect(() =>
     listAdminPerformances({ title, organizerId, cursor, status }),
   );
-  const next = new URLSearchParams();
-  if (title) next.set('title', title);
-  if (organizerId !== undefined) next.set('organizerId', String(organizerId));
-  if (status) next.set('status', status);
-  if (page.nextCursor != null) next.set('cursor', String(page.nextCursor));
 
   return (
     <Page>
@@ -228,14 +224,11 @@ async function Performances({ searchParams }: { searchParams: SearchParams }) {
           </ul>
         </>
       )}
-      {page.nextCursor != null && (
-        <Link
-          href={`/admin/performances?${next}`}
-          className={buttonClassName({ variant: 'secondary' })}
-        >
-          다음 페이지
-        </Link>
-      )}
+      <NextPageLink
+        path="/admin/performances"
+        filters={{ title, organizerId, status }}
+        cursor={page.nextCursor}
+      />
     </Page>
   );
 }

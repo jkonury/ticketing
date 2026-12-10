@@ -16,6 +16,7 @@ import {
   RevokeForm,
   StopForm,
 } from '@/features/admin/coupon-forms';
+import { NextPageLink } from '@/features/admin/next-page-link';
 import { getAdminCoupon, listIssuedCoupons } from '@/server/api/admin-coupons';
 import { withSessionRedirect } from '@/server/auth/require-user';
 
@@ -59,9 +60,6 @@ async function CouponDetail({ params, searchParams }: Props) {
     throw error;
   }
   const locked = coupon.issueStartedAt !== null;
-  const next = new URLSearchParams();
-  if (status) next.set('status', status);
-  if (issued.nextCursor !== null) next.set('cursor', String(issued.nextCursor));
   return (
     <Page>
       <PageHeader
@@ -87,7 +85,7 @@ async function CouponDetail({ params, searchParams }: Props) {
       </p>
       {locked && (
         <p className="mt-2 text-body text-fg-muted">
-          발급이 시작되어 이름·설명·종료일만 수정할 수 있습니다.
+          발급이 시작돼서 이름·설명·종료일만 수정할 수 있어요.
         </p>
       )}
       <h2 className="mb-4 mt-8 text-heading font-bold">수정</h2>
@@ -114,7 +112,7 @@ async function CouponDetail({ params, searchParams }: Props) {
         <GrantForm id={coupon.id} />
       ) : (
         <p className="text-body text-fg-muted">
-          중지된 쿠폰은 지급할 수 없습니다.
+          중지된 쿠폰은 지급할 수 없어요.
         </p>
       )}
       <h2 className="mb-4 mt-8 text-heading font-bold">발급 목록</h2>
@@ -160,14 +158,11 @@ async function CouponDetail({ params, searchParams }: Props) {
           },
         ]}
       />
-      {issued.nextCursor !== null && (
-        <Link
-          href={`/admin/coupons/${id}?${next}`}
-          className={buttonClassName({ variant: 'secondary' })}
-        >
-          다음 페이지
-        </Link>
-      )}
+      <NextPageLink
+        path={`/admin/coupons/${id}`}
+        filters={{ status }}
+        cursor={issued.nextCursor}
+      />
     </Page>
   );
 }

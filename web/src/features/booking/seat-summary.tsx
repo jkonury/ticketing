@@ -3,16 +3,16 @@ import { ChevronUp } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { InlineError } from '@/components/ui/feedback';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
+import { MAX_SEATS_PER_BOOKING } from '@/lib/booking-contract';
 import { cx } from '@/lib/cx';
 import { formatSeoul } from '@/lib/datetime';
 import {
-  SEAT_LIMIT,
   SEAT_LIMIT_MESSAGE,
   seatName,
   type Schedule,
   type Seat,
 } from './booking-shared';
-import { won } from './seat-grid';
+import { formatWon } from '@/lib/money';
 
 const holdMessage = '좌석을 확보한 뒤 선점 시간이 끝나기 전에 결제해 주세요.';
 
@@ -46,7 +46,7 @@ function SelectedSeatList({
           <div className="min-w-0 flex-1 wrap-anywhere">
             <p className="font-semibold text-fg">{seatName(seat)}</p>
             <p className="text-fg-muted tabular-nums">
-              {seat.grade}석 · {won(seat.price)}
+              {seat.grade}석 · {formatWon(seat.price)}
             </p>
           </div>
           <Button
@@ -66,7 +66,7 @@ function SelectedSeatList({
 
 /** 더 고를 수 있는 좌석 수만큼 빈 슬롯을 보여 준다. 장식이라 보조기술에는 알리지 않는다. */
 function EmptySlots({ taken }: { taken: number }) {
-  const rest = Math.max(SEAT_LIMIT - taken, 0);
+  const rest = Math.max(MAX_SEATS_PER_BOOKING - taken, 0);
   if (rest === 0 || taken === 0) return null;
   return (
     <div aria-hidden="true" className="mt-1 grid gap-1">
@@ -104,8 +104,8 @@ export function SeatSummary({
   summaryRef?: Ref<HTMLElement>;
 }) {
   const count = seats.length;
-  const countText = `${count} / ${SEAT_LIMIT}석`;
-  const total = won(seats.reduce((sum, seat) => sum + seat.price, 0));
+  const countText = `${count} / ${MAX_SEATS_PER_BOOKING}석`;
+  const total = formatWon(seats.reduce((sum, seat) => sum + seat.price, 0));
   const canEdit = ready && !pending;
   const action = pending
     ? '좌석을 확보하고 있어요'
@@ -233,7 +233,7 @@ export function SeatSummary({
           {total}
         </span>
       </p>
-      {count === SEAT_LIMIT && notice !== SEAT_LIMIT_MESSAGE && (
+      {count === MAX_SEATS_PER_BOOKING && notice !== SEAT_LIMIT_MESSAGE && (
         <p className="col-span-full text-caption text-fg-muted lg:hidden">
           {SEAT_LIMIT_MESSAGE}
         </p>

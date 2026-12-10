@@ -7,6 +7,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { BookingAmount } from '@/lib/booking-contract';
 import { Payment } from './payment';
 
 const router = vi.hoisted(() => ({ push: vi.fn() }));
@@ -35,9 +36,22 @@ const coupons = [
     },
   },
 ];
-const reserving = {
+const plain: BookingAmount = {
+  status: 'PENDING',
+  listAmount: 10000,
+  discountAmount: 0,
   payableAmount: 10000,
+  coupon: null,
+};
+const reserving: BookingAmount = {
+  ...plain,
   coupon: { issuedCouponId: 7, state: 'RESERVING' },
+};
+const reserved: BookingAmount = {
+  ...plain,
+  discountAmount: 1000,
+  payableAmount: 9000,
+  coupon: { issuedCouponId: 7, state: 'RESERVED', discountAmount: 1000 },
 };
 function setup(result: unknown) {
   let polled = 0;
@@ -50,7 +64,14 @@ function setup(result: unknown) {
       return Promise.resolve(response(polled < 2 ? reserving : result));
     }),
   );
-  render(<Payment booking={booking} onRequested={vi.fn()} onReset={vi.fn()} />);
+  render(
+    <Payment
+      booking={booking}
+      initialAmount={plain}
+      onRequested={vi.fn()}
+      onReset={vi.fn()}
+    />,
+  );
 }
 async function apply() {
   fireEvent.click(await screen.findByRole('radio', { name: '1000원 쿠폰' }));
@@ -61,16 +82,6 @@ describe('결제 화면 쿠폰', () => {
     cleanup();
     vi.unstubAllGlobals();
   });
-  const reserved = {
-    listAmount: 10000,
-    payableAmount: 9000,
-    coupon: {
-      issuedCouponId: 7,
-      state: 'RESERVED' as const,
-      discountAmount: 1000,
-    },
-  };
-
   it('결제 화면에 다시 들어오면 적용한 쿠폰과 할인 금액을 바로 표시한다', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response([])));
     render(
@@ -95,10 +106,7 @@ describe('결제 화면 쿠폰', () => {
     render(
       <Payment
         booking={booking}
-        initialAmount={{
-          ...reserving,
-          coupon: { issuedCouponId: 7, state: 'RESERVING' },
-        }}
+        initialAmount={reserving}
         onRequested={vi.fn()}
         onReset={vi.fn()}
       />,
@@ -113,10 +121,7 @@ describe('결제 화면 쿠폰', () => {
   });
 
   it('적용 후 RESERVING 동안 결제를 막고 RESERVED가 되면 결제 금액을 보여 준다', async () => {
-    setup({
-      payableAmount: 9000,
-      coupon: { issuedCouponId: 7, state: 'RESERVED', discountAmount: 1000 },
-    });
+    setup(reserved);
     await apply();
     expect(
       await screen.findByText('쿠폰을 적용하고 있어요.'),
@@ -130,7 +135,7 @@ describe('결제 화면 쿠폰', () => {
   });
   it('REJECTED면 사유를 보여 주고 정가로 결제할 수 있다', async () => {
     setup({
-      payableAmount: 10000,
+      ...plain,
       coupon: {
         issuedCouponId: 7,
         state: 'REJECTED',
@@ -140,7 +145,7 @@ describe('결제 화면 쿠폰', () => {
     await apply();
     expect(
       await screen.findByText(
-        /최소 주문 금액에 못 미칩니다/,
+        /최소 주문 금액에 못 미쳐요/,
         {},
         { timeout: 4000 },
       ),
@@ -155,15 +160,18 @@ describe('결제 화면 쿠폰', () => {
       if (path === '/api/me/coupons') return Promise.resolve(response(coupons));
       if (init?.method === 'PUT') return Promise.resolve(response(reserving));
       if (init?.method === 'DELETE') {
-        return Promise.resolve(
-          response({ payableAmount: 10000, coupon: null }),
-        );
+        return Promise.resolve(response(plain));
       }
       return poll.promise;
     });
     vi.stubGlobal('fetch', fetch);
     render(
-      <Payment booking={booking} onRequested={vi.fn()} onReset={vi.fn()} />,
+      <Payment
+        booking={booking}
+        initialAmount={plain}
+        onRequested={vi.fn()}
+        onReset={vi.fn()}
+      />,
     );
 
     await apply();
@@ -183,16 +191,7 @@ describe('결제 화면 쿠폰', () => {
     );
 
     await act(async () => {
-      poll.resolve(
-        response({
-          payableAmount: 9000,
-          coupon: {
-            issuedCouponId: 7,
-            state: 'RESERVED',
-            discountAmount: 1000,
-          },
-        }),
-      );
+      poll.resolve(response(reserved));
     });
     expect(
       screen.getByRole('radio', { name: '쿠폰 사용 안 함' }),
@@ -215,7 +214,12 @@ describe('결제 화면 쿠폰', () => {
       ),
     );
     render(
-      <Payment booking={booking} onRequested={vi.fn()} onReset={vi.fn()} />,
+      <Payment
+        booking={booking}
+        initialAmount={plain}
+        onRequested={vi.fn()}
+        onReset={vi.fn()}
+      />,
     );
     fireEvent.click(await screen.findByRole('radio', { name: '1000원 쿠폰' }));
     expect(await screen.findByRole('alert')).toBeInTheDocument();
@@ -240,14 +244,19 @@ describe('결제 화면 쿠폰', () => {
       ),
     );
     render(
-      <Payment booking={booking} onRequested={vi.fn()} onReset={vi.fn()} />,
+      <Payment
+        booking={booking}
+        initialAmount={plain}
+        onRequested={vi.fn()}
+        onReset={vi.fn()}
+      />,
     );
     fireEvent.click(await screen.findByRole('radio', { name: '1000원 쿠폰' }));
     expect(screen.getByRole('radio', { name: '1000원 쿠폰' })).toBeChecked();
     expect(
       screen.getByRole('radio', { name: '쿠폰 사용 안 함' }),
     ).toBeDisabled();
-    await act(async () => put.resolve(response({ payableAmount: 10000 })));
+    await act(async () => put.resolve(response(plain)));
   });
 
   describe('쿠폰 목록 3상태', () => {
@@ -258,7 +267,12 @@ describe('결제 화면 쿠폰', () => {
         vi.fn(() => pending.promise),
       );
       render(
-        <Payment booking={booking} onRequested={vi.fn()} onReset={vi.fn()} />,
+        <Payment
+          booking={booking}
+          initialAmount={plain}
+          onRequested={vi.fn()}
+          onReset={vi.fn()}
+        />,
       );
       expect(
         screen.getByRole('status', { name: '쿠폰을 불러오는 중이에요' }),
@@ -276,7 +290,12 @@ describe('결제 화면 쿠폰', () => {
         .mockResolvedValueOnce(response(coupons));
       vi.stubGlobal('fetch', fetch);
       render(
-        <Payment booking={booking} onRequested={vi.fn()} onReset={vi.fn()} />,
+        <Payment
+          booking={booking}
+          initialAmount={plain}
+          onRequested={vi.fn()}
+          onReset={vi.fn()}
+        />,
       );
       expect(
         await screen.findByText('쿠폰을 불러오지 못했어요'),

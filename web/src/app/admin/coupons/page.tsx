@@ -7,6 +7,8 @@ import { RecordTable } from '@/components/ui/record-table';
 import { formatSeoul } from '@/lib/datetime';
 import { listAdminCoupons } from '@/server/api/admin-coupons';
 import { withSessionRedirect } from '@/server/auth/require-user';
+import { formatWon } from '@/lib/money';
+import { NextPageLink } from '@/features/admin/next-page-link';
 
 type SearchParams = Promise<{ cursor?: string }>;
 
@@ -60,7 +62,7 @@ async function Coupons({ searchParams }: { searchParams: SearchParams }) {
             cell: (coupon) =>
               coupon.discountType === 'RATE'
                 ? `${coupon.discountValue}%`
-                : `${coupon.discountValue.toLocaleString('ko-KR')}원`,
+                : formatWon(coupon.discountValue),
           },
           { label: '발급 방식', cell: (coupon) => coupon.issueMode },
           {
@@ -76,14 +78,11 @@ async function Coupons({ searchParams }: { searchParams: SearchParams }) {
           },
         ]}
       />
-      {page.nextCursor !== null && (
-        <Link
-          href={`/admin/coupons?cursor=${page.nextCursor}`}
-          className={buttonClassName({ variant: 'secondary' })}
-        >
-          다음 페이지
-        </Link>
-      )}
+      <NextPageLink
+        path="/admin/coupons"
+        filters={{}}
+        cursor={page.nextCursor}
+      />
     </Page>
   );
 }

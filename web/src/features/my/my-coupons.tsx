@@ -3,6 +3,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { EmptyState, InlineError } from '@/components/ui/feedback';
 import { formatSeoul } from '@/lib/datetime';
+import { formatWon } from '@/lib/money';
 
 const statusLabels: Record<string, string> = {
   ISSUED: '사용 가능',
@@ -17,7 +18,7 @@ export function discountText(definition: {
 }) {
   return definition.discountType === 'RATE'
     ? `${definition.discountValue}% 할인`
-    : `${definition.discountValue.toLocaleString('ko-KR')}원 할인`;
+    : `${formatWon(definition.discountValue)} 할인`;
 }
 export function MyCoupons({ view }: { view: MyPageView }) {
   return (
@@ -29,9 +30,9 @@ export function MyCoupons({ view }: { view: MyPageView }) {
         내 쿠폰
       </h2>
       {view.couponsStatus === 'unavailable' ? (
-        <InlineError>쿠폰을 불러오지 못했습니다</InlineError>
+        <InlineError>쿠폰을 불러오지 못했어요</InlineError>
       ) : view.coupons.length === 0 ? (
-        <EmptyState title="보유한 쿠폰이 없습니다." />
+        <EmptyState title="보유한 쿠폰이 없어요." />
       ) : (
         <ul className="m-0 grid list-none gap-2 p-0">
           {view.coupons.map((coupon) => (

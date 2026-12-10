@@ -12,7 +12,7 @@ export default async function NewPage() {
           <RegistrationForm />
         </>
       ) : (
-        <PageHeader title="접근 권한이 없습니다 (403)" />
+        <PageHeader title="접근 권한이 없어요 (403)" />
       )}
     </Page>
   );

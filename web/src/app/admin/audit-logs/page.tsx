@@ -1,14 +1,14 @@
 import { Suspense } from 'react';
-import Link from 'next/link';
 import { RouteLoading } from '@/components/route-loading';
 import { Page, PageHeader } from '@/components/layout/page';
-import { Button, buttonClassName } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { RecordTable } from '@/components/ui/record-table';
 import { formatSeoul, seoulLocalToInstant } from '@/lib/datetime';
 import { listAuditLogs } from '@/server/api/admin';
 import { withSessionRedirect } from '@/server/auth/require-user';
+import { NextPageLink } from '@/features/admin/next-page-link';
 
 type Query = {
   action?: string;
@@ -54,10 +54,6 @@ async function AuditLogs({ searchParams }: { searchParams: Promise<Query> }) {
       cursor: toNumber(query.cursor),
     }),
   );
-  const next = new URLSearchParams();
-  for (const key of ['action', 'actorId', 'from', 'to'] as const)
-    if (query[key]) next.set(key, query[key]);
-  if (page.nextCursor !== null) next.set('cursor', String(page.nextCursor));
   return (
     <Page>
       <PageHeader title="감사 로그" />
@@ -111,14 +107,16 @@ async function AuditLogs({ searchParams }: { searchParams: Promise<Query> }) {
           },
         ]}
       />
-      {page.nextCursor !== null && (
-        <Link
-          href={`/admin/audit-logs?${next}`}
-          className={buttonClassName({ variant: 'secondary' })}
-        >
-          다음 페이지
-        </Link>
-      )}
+      <NextPageLink
+        path="/admin/audit-logs"
+        filters={{
+          action: query.action,
+          actorId: query.actorId,
+          from: query.from,
+          to: query.to,
+        }}
+        cursor={page.nextCursor}
+      />
     </Page>
   );
 }

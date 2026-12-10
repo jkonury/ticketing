@@ -18,8 +18,8 @@ async function HeaderUser() {
 
 export function SiteHeader() {
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-surface/95 backdrop-blur-md hero:absolute hero:inset-x-0 hero:border-transparent hero:bg-transparent hero:backdrop-blur-none">
-      <div className="mx-auto flex h-14 max-w-page items-center justify-between gap-2 px-4 sm:gap-4 md:h-16 md:px-6">
+    <header className="sticky top-0 z-30 h-(--header-height) border-b border-line bg-surface/95 backdrop-blur-md hero:absolute hero:inset-x-0 hero:border-transparent hero:bg-transparent hero:backdrop-blur-none">
+      <div className="mx-auto flex h-full max-w-page items-center justify-between gap-2 px-4 sm:gap-4 md:px-6">
         <Link
           href="/"
           className="flex min-h-11 shrink-0 items-center gap-2 rounded-control no-underline hover:no-underline"

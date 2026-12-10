@@ -1,20 +1,21 @@
 'use client';
 
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { MAX_SEATS_PER_BOOKING } from '@/lib/booking-contract';
 import { seatGradeColors } from '@/lib/seat-grade';
-import { useEventStream } from '@/features/stream/use-event-stream';
+import { BffError, bffErrorCode } from '@/features/bff/client';
+import { useBffCall } from '@/features/bff/use-bff-call';
+import {
+  useEventStream,
+  type StreamState,
+} from '@/features/stream/use-event-stream';
 import {
   bookingSchema,
-  call,
   changeSchema,
-  codeOf,
-  errorSchema,
   snapshotSchema,
   seatName,
-  SEAT_LIMIT,
   SEAT_LIMIT_MESSAGE,
   type Admission,
   type AdmissionResetReason,
@@ -25,6 +26,17 @@ import {
 import { bookingError } from './error-messages';
 import { SeatGrid } from './seat-grid';
 import { SeatSummary } from './seat-summary';
+import { useTimeouts } from './use-timeouts';
+
+const FLASH_MS = 1500;
+
+function connectionStatusText(ready: boolean, state: StreamState) {
+  if (ready) return '실시간 좌석 현황';
+  if (state === 'failed') return '실시간 좌석 현황을 연결하지 못했어요.';
+  if (state === 'reconnecting')
+    return '실시간 좌석 현황에 다시 연결하고 있어요.';
+  return '좌석 현황을 확인하고 있어요.';
+}
 
 function conflictNotice(seats: Seat[], ids: ReadonlySet<number>) {
   const names = seats.filter((seat) => ids.has(seat.seatId)).map(seatName);
@@ -56,7 +68,7 @@ export function Seats({
   const key = useRef<string | null>(null);
   const selection = useRef<number[]>([]);
   const submitting = useRef(false);
-  const router = useRouter();
+  const call = useBffCall();
   const updateSelection = useCallback((ids: number[]) => {
     selection.current = ids;
     key.current = null;
@@ -94,29 +106,22 @@ export function Seats({
     },
     [removeConflicts, seats],
   );
-  const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
-  const clearFlashTimersRef = useCallback((element: HTMLDivElement | null) => {
-    if (!element) return;
-    const active = timers.current;
-    return () => {
-      active.forEach(clearTimeout);
-      active.clear();
-    };
-  }, []);
+  const after = useTimeouts();
   // 다른 사용자가 선점한 좌석을 잠깐 강조한다. 움직임은 CSS의 motion-safe가 맡는다.
-  const flash = useCallback((ids: number[]) => {
-    setFlashing((current) => new Set([...current, ...ids]));
-    const timer = setTimeout(() => {
-      timers.current.delete(timer);
-      setFlashing((current) => {
-        const next = new Set(current);
-        ids.forEach((id) => next.delete(id));
-        return next;
-      });
-    }, 1500);
-    timers.current.add(timer);
-  }, []);
-  const { state, restart, attach } = useEventStream({
+  const flash = useCallback(
+    (ids: number[]) => {
+      setFlashing((current) => new Set([...current, ...ids]));
+      after(() => {
+        setFlashing((current) => {
+          const next = new Set(current);
+          ids.forEach((id) => next.delete(id));
+          return next;
+        });
+      }, FLASH_MS);
+    },
+    [after],
+  );
+  const { state, restart } = useEventStream({
     request: { kind: 'seats', scheduleId },
     freshSnapshot: true,
     onDisconnect: () => setHasSnapshot(false),
@@ -143,13 +148,7 @@ export function Seats({
     },
   });
   const ready = state === 'open' && hasSnapshot;
-  const connectionStatus = ready
-    ? '실시간 좌석 현황'
-    : state === 'failed'
-      ? '실시간 좌석 현황을 연결하지 못했어요.'
-      : state === 'reconnecting'
-        ? '실시간 좌석 현황에 다시 연결하고 있어요.'
-        : '좌석 현황을 확인하고 있어요.';
+  const connectionStatus = connectionStatusText(ready, state);
   async function submit() {
     const requested = selection.current;
     if (!ready || requested.length === 0 || submitting.current) return;
@@ -170,9 +169,7 @@ export function Seats({
     } catch (error) {
       submitting.current = false;
       setPending(false);
-      const code = codeOf(error);
-      const parsed = errorSchema.safeParse(error);
-      if (code === 'SESSION_EXPIRED') router.push('/login');
+      const code = bffErrorCode(error);
       if (
         code === 'ADMISSION_TOKEN_INVALID' ||
         code === 'ADMISSION_TOKEN_REQUIRED'
@@ -181,11 +178,11 @@ export function Seats({
         return;
       }
       if (
+        error instanceof BffError &&
         code === 'SEAT_ALREADY_HELD' &&
-        parsed.success &&
-        parsed.data.seatIds
+        error.seatIds
       ) {
-        const ids = new Set(parsed.data.seatIds);
+        const ids = new Set(error.seatIds);
         const conflicts = new Set(requested.filter((id) => ids.has(id)));
         removeConflicts(conflicts);
         setNotice(conflictNotice(seats, conflicts));
@@ -194,10 +191,10 @@ export function Seats({
       setNotice(bookingError(code));
     }
   }
+  const grades = useMemo(() => seatGradeColors(seats), [seats]);
   const gradeColors = useMemo(
-    () =>
-      new Map(seatGradeColors(seats).map(({ grade, color }) => [grade, color])),
-    [seats],
+    () => new Map(grades.map(({ grade, color }) => [grade, color])),
+    [grades],
   );
   const chosen = seats.filter((seat) => selected.includes(seat.seatId));
   const toggle = useCallback(
@@ -205,7 +202,7 @@ export function Seats({
       if (submitting.current) return;
       const current = selection.current;
       const isSelected = current.includes(seat.seatId);
-      if (!isSelected && current.length >= SEAT_LIMIT) {
+      if (!isSelected && current.length >= MAX_SEATS_PER_BOOKING) {
         setNotice(SEAT_LIMIT_MESSAGE);
         return;
       }
@@ -243,12 +240,8 @@ export function Seats({
     toggle(seat);
   };
   return (
-    <div
-      ref={clearFlashTimersRef}
-      className="grid grid-cols-[minmax(0,1fr)] gap-4 pb-[calc(var(--seat-summary-height,8rem)+1rem)] lg:grid-cols-[minmax(0,7fr)_minmax(18rem,3fr)] lg:items-start lg:pb-0"
-    >
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 pb-[calc(var(--seat-summary-height,8rem)+1rem)] lg:grid-cols-[minmax(0,7fr)_minmax(18rem,3fr)] lg:items-start lg:pb-0">
       <Card
-        ref={(element) => attach(element)}
         padding="none"
         className="grid grid-cols-[minmax(0,1fr)] gap-4 overflow-visible! p-4 lg:p-6"
       >
@@ -265,6 +258,8 @@ export function Seats({
         </div>
         <SeatGrid
           seats={seats}
+          grades={grades}
+          colors={gradeColors}
           statuses={statuses}
           selected={selected}
           flashing={flashing}

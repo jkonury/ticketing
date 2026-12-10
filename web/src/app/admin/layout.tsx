@@ -25,7 +25,7 @@ export default async function AdminLayout({
     if (error instanceof ForbiddenError)
       return (
         <Page>
-          <PageHeader title="접근 권한이 없습니다 (403)" />
+          <PageHeader title="접근 권한이 없어요 (403)" />
         </Page>
       );
     throw error;

@@ -8,6 +8,7 @@ import {
 } from '@testing-library/react';
 import { Activity, StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { BookingAmount } from '@/lib/booking-contract';
 import { BookingFlow } from './booking-flow';
 import { Payment } from './payment';
 import { Seats } from './seats';
@@ -45,7 +46,6 @@ vi.mock('@/features/stream/use-event-stream', () => ({
       state: stream.state,
       close: stream.close,
       restart: stream.restart,
-      attach: vi.fn(),
     };
   },
 }));
@@ -57,6 +57,13 @@ const seats = Array.from({ length: 5 }, (_, index) => ({
   grade: 'R',
   price: 10000,
 }));
+const initialAmount: BookingAmount = {
+  status: 'PENDING',
+  listAmount: 1,
+  discountAmount: 0,
+  payableAmount: 1,
+  coupon: null,
+};
 const schedule = {
   id: 1,
   performanceTitle: '공연',
@@ -177,6 +184,20 @@ describe('예매 흐름', () => {
     expect(
       screen.getByRole('button', { name: /A구역 3열 2번.*내 선택/ }),
     ).toHaveAttribute('aria-pressed', 'true');
+  });
+  it('다른 사용자가 선점한 좌석은 1.5초 동안만 강조한다', async () => {
+    await openSeats();
+    vi.useFakeTimers();
+    const seat = () => screen.getByRole('button', { name: /A구역 3열 3번/ });
+
+    act(() => stream.handlers.seat({ seatIds: [3], status: 'HELD' }, null));
+    expect(seat()).toHaveClass('ring-warning');
+    act(() => vi.advanceTimersByTime(1499));
+    expect(seat()).toHaveClass('ring-warning');
+    act(() => vi.advanceTimersByTime(1));
+
+    expect(seat()).not.toHaveClass('ring-warning');
+    vi.useRealTimers();
   });
   it('좌석을 고르고 풀 때 합계 알림 문구가 선택마다 한 번만 바뀐다', async () => {
     await openSeats();
@@ -359,6 +380,34 @@ describe('예매 흐름', () => {
     expect(second.seatIds).toEqual([2]);
     expect(second.idempotencyKey).not.toBe(first.idempotencyKey);
   });
+  it('좌석 선점 중 세션이 만료되면 로그인 화면으로 한 번만 이동한다', async () => {
+    await openSeats();
+    vi.mocked(fetch).mockResolvedValueOnce(
+      response({ code: 'SESSION_EXPIRED' }, 401) as Response,
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: /A구역 3열 1번.*선택 가능/ }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: '1석 예매하기' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '로그인이 만료됐어요.',
+    );
+    expect(router.push).toHaveBeenCalledTimes(1);
+    expect(router.push).toHaveBeenCalledWith('/login');
+  });
+  it('대기열 등록 중 세션이 만료되면 로그인 화면으로 한 번만 이동한다', async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      response({ code: 'SESSION_EXPIRED' }, 401) as Response,
+    );
+    render(<Queue schedule={schedule} onAdmitted={vi.fn()} />);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '로그인이 만료됐어요.',
+    );
+    expect(router.push).toHaveBeenCalledTimes(1);
+    expect(router.push).toHaveBeenCalledWith('/login');
+  });
   it('좌석 확보 중 중복 제출을 막고 같은 선택으로 재시도할 때 멱등 키를 유지한다', async () => {
     await openSeats();
     const firstRequest = Promise.withResolvers<Response>();
@@ -455,6 +504,7 @@ describe('예매 흐름', () => {
             totalAmount: 1,
             seats: [],
           }}
+          initialAmount={initialAmount}
           onRequested={vi.fn()}
           onReset={onReset}
         />,
@@ -489,6 +539,7 @@ describe('예매 흐름', () => {
           totalAmount: 1,
           seats: [],
         }}
+        initialAmount={initialAmount}
         onRequested={vi.fn()}
         onReset={vi.fn()}
       />,
@@ -632,6 +683,101 @@ describe('예매 흐름', () => {
     await act(() => stream.beforeReconnect(new AbortController().signal));
     expect(stream.close).toHaveBeenCalled();
     expect(onAdmitted).toHaveBeenCalledWith(admission);
+  });
+  it('제외된 뒤 다시 줄 서기를 누르면 다시 등록하고 확인 중 상태로 돌아간다', async () => {
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(
+        response({ status: 'WAITING', position: 2 }) as Response,
+      )
+      .mockResolvedValueOnce(
+        response({ code: 'QUEUE_ENTRY_NOT_FOUND' }, 404) as Response,
+      )
+      .mockResolvedValueOnce(
+        response({ status: 'WAITING', position: 3 }) as Response,
+      );
+    stream.state = 'reconnecting';
+    render(<Queue schedule={schedule} onAdmitted={vi.fn()} />);
+    await screen.findByText(/대기열에 다시 연결하고 있어요/);
+    await act(() => stream.beforeReconnect(new AbortController().signal));
+    expect(screen.getByText('대기열에서 제외되었어요.')).toBeInTheDocument();
+    expect(
+      screen.queryByText('입장을 확인하고 있어요.'),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/대기열에 다시 연결하고 있어요/),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '다시 줄 서기' }));
+
+    expect(screen.getByText('입장을 확인하고 있어요.')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: '다시 줄 서기' }),
+    ).not.toBeInTheDocument();
+    expect(
+      await screen.findByText('내 앞에 2명이 있어요', {}, { timeout: 3000 }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('입장을 확인하고 있어요.')).toBeNull();
+    expect(
+      vi
+        .mocked(fetch)
+        .mock.calls.filter(
+          ([path, init]) =>
+            path === '/api/queues/1/entries' &&
+            (init as RequestInit).method === 'POST',
+        ),
+    ).toHaveLength(2);
+  });
+  it('대기열 등록에 실패하면 확인 중 표시를 거두고 오류만 알린다', async () => {
+    vi.mocked(fetch).mockResolvedValue(response({}, 500) as Response);
+    render(<Queue schedule={schedule} onAdmitted={vi.fn()} />);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '요청을 처리하지 못했어요. 다시 시도해 주세요.',
+    );
+    expect(screen.queryByText('입장을 확인하고 있어요.')).toBeNull();
+    expect(screen.queryByText('대기열에서 제외되었어요.')).toBeNull();
+    expect(router.push).not.toHaveBeenCalled();
+  });
+  it('순번 화면은 등록 뒤 1.6초가 지나야 보이고 안내 문구는 10초마다 갱신한다', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.mocked(fetch)
+        .mockResolvedValueOnce(
+          response({ status: 'WAITING', position: 5 }) as Response,
+        )
+        .mockResolvedValueOnce(
+          response({ status: 'WAITING', position: 3 }) as Response,
+        );
+      stream.state = 'open';
+      const view = render(<Queue schedule={schedule} onAdmitted={vi.fn()} />);
+      const announcement = view.container.querySelector('p.sr-only');
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      expect(screen.getByText('입장을 확인하고 있어요.')).toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: '대기열' })).toBeNull();
+      expect(announcement).toHaveTextContent('');
+
+      await act(() => vi.advanceTimersByTimeAsync(1599));
+      expect(screen.queryByRole('heading', { name: '대기열' })).toBeNull();
+      await act(() => vi.advanceTimersByTimeAsync(1));
+      expect(
+        screen.getByRole('heading', { name: '대기열' }),
+      ).toBeInTheDocument();
+      expect(screen.queryByText('입장을 확인하고 있어요.')).toBeNull();
+      expect(announcement).toHaveTextContent(
+        '현재 대기 순번은 5번이에요. 내 앞에 4명이 있어요.',
+      );
+
+      await act(() => stream.beforeReconnect(new AbortController().signal));
+      expect(screen.getByTestId('queue-position')).toHaveTextContent('3');
+      expect(announcement).toHaveTextContent('현재 대기 순번은 5번이에요.');
+      await act(() => vi.advanceTimersByTimeAsync(10_000));
+      expect(announcement).toHaveTextContent(
+        '현재 대기 순번은 3번이에요. 내 앞에 2명이 있어요.',
+      );
+      view.unmount();
+    } finally {
+      vi.useRealTimers();
+    }
   });
   it('앞 인원과 진행 바 값을 계산한다', () => {
     expect(aheadOf(1)).toBe(0);

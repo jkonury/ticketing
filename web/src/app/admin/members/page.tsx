@@ -1,9 +1,8 @@
 import { Suspense } from 'react';
-import Link from 'next/link';
 import { RouteLoading } from '@/components/route-loading';
 import { Page, PageHeader } from '@/components/layout/page';
 import { Badge } from '@/components/ui/badge';
-import { Button, buttonClassName } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Input, Select } from '@/components/ui/input';
 import { RecordTable } from '@/components/ui/record-table';
@@ -15,6 +14,7 @@ import {
   readSearchParam,
 } from '@/features/admin/admin-filters';
 import { MemberActions } from '@/features/admin/member-actions';
+import { NextPageLink } from '@/features/admin/next-page-link';
 
 const roleLabels: Record<string, string> = {
   USER: '일반 회원',
@@ -52,10 +52,6 @@ async function Members({ searchParams }: { searchParams: SearchParams }) {
   const page = await withSessionRedirect(() =>
     listAdminMembers({ email, status, cursor }),
   );
-  const next = new URLSearchParams();
-  if (email) next.set('email', email);
-  if (status) next.set('status', status);
-  if (page.nextCursor != null) next.set('cursor', String(page.nextCursor));
   return (
     <Page>
       <PageHeader title="회원 관리" />
@@ -128,14 +124,11 @@ async function Members({ searchParams }: { searchParams: SearchParams }) {
           },
         ]}
       />
-      {page.nextCursor != null && (
-        <Link
-          href={`/admin/members?${next}`}
-          className={buttonClassName({ variant: 'secondary' })}
-        >
-          다음 페이지
-        </Link>
-      )}
+      <NextPageLink
+        path="/admin/members"
+        filters={{ email, status }}
+        cursor={page.nextCursor}
+      />
     </Page>
   );
 }

@@ -8,17 +8,22 @@ import {
   InlineError,
   Skeleton,
 } from '@/components/ui/feedback';
-import { cx } from '@/lib/cx';
-import { call, codeOf } from './booking-shared';
-import { couponError, couponRejectReason } from './error-messages';
 import {
-  amountSchema,
+  bookingAmountSchema,
+  type BookingAmount,
+} from '@/lib/booking-contract';
+import { cx } from '@/lib/cx';
+import { bffErrorCode } from '@/features/bff/client';
+import { useBffCall } from '@/features/bff/use-bff-call';
+import { couponError, couponRejectReason } from './error-messages';
+import { useAbortableLoad } from './use-abortable-load';
+import {
   myCouponsSchema,
   POLL_INTERVAL_MS,
   POLL_MAX_ATTEMPTS,
-  type AmountView,
   type MyCoupon,
 } from './coupon-shared';
+import { formatWon } from '@/lib/money';
 
 function CouponOption({
   name,
@@ -62,13 +67,11 @@ export function CouponPanel({
   bookingId,
   amount,
   onAmount,
-  onSessionExpired,
   disabled,
 }: {
   bookingId: number;
-  amount: AmountView;
-  onAmount: (amount: AmountView) => void;
-  onSessionExpired: () => void;
+  amount: BookingAmount;
+  onAmount: (amount: BookingAmount) => void;
   disabled: boolean;
 }) {
   const [coupons, setCoupons] = useState<MyCoupon[]>([]);
@@ -80,43 +83,40 @@ export function CouponPanel({
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>(
     'loading',
   );
-  const couponLoad = useRef<AbortController | null>(null);
-  const loadCoupons = useCallback(async (signal: AbortSignal) => {
-    if (signal.aborted) return;
-    try {
-      const data = await call('/api/me/coupons', 'GET');
-      if (signal.aborted) return;
-      const now = Date.now();
-      setCoupons(
-        myCouponsSchema
-          .parse(data)
-          .filter(
-            (coupon) =>
-              coupon.status === 'ISSUED' &&
-              Date.parse(coupon.definition.validFrom) <= now &&
-              now <= Date.parse(coupon.definition.validUntil),
-          ),
-      );
-      setLoadState('ready');
-    } catch {
-      if (!signal.aborted) setLoadState('error');
-    }
-  }, []);
-  const fail = useCallback(
-    (error: unknown) => {
-      const code = codeOf(error);
-      if (code === 'SESSION_EXPIRED') onSessionExpired();
-      setMessage(couponError(code));
+  const call = useBffCall();
+  const loadCoupons = useCallback(
+    async (signal: AbortSignal) => {
+      try {
+        const data = await call('/api/me/coupons', 'GET');
+        if (signal.aborted) return;
+        const now = Date.now();
+        setCoupons(
+          myCouponsSchema
+            .parse(data)
+            .filter(
+              (coupon) =>
+                coupon.status === 'ISSUED' &&
+                Date.parse(coupon.definition.validFrom) <= now &&
+                now <= Date.parse(coupon.definition.validUntil),
+            ),
+        );
+        setLoadState('ready');
+      } catch {
+        if (!signal.aborted) setLoadState('error');
+      }
     },
-    [onSessionExpired],
+    [call],
   );
+  const fail = useCallback((error: unknown) => {
+    setMessage(couponError(bffErrorCode(error)));
+  }, []);
   const pollResult = useCallback(
     async (generation: number) => {
       try {
         for (let attempt = 0; attempt < POLL_MAX_ATTEMPTS; attempt++) {
           await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
           if (pollGeneration.current !== generation) return;
-          const next = amountSchema.parse(
+          const next = bookingAmountSchema.parse(
             await call(`/api/bookings/${bookingId}`, 'GET'),
           );
           if (pollGeneration.current !== generation) return;
@@ -130,28 +130,28 @@ export function CouponPanel({
         if (pollGeneration.current === generation) fail(error);
       }
     },
-    [bookingId, fail, onAmount],
+    [bookingId, call, fail, onAmount],
   );
-  const couponPanelRef = useCallback(
-    (element: HTMLFieldSetElement | null) => {
-      if (!element) return;
-      const controller = new AbortController();
-      couponLoad.current = controller;
-      queueMicrotask(() => void loadCoupons(controller.signal));
-      if (resumeReservation) void pollResult(++pollGeneration.current);
-      return () => {
-        controller.abort();
-        pollGeneration.current++;
-      };
+  const load = useCallback(
+    (signal: AbortSignal, reason: 'mount' | 'retry') => {
+      // 쿠폰 목록을 다시 불러와도 진행 중인 쿠폰 적용 조회는 그대로 둔다. 화면을 떠나면 멈춘다.
+      if (reason === 'mount') {
+        signal.addEventListener('abort', () => pollGeneration.current++, {
+          once: true,
+        });
+        if (resumeReservation) void pollResult(++pollGeneration.current);
+      }
+      return loadCoupons(signal);
     },
     [loadCoupons, pollResult, resumeReservation],
   );
+  const { ref: couponPanelRef, retry: reloadCoupons } = useAbortableLoad(load);
   async function apply(issuedCouponId: number) {
     setPicking(issuedCouponId);
     setBusy(true);
     setMessage('');
     try {
-      const next = amountSchema.parse(
+      const next = bookingAmountSchema.parse(
         await call(`/api/bookings/${bookingId}/coupon`, 'PUT', {
           issuedCouponId,
         }),
@@ -172,7 +172,7 @@ export function CouponPanel({
     setBusy(true);
     setMessage('');
     try {
-      const next = amountSchema.parse(
+      const next = bookingAmountSchema.parse(
         await call(`/api/bookings/${bookingId}/coupon`, 'DELETE'),
       );
       pollGeneration.current++;
@@ -207,9 +207,7 @@ export function CouponPanel({
       <legend className="px-1 text-body font-semibold text-fg">쿠폰</legend>
       {coupon?.state === 'RESERVING' && <p>쿠폰을 적용하고 있어요.</p>}
       {coupon?.state === 'RESERVED' && (
-        <p>
-          쿠폰 적용됨: -{(coupon.discountAmount ?? 0).toLocaleString('ko-KR')}원
-        </p>
+        <p>쿠폰 적용됨: -{formatWon(coupon.discountAmount ?? 0)}</p>
       )}
       {coupon?.state === 'REJECTED' && (
         <InlineError role="alert">
@@ -231,8 +229,7 @@ export function CouponPanel({
               variant="secondary"
               onClick={() => {
                 setLoadState('loading');
-                if (couponLoad.current)
-                  void loadCoupons(couponLoad.current.signal);
+                reloadCoupons();
               }}
             >
               다시 시도

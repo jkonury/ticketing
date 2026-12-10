@@ -12,6 +12,7 @@ import { SeatGrid, seatLabel } from './seat-grid';
 import { SeatSummary } from './seat-summary';
 import type { Seat, SeatStatus } from './booking-shared';
 import { motionViolations } from '@/lib/motion-classes';
+import { seatGradeColors } from '@/lib/seat-grade';
 
 const seats: Seat[] = [
   ...[1, 2, 3].map((number) => ({
@@ -40,10 +41,20 @@ const statuses: Record<number, SeatStatus> = {
   13: 'AVAILABLE',
 };
 
+// 실제 화면에서는 Seats가 한 번 계산해 SeatGrid에 넘긴다.
+function gradeProps(layout: Seat[]) {
+  const grades = seatGradeColors(layout);
+  return {
+    grades,
+    colors: new Map(grades.map(({ grade, color }) => [grade, color])),
+  };
+}
+
 function setup(selected: number[] = [], onToggle = vi.fn(), layout = seats) {
   render(
     <SeatGrid
       seats={layout}
+      {...gradeProps(layout)}
       statuses={statuses}
       selected={selected}
       flashing={new Set([2])}
@@ -231,6 +242,7 @@ describe('좌석 그리드', () => {
     const layout = [...seats, { ...seats[0], seatId: 30, section: 'B' }];
     const props = {
       seats: layout,
+      ...gradeProps(layout),
       selected: [],
       flashing: new Set<number>(),
       interactive: true,
@@ -319,6 +331,7 @@ describe('좌석 그리드', () => {
       return (
         <SeatGrid
           seats={seats}
+          {...gradeProps(seats)}
           statuses={statuses}
           selected={selected}
           flashing={new Set()}

@@ -2,16 +2,18 @@
 
 import { useCallback, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Dialog, DialogClose, DialogContent } from '@/components/ui/dialog';
 import { cx } from '@/lib/cx';
 import { InlineError } from '@/components/ui/feedback';
-import { call, codeOf, type Booking } from './booking-shared';
+import { bffErrorCode } from '@/features/bff/client';
+import { useBffCall } from '@/features/bff/use-bff-call';
+import type { Booking } from './booking-shared';
 import { bookingError } from './error-messages';
 import { CouponPanel } from './coupon-panel';
-import type { AmountView } from './coupon-shared';
+import type { BookingAmount } from '@/lib/booking-contract';
+import { formatWon } from '@/lib/money';
 
 const WARNING_SECONDS = 60;
 
@@ -23,12 +25,12 @@ export function formatRemaining(seconds: number): string {
 
 export function Payment({
   booking,
-  initialAmount = {},
+  initialAmount,
   onRequested,
   onReset,
 }: {
   booking: Booking;
-  initialAmount?: AmountView;
+  initialAmount: BookingAmount;
   onRequested: () => void;
   onReset: () => void;
 }) {
@@ -43,8 +45,7 @@ export function Payment({
   const [notice, setNotice] = useState('');
   const [amount, setAmount] = useState(initialAmount);
   const paymentKey = useRef<string | null>(null);
-  const router = useRouter();
-  const onSessionExpired = useCallback(() => router.push('/login'), [router]);
+  const call = useBffCall();
   const countdownRef = useCallback(
     (element: HTMLElement | null) => {
       if (!element) return;
@@ -65,8 +66,7 @@ export function Payment({
   const [warned, setWarned] = useState(false);
   if (warning && !warned) setWarned(true);
   const handleFailure = (error: unknown) => {
-    const code = codeOf(error);
-    if (code === 'SESSION_EXPIRED') onSessionExpired();
+    const code = bffErrorCode(error);
     if (code === 'BOOKING_EXPIRED') setExpiredByServer(true);
     setNotice(bookingError(code));
   };
@@ -99,13 +99,6 @@ export function Payment({
   const percent =
     total > 0 ? Math.round((displayedRemaining / total) * 100) : 0;
   const tone = warning || expired;
-  const listAmount = amount.listAmount ?? booking.totalAmount;
-  const payable = amount.payableAmount ?? booking.totalAmount;
-  const discount =
-    amount.discountAmount ??
-    (amount.coupon?.state === 'RESERVED'
-      ? (amount.coupon.discountAmount ?? 0)
-      : 0);
   return (
     <div className="grid gap-5 max-lg:pb-28">
       <section
@@ -177,7 +170,6 @@ export function Payment({
             bookingId={booking.bookingId}
             amount={amount}
             onAmount={setAmount}
-            onSessionExpired={onSessionExpired}
             disabled={pending || expired}
           />
         </Card>
@@ -187,13 +179,13 @@ export function Payment({
             <dl className="grid gap-2 text-body">
               <div className="flex justify-between gap-2">
                 <dt className="text-fg-muted">정가</dt>
-                <dd>{listAmount.toLocaleString('ko-KR')}원</dd>
+                <dd>{formatWon(amount.listAmount)}</dd>
               </div>
-              {discount > 0 && (
+              {amount.discountAmount > 0 && (
                 <div className="flex justify-between gap-2">
                   <dt className="text-fg-muted">쿠폰 할인</dt>
                   <dd className="text-danger-strong">
-                    -{discount.toLocaleString('ko-KR')}원
+                    -{formatWon(amount.discountAmount)}
                   </dd>
                 </div>
               )}
@@ -204,7 +196,7 @@ export function Payment({
                     data-testid="payable-amount"
                     className="text-title font-bold text-brand"
                   >
-                    {payable.toLocaleString('ko-KR')}원
+                    {formatWon(amount.payableAmount)}
                   </strong>
                 </dd>
               </div>

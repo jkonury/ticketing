@@ -4,7 +4,8 @@ import { useMemo, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import { z } from 'zod';
 
-type State = 'connecting' | 'open' | 'reconnecting' | 'closed' | 'failed';
+export type StreamState =
+  'connecting' | 'open' | 'reconnecting' | 'closed' | 'failed';
 type Options = {
   request: { kind: 'queue' | 'seats'; scheduleId: number };
   handlers: Record<string, (data: unknown, id: string | null) => void>;
@@ -22,11 +23,11 @@ function createEventStream(
   onSessionExpired: () => void,
 ) {
   let options: Options | undefined;
-  let state: State = 'connecting';
+  let state: StreamState = 'connecting';
   let notify: (() => void) | undefined;
   let stopConnection: (() => void) | undefined;
 
-  function setState(next: State) {
+  function setState(next: StreamState) {
     state = next;
     notify?.();
   }
@@ -165,7 +166,7 @@ function createEventStream(
   };
 }
 
-const initialSnapshot = (): State => 'connecting';
+const initialSnapshot = (): StreamState => 'connecting';
 
 export function useEventStream(options: Options) {
   const { kind, scheduleId } = options.request;
@@ -178,6 +179,9 @@ export function useEventStream(options: Options) {
       ),
     [kind, scheduleId, enabled, freshSnapshot, router],
   );
+  // 이벤트와 재연결은 렌더 밖에서 들어오므로 렌더마다 최신 handlers를 건네 둔다. 참조만
+  // 바꾸는 멱등 호출이라 렌더 중에 불러도 안전하며, 호출처가 요소에 ref를 달 필요가 없다.
+  stream.update(options);
   const state = useSyncExternalStore(
     stream.subscribe,
     stream.getSnapshot,
@@ -187,8 +191,5 @@ export function useEventStream(options: Options) {
     state,
     close: stream.close,
     restart: stream.restart,
-    attach(element: HTMLElement | null) {
-      if (element) stream.update(options);
-    },
   };
 }

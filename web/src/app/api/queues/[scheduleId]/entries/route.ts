@@ -1,15 +1,13 @@
-import { assertSameOrigin } from '@/server/auth/csrf';
 import { enterQueue } from '@/server/api/queue';
-import { errorResponse, positiveId } from '@/server/api/route-utils';
-export async function POST(
-  request: Request,
-  context: { params: Promise<{ scheduleId: string }> },
-) {
-  try {
-    assertSameOrigin(request.headers);
+import {
+  mutationRoute,
+  positiveId,
+  type ParamsContext,
+} from '@/server/api/route-utils';
+
+export const POST = mutationRoute(
+  async (_request, context: ParamsContext<'scheduleId'>) => {
     const { scheduleId } = await context.params;
     return Response.json(await enterQueue(positiveId.parse(scheduleId)));
-  } catch (error) {
-    return errorResponse(error);
-  }
-}
+  },
+);
