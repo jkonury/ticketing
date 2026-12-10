@@ -1,11 +1,13 @@
 import { getBooking } from '@/server/api/booking';
 import { toBookingAmount } from '@/server/api/booking-view';
-import { errorResponse, positiveId } from '@/server/api/route-utils';
-export async function GET(
-  _request: Request,
-  context: { params: Promise<{ id: string }> },
-) {
-  try {
+import {
+  positiveId,
+  queryRoute,
+  type ParamsContext,
+} from '@/server/api/route-utils';
+
+export const GET = queryRoute(
+  async (_request, context: ParamsContext<'id'>) => {
     const { id } = await context.params;
     const booking = await getBooking(positiveId.parse(id));
     return Response.json({
@@ -15,7 +17,5 @@ export async function GET(
       expiresAt: booking.expiresAt,
       ...toBookingAmount(booking),
     });
-  } catch (error) {
-    return errorResponse(error);
-  }
-}
+  },
+);

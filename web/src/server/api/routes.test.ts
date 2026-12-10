@@ -1,3 +1,5 @@
+import { readdirSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   bookingAmountSchema,
@@ -7,7 +9,11 @@ import { ApiError } from '@/lib/problem';
 import { NextRequest } from 'next/server';
 import { proxy } from '@/proxy';
 import { GET as bookingGet } from '@/app/api/bookings/[id]/route';
-import { createGatewayClient, gateway } from './gateway-client';
+import {
+  createGatewayClient,
+  gateway,
+  SessionExpiredError,
+} from './gateway-client';
 import { createSseTicket } from './member';
 import { POST as ticketPost } from '@/app/api/streams/tickets/route';
 import { POST as claimPost } from '@/app/api/coupons/[definitionId]/claims/route';
@@ -15,8 +21,13 @@ import {
   PUT as couponPut,
   DELETE as couponDelete,
 } from '@/app/api/bookings/[id]/coupon/route';
-import { applyBookingCoupon, removeBookingCoupon } from './coupon';
+import { applyBookingCoupon, claimCoupon, removeBookingCoupon } from './coupon';
 import { POST as bookingPost } from '@/app/api/bookings/route';
+import { POST as cancelPost } from '@/app/api/bookings/[id]/cancel/route';
+import { POST as paymentPost } from '@/app/api/bookings/[id]/payments/route';
+import { POST as posterUploadPost } from '@/app/api/poster-uploads/route';
+import { POST as queueEnterPost } from '@/app/api/queues/[scheduleId]/entries/route';
+import { DELETE as queueLeaveDelete } from '@/app/api/queues/[scheduleId]/entries/me/route';
 vi.mock('./gateway-client', async (original) => {
   const actual = await original<typeof import('./gateway-client')>();
   return { ...actual, gateway: { call: vi.fn() } };
@@ -416,5 +427,146 @@ describe('예매 금액 응답 형식', () => {
     );
 
     expect(response.status).toBe(200);
+  });
+});
+
+describe('변경 Route Handler 공통 보호', () => {
+  type Handler = (request: Request, context: never) => Promise<Response>;
+  const mutations: {
+    key: string;
+    handler: Handler;
+    params?: Record<string, string>;
+    body?: unknown;
+  }[] = [
+    {
+      key: 'POST /api/bookings',
+      handler: bookingPost,
+      body: { scheduleId: 1, seatIds: [1], idempotencyKey: 'key' },
+    },
+    {
+      key: 'POST /api/bookings/[id]/cancel',
+      handler: cancelPost,
+      params: { id: '1' },
+    },
+    {
+      key: 'PUT /api/bookings/[id]/coupon',
+      handler: couponPut,
+      params: { id: '1' },
+      body: { issuedCouponId: 2 },
+    },
+    {
+      key: 'DELETE /api/bookings/[id]/coupon',
+      handler: couponDelete,
+      params: { id: '1' },
+    },
+    {
+      key: 'POST /api/bookings/[id]/payments',
+      handler: paymentPost,
+      params: { id: '1' },
+      body: { idempotencyKey: 'key' },
+    },
+    {
+      key: 'POST /api/coupons/[definitionId]/claims',
+      handler: claimPost,
+      params: { definitionId: '1' },
+    },
+    {
+      key: 'POST /api/poster-uploads',
+      handler: posterUploadPost,
+      body: { performanceId: 1, contentType: 'image/png' },
+    },
+    {
+      key: 'POST /api/queues/[scheduleId]/entries',
+      handler: queueEnterPost,
+      params: { scheduleId: '1' },
+    },
+    {
+      key: 'DELETE /api/queues/[scheduleId]/entries/me',
+      handler: queueLeaveDelete,
+      params: { scheduleId: '1' },
+    },
+    {
+      key: 'POST /api/streams/tickets',
+      handler: ticketPost,
+      body: { kind: 'queue', scheduleId: 1 },
+    },
+  ];
+  const method = (key: string) => key.split(' ')[0];
+
+  function call(
+    entry: (typeof mutations)[number],
+    origin: string | null,
+  ): Promise<Response> {
+    const headers: Record<string, string> = {
+      'content-type': 'application/json',
+    };
+    if (origin) headers.origin = origin;
+    return entry.handler(
+      new Request('http://localhost:13000/api/x', {
+        method: method(entry.key),
+        headers,
+        ...(entry.body === undefined
+          ? {}
+          : { body: JSON.stringify(entry.body) }),
+      }),
+      { params: Promise.resolve(entry.params ?? {}) } as never,
+    );
+  }
+
+  it.each(mutations)(
+    '$key는 다른 Origin이면 백엔드를 부르지 않고 403으로 거부한다',
+    async (entry) => {
+      const response = await call(entry, 'https://evil.test');
+
+      expect(response.status).toBe(403);
+      expect(await response.json()).toEqual({
+        status: 403,
+        code: 'CSRF_REJECTED',
+      });
+      expect(gateway.call).not.toHaveBeenCalled();
+      expect(claimCoupon).not.toHaveBeenCalled();
+      expect(applyBookingCoupon).not.toHaveBeenCalled();
+      expect(removeBookingCoupon).not.toHaveBeenCalled();
+      expect(createSseTicket).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(mutations)(
+    '$key는 세션이 없으면 SESSION_EXPIRED 401로 응답한다',
+    async (entry) => {
+      const expired = new SessionExpiredError();
+      vi.mocked(gateway.call).mockRejectedValue(expired);
+      vi.mocked(claimCoupon).mockRejectedValue(expired);
+      vi.mocked(applyBookingCoupon).mockRejectedValue(expired);
+      vi.mocked(removeBookingCoupon).mockRejectedValue(expired);
+      vi.mocked(createSseTicket).mockRejectedValue(expired);
+
+      const response = await call(entry, 'http://localhost:13000');
+
+      expect(response.status).toBe(401);
+      expect(await response.json()).toEqual({
+        status: 401,
+        code: 'SESSION_EXPIRED',
+      });
+    },
+  );
+
+  it('app/api의 모든 변경 Route Handler가 위 표에 있다', async () => {
+    const root = `${resolve(process.cwd(), 'src/app/api')}/`;
+    const found: string[] = [];
+    for (const file of readdirSync(root, {
+      recursive: true,
+      encoding: 'utf8',
+    })) {
+      if (!file.endsWith('route.ts')) continue;
+      const routeModule = (await import(
+        /* @vite-ignore */ `${root}${file}`
+      )) as Record<string, unknown>;
+      for (const name of ['POST', 'PUT', 'PATCH', 'DELETE'])
+        if (typeof routeModule[name] === 'function')
+          found.push(`${name} /api/${file.replace(/\/?route\.ts$/, '')}`);
+    }
+
+    expect(found.sort()).toEqual(mutations.map(({ key }) => key).sort());
   });
 });

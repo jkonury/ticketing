@@ -123,7 +123,7 @@ approved_at: 2026-12-10T16:39:46+09:00
 
 ### T7. 변경 Route Handler와 관리자 Server Action 래퍼
 
-- [ ] 완료
+- [x] 완료
 - Blocked by: T1, T3, T6
 - 변경 범위와 제약:
   - `server/api/route-utils.ts`에 `mutationRoute(handler)`(`assertSameOrigin` 뒤 실행, 오류는 `errorResponse`)와 `queryRoute(handler)`를 추가한다. `app/api/` 아래 모든 Route Handler를 옮긴다. 변경 메서드(POST·PUT·DELETE)는 모두 `mutationRoute`를 쓴다.
