@@ -3,8 +3,8 @@
 import { useCallback, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Page } from '@/components/layout/page';
+import { bffFetch } from '@/features/bff/client';
 import {
-  call,
   type Admission,
   type AdmissionResetReason,
   type Schedule,
@@ -49,7 +49,7 @@ export function BookingFlow({
         // 나가므로 입장과 좌석 선택 상태도 버려야 돌아왔을 때 대기열부터 다시 시작한다.
         setAdmission(undefined);
         const timer = setTimeout(() => {
-          void call(`/api/queues/${scheduleId}/entries/me`, 'DELETE').catch(
+          void bffFetch(`/api/queues/${scheduleId}/entries/me`, 'DELETE').catch(
             () => {},
           );
         }, 0);

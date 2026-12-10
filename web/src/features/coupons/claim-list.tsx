@@ -1,12 +1,12 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { EmptyState, InlineError } from '@/components/ui/feedback';
 import { formatSeoul } from '@/lib/datetime';
-import { call, codeOf } from '@/features/booking/booking-shared';
+import { bffErrorCode } from '@/features/bff/client';
+import { useBffCall } from '@/features/bff/use-bff-call';
 import { couponError } from '@/features/booking/error-messages';
 import { formatWon } from '@/lib/money';
 
@@ -21,7 +21,7 @@ export type ClaimableCoupon = {
   claimed: boolean;
 };
 export function ClaimList({ coupons }: { coupons: ClaimableCoupon[] }) {
-  const router = useRouter();
+  const call = useBffCall();
   const [claimed, setClaimed] = useState<number[]>([]);
   const [pending, setPending] = useState<number | null>(null);
   const [message, setMessage] = useState('');
@@ -32,8 +32,7 @@ export function ClaimList({ coupons }: { coupons: ClaimableCoupon[] }) {
       await call(`/api/coupons/${id}/claims`, 'POST');
       setClaimed((ids) => [...ids, id]);
     } catch (error) {
-      const code = codeOf(error);
-      if (code === 'SESSION_EXPIRED') router.push('/login');
+      const code = bffErrorCode(error);
       if (code === 'COUPON_ALREADY_CLAIMED') setClaimed((ids) => [...ids, id]);
       setMessage(couponError(code));
     } finally {

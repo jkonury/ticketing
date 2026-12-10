@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { Info } from 'lucide-react';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
@@ -10,11 +9,11 @@ import { Card } from '@/components/ui/card';
 import { Poster } from '@/components/ui/poster';
 import { formatSeoul } from '@/lib/datetime';
 import { InlineError, LoadingState } from '@/components/ui/feedback';
+import { bffErrorCode } from '@/features/bff/client';
+import { useBffCall } from '@/features/bff/use-bff-call';
 import { useEventStream } from '@/features/stream/use-event-stream';
 import {
   admissionSchema,
-  call,
-  codeOf,
   queueSchema,
   type Admission,
   type AdmissionResetReason,
@@ -56,7 +55,7 @@ export function Queue({
   const latest = useRef<number | null>(null);
   const registration = useRef<AbortController | null>(null);
   const stopWaitingTimers = useRef<(() => void) | null>(null);
-  const router = useRouter();
+  const call = useBffCall();
   if (initial === null && position !== null) setInitial(position);
   const updatePosition = useCallback((next: number | null) => {
     latest.current = next;
@@ -92,12 +91,10 @@ export function Queue({
         };
       } catch (failure) {
         if (signal.aborted) return;
-        const code = codeOf(failure);
-        if (code === 'SESSION_EXPIRED') router.push('/login');
-        setError(bookingError(code));
+        setError(bookingError(bffErrorCode(failure)));
       }
     },
-    [scheduleId, onAdmitted, router, updatePosition],
+    [scheduleId, call, onAdmitted, updatePosition],
   );
   const queueRef = useCallback(
     (element: HTMLDivElement | null) => {
@@ -135,7 +132,10 @@ export function Queue({
           updatePosition(entry.position ?? null);
         }
       } catch (failure) {
-        if (!signal.aborted && codeOf(failure) === 'QUEUE_ENTRY_NOT_FOUND')
+        if (
+          !signal.aborted &&
+          bffErrorCode(failure) === 'QUEUE_ENTRY_NOT_FOUND'
+        )
           showRemoved();
       }
     },

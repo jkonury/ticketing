@@ -90,7 +90,7 @@ approved_at: 2026-12-10T16:39:46+09:00
 
 ### T5. 클라이언트 BFF 호출기와 `useBffCall`
 
-- [ ] 완료
+- [x] 완료
 - Blocked by: T4
 - 변경 범위와 제약:
   - `features/bff/client.ts`에 `bffFetch(path, method, body?)`와 `BffError(code, status, seatIds?)`를 둔다. 204는 `null`, 오류 응답은 `BffError`로 던진다. 본문을 해석하지 못하면 코드는 `UNKNOWN`이다.

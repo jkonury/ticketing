@@ -47,6 +47,7 @@ describe('결제 페이지', () => {
     vi.mocked(getSchedule).mockRejectedValue(new ApiError(504));
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json([])));
     router.replace.mockClear();
+    router.push.mockClear();
   });
 
   afterEach(() => {
@@ -154,5 +155,22 @@ describe('결제 페이지', () => {
       method: 'POST',
     });
     expect(router.replace).toHaveBeenCalledWith('/booking/3');
+  });
+
+  it('결제 요청 중 세션이 만료되면 로그인 화면으로 한 번만 이동한다', async () => {
+    vi.mocked(fetch).mockImplementation(async (path) =>
+      path === '/api/me/coupons'
+        ? Response.json([])
+        : Response.json({ code: 'SESSION_EXPIRED' }, { status: 401 }),
+    );
+    await openPayment();
+
+    await act(async () =>
+      fireEvent.click(screen.getByRole('button', { name: '결제하기' })),
+    );
+
+    expect(router.push).toHaveBeenCalledTimes(1);
+    expect(router.push).toHaveBeenCalledWith('/login');
+    expect(screen.getByRole('alert')).toHaveTextContent('로그인이 만료됐어요.');
   });
 });

@@ -2,13 +2,14 @@
 
 import { useCallback, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Dialog, DialogClose, DialogContent } from '@/components/ui/dialog';
 import { cx } from '@/lib/cx';
 import { InlineError } from '@/components/ui/feedback';
-import { call, codeOf, type Booking } from './booking-shared';
+import { bffErrorCode } from '@/features/bff/client';
+import { useBffCall } from '@/features/bff/use-bff-call';
+import type { Booking } from './booking-shared';
 import { bookingError } from './error-messages';
 import { CouponPanel } from './coupon-panel';
 import type { AmountView } from './coupon-shared';
@@ -44,8 +45,7 @@ export function Payment({
   const [notice, setNotice] = useState('');
   const [amount, setAmount] = useState(initialAmount);
   const paymentKey = useRef<string | null>(null);
-  const router = useRouter();
-  const onSessionExpired = useCallback(() => router.push('/login'), [router]);
+  const call = useBffCall();
   const countdownRef = useCallback(
     (element: HTMLElement | null) => {
       if (!element) return;
@@ -66,8 +66,7 @@ export function Payment({
   const [warned, setWarned] = useState(false);
   if (warning && !warned) setWarned(true);
   const handleFailure = (error: unknown) => {
-    const code = codeOf(error);
-    if (code === 'SESSION_EXPIRED') onSessionExpired();
+    const code = bffErrorCode(error);
     if (code === 'BOOKING_EXPIRED') setExpiredByServer(true);
     setNotice(bookingError(code));
   };
@@ -178,7 +177,6 @@ export function Payment({
             bookingId={booking.bookingId}
             amount={amount}
             onAmount={setAmount}
-            onSessionExpired={onSessionExpired}
             disabled={pending || expired}
           />
         </Card>

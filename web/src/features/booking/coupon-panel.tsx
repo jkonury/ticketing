@@ -9,7 +9,8 @@ import {
   Skeleton,
 } from '@/components/ui/feedback';
 import { cx } from '@/lib/cx';
-import { call, codeOf } from './booking-shared';
+import { bffErrorCode } from '@/features/bff/client';
+import { useBffCall } from '@/features/bff/use-bff-call';
 import { couponError, couponRejectReason } from './error-messages';
 import {
   amountSchema,
@@ -63,13 +64,11 @@ export function CouponPanel({
   bookingId,
   amount,
   onAmount,
-  onSessionExpired,
   disabled,
 }: {
   bookingId: number;
   amount: AmountView;
   onAmount: (amount: AmountView) => void;
-  onSessionExpired: () => void;
   disabled: boolean;
 }) {
   const [coupons, setCoupons] = useState<MyCoupon[]>([]);
@@ -82,35 +81,34 @@ export function CouponPanel({
     'loading',
   );
   const couponLoad = useRef<AbortController | null>(null);
-  const loadCoupons = useCallback(async (signal: AbortSignal) => {
-    if (signal.aborted) return;
-    try {
-      const data = await call('/api/me/coupons', 'GET');
+  const call = useBffCall();
+  const loadCoupons = useCallback(
+    async (signal: AbortSignal) => {
       if (signal.aborted) return;
-      const now = Date.now();
-      setCoupons(
-        myCouponsSchema
-          .parse(data)
-          .filter(
-            (coupon) =>
-              coupon.status === 'ISSUED' &&
-              Date.parse(coupon.definition.validFrom) <= now &&
-              now <= Date.parse(coupon.definition.validUntil),
-          ),
-      );
-      setLoadState('ready');
-    } catch {
-      if (!signal.aborted) setLoadState('error');
-    }
-  }, []);
-  const fail = useCallback(
-    (error: unknown) => {
-      const code = codeOf(error);
-      if (code === 'SESSION_EXPIRED') onSessionExpired();
-      setMessage(couponError(code));
+      try {
+        const data = await call('/api/me/coupons', 'GET');
+        if (signal.aborted) return;
+        const now = Date.now();
+        setCoupons(
+          myCouponsSchema
+            .parse(data)
+            .filter(
+              (coupon) =>
+                coupon.status === 'ISSUED' &&
+                Date.parse(coupon.definition.validFrom) <= now &&
+                now <= Date.parse(coupon.definition.validUntil),
+            ),
+        );
+        setLoadState('ready');
+      } catch {
+        if (!signal.aborted) setLoadState('error');
+      }
     },
-    [onSessionExpired],
+    [call],
   );
+  const fail = useCallback((error: unknown) => {
+    setMessage(couponError(bffErrorCode(error)));
+  }, []);
   const pollResult = useCallback(
     async (generation: number) => {
       try {
@@ -131,7 +129,7 @@ export function CouponPanel({
         if (pollGeneration.current === generation) fail(error);
       }
     },
-    [bookingId, fail, onAmount],
+    [bookingId, call, fail, onAmount],
   );
   const couponPanelRef = useCallback(
     (element: HTMLFieldSetElement | null) => {

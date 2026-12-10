@@ -43,10 +43,6 @@ export const queueSchema = z.object({
   expiresAt: z.string().nullish(),
 });
 export const bookingSchema = z.object({ bookingId: z.int().positive() });
-export const errorSchema = z.object({
-  code: z.string(),
-  seatIds: z.array(z.number()).optional(),
-});
 export const statusSchema = z.enum(['AVAILABLE', 'HELD', 'SOLD']);
 export type SeatStatus = z.infer<typeof statusSchema>;
 export const snapshotSchema = z.object({
@@ -56,22 +52,3 @@ export const changeSchema = z.object({
   seatIds: z.array(z.number()),
   status: statusSchema,
 });
-
-export async function call(path: string, method: string, body?: unknown) {
-  const response = await fetch(path, {
-    method,
-    ...(body === undefined
-      ? {}
-      : {
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body),
-        }),
-  });
-  const data: unknown = response.status === 204 ? null : await response.json();
-  if (!response.ok) throw errorSchema.parse(data);
-  return data;
-}
-export function codeOf(error: unknown) {
-  const result = errorSchema.safeParse(error);
-  return result.success ? result.data.code : 'UNKNOWN';
-}

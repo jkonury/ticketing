@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useBffCall } from '@/features/bff/use-bff-call';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -20,15 +21,13 @@ export function CancelButton({
   const [error, setError] = useState(false);
   const [open, setOpen] = useState(false);
   const router = useRouter();
+  const call = useBffCall();
   const label = awaitingPayment ? '취소' : '예매 취소';
   async function cancel() {
     setPending(true);
     setError(false);
     try {
-      const response = await fetch(`/api/bookings/${id}/cancel`, {
-        method: 'POST',
-      });
-      if (!response.ok) throw new Error('cancel');
+      await call(`/api/bookings/${id}/cancel`, 'POST');
       setOpen(false);
       router.refresh();
     } catch {

@@ -359,6 +359,34 @@ describe('예매 흐름', () => {
     expect(second.seatIds).toEqual([2]);
     expect(second.idempotencyKey).not.toBe(first.idempotencyKey);
   });
+  it('좌석 선점 중 세션이 만료되면 로그인 화면으로 한 번만 이동한다', async () => {
+    await openSeats();
+    vi.mocked(fetch).mockResolvedValueOnce(
+      response({ code: 'SESSION_EXPIRED' }, 401) as Response,
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: /A구역 3열 1번.*선택 가능/ }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: '1석 예매하기' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '로그인이 만료됐어요.',
+    );
+    expect(router.push).toHaveBeenCalledTimes(1);
+    expect(router.push).toHaveBeenCalledWith('/login');
+  });
+  it('대기열 등록 중 세션이 만료되면 로그인 화면으로 한 번만 이동한다', async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      response({ code: 'SESSION_EXPIRED' }, 401) as Response,
+    );
+    render(<Queue schedule={schedule} onAdmitted={vi.fn()} />);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '로그인이 만료됐어요.',
+    );
+    expect(router.push).toHaveBeenCalledTimes(1);
+    expect(router.push).toHaveBeenCalledWith('/login');
+  });
   it('좌석 확보 중 중복 제출을 막고 같은 선택으로 재시도할 때 멱등 키를 유지한다', async () => {
     await openSeats();
     const firstRequest = Promise.withResolvers<Response>();

@@ -1,17 +1,15 @@
 'use client';
 
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { seatGradeColors } from '@/lib/seat-grade';
+import { BffError, bffErrorCode } from '@/features/bff/client';
+import { useBffCall } from '@/features/bff/use-bff-call';
 import { useEventStream } from '@/features/stream/use-event-stream';
 import {
   bookingSchema,
-  call,
   changeSchema,
-  codeOf,
-  errorSchema,
   snapshotSchema,
   seatName,
   SEAT_LIMIT,
@@ -56,7 +54,7 @@ export function Seats({
   const key = useRef<string | null>(null);
   const selection = useRef<number[]>([]);
   const submitting = useRef(false);
-  const router = useRouter();
+  const call = useBffCall();
   const updateSelection = useCallback((ids: number[]) => {
     selection.current = ids;
     key.current = null;
@@ -170,9 +168,7 @@ export function Seats({
     } catch (error) {
       submitting.current = false;
       setPending(false);
-      const code = codeOf(error);
-      const parsed = errorSchema.safeParse(error);
-      if (code === 'SESSION_EXPIRED') router.push('/login');
+      const code = bffErrorCode(error);
       if (
         code === 'ADMISSION_TOKEN_INVALID' ||
         code === 'ADMISSION_TOKEN_REQUIRED'
@@ -181,11 +177,11 @@ export function Seats({
         return;
       }
       if (
+        error instanceof BffError &&
         code === 'SEAT_ALREADY_HELD' &&
-        parsed.success &&
-        parsed.data.seatIds
+        error.seatIds
       ) {
-        const ids = new Set(parsed.data.seatIds);
+        const ids = new Set(error.seatIds);
         const conflicts = new Set(requested.filter((id) => ids.has(id)));
         removeConflicts(conflicts);
         setNotice(conflictNotice(seats, conflicts));

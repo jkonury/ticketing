@@ -2,13 +2,13 @@
 
 import { useCallback, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { z } from 'zod';
 import { Card } from '@/components/ui/card';
 import { LoadingState } from '@/components/ui/feedback';
 import { buttonClassName } from '@/components/ui/button';
 import { cx } from '@/lib/cx';
-import { call, codeOf } from './booking-shared';
+import { bffErrorCode } from '@/features/bff/client';
+import { useBffCall } from '@/features/bff/use-bff-call';
 import { POLL_INTERVAL_MS } from './coupon-shared';
 
 const paymentResultSchema = z.object({
@@ -26,7 +26,7 @@ export function PaymentProcessing({
   bookingId: number;
   onResult: (result: PaymentResult) => void;
 }) {
-  const router = useRouter();
+  const call = useBffCall();
   const [waiting, setWaiting] = useState(true);
   const pollingRef = useCallback(
     (element: HTMLDivElement | null) => {
@@ -45,10 +45,8 @@ export function PaymentProcessing({
           }
         } catch (error) {
           if (!active) return;
-          if (codeOf(error) === 'SESSION_EXPIRED') {
-            router.push('/login');
-            return;
-          }
+          // 세션 만료는 useBffCall이 로그인 화면으로 보냈으니 조회를 멈춘다.
+          if (bffErrorCode(error) === 'SESSION_EXPIRED') return;
         }
 
         if (attempt < MAX_ATTEMPTS) {
@@ -64,7 +62,7 @@ export function PaymentProcessing({
         clearTimeout(timer);
       };
     },
-    [bookingId, onResult, router],
+    [bookingId, call, onResult],
   );
 
   return (
