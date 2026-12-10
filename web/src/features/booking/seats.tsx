@@ -194,10 +194,10 @@ export function Seats({
       setNotice(bookingError(code));
     }
   }
+  const grades = useMemo(() => seatGradeColors(seats), [seats]);
   const gradeColors = useMemo(
-    () =>
-      new Map(seatGradeColors(seats).map(({ grade, color }) => [grade, color])),
-    [seats],
+    () => new Map(grades.map(({ grade, color }) => [grade, color])),
+    [grades],
   );
   const chosen = seats.filter((seat) => selected.includes(seat.seatId));
   const toggle = useCallback(
@@ -265,6 +265,8 @@ export function Seats({
         </div>
         <SeatGrid
           seats={seats}
+          grades={grades}
+          colors={gradeColors}
           statuses={statuses}
           selected={selected}
           flashing={flashing}

@@ -72,7 +72,7 @@ approved_at: 2026-12-10T16:39:46+09:00
 
 ### T4. 매직 넘버와 작은 중복 정리
 
-- [ ] 완료
+- [x] 완료
 - Blocked by: T2
 - 변경 범위와 제약:
   - `globals.css`에 헤더 높이 변수 `--header-height`를 둔다(현재 `h-14`/`md:h-16`에 테두리 1px, 57px/65px). `site-header.tsx`, `seat-grid.tsx:408`의 `top-[57px] md:top-[65px]`, `revealSeat`의 `65`가 이 변수를 쓰게 한다.

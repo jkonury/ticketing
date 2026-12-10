@@ -12,7 +12,7 @@ import {
 } from 'react';
 import { Button } from '@/components/ui/button';
 import { cx } from '@/lib/cx';
-import { seatGradeColors } from '@/lib/seat-grade';
+import type { SeatGradeColor } from '@/lib/seat-grade';
 import { seatName, type Seat, type SeatStatus } from './booking-shared';
 import { useDragScroll } from './use-drag-scroll';
 import { formatWon } from '@/lib/money';
@@ -110,6 +110,15 @@ type SeatNavigation = {
 };
 type SeatColors = ReadonlyMap<string, string>;
 
+/** 포커스한 좌석과 화면 가장자리·고정 요소 사이에 남기는 여백(px). */
+const FOCUS_SPACE = 5;
+/** 행 이름표와 좌석 사이의 여백(px). */
+const LABEL_GAP = 4;
+/** 오른쪽에 좌석이 더 있을 때 가장자리를 덮는 그라데이션의 폭(px, `w-6`). */
+const MORE_SEATS_FADE_WIDTH = 24;
+/** 예매 요약이 하단 고정에서 옆 칸으로 바뀌는 폭. 표준 `lg` 브레이크포인트와 같다. */
+const SUMMARY_SIDE_QUERY = '(min-width: 64rem)';
+
 function revealSeat(button: HTMLButtonElement) {
   const viewport = button.closest<HTMLElement>('[data-seat-viewport]');
   const label = button.parentElement?.previousElementSibling;
@@ -118,27 +127,45 @@ function revealSeat(button: HTMLButtonElement) {
 
   const seat = button.getBoundingClientRect();
   if (seat.width === 0) return;
-  const focusSpace = 5;
-  const left = label.getBoundingClientRect().right + 4;
+  const left = label.getBoundingClientRect().right + LABEL_GAP;
   const remaining =
     viewport.scrollWidth - viewport.clientWidth - viewport.scrollLeft;
   const right =
-    viewport.getBoundingClientRect().right - (remaining > 1 ? 24 : focusSpace);
-  const top = Math.max(65, header.getBoundingClientRect().bottom) + focusSpace;
-  const summaryHeight = window.matchMedia('(min-width: 64rem)').matches
+    viewport.getBoundingClientRect().right -
+    (remaining > 1 ? MORE_SEATS_FADE_WIDTH : FOCUS_SPACE);
+  const siteHeaderHeight =
+    parseFloat(
+      getComputedStyle(document.documentElement).getPropertyValue(
+        '--header-height',
+      ),
+    ) || 0;
+  const top =
+    Math.max(siteHeaderHeight, header.getBoundingClientRect().bottom) +
+    FOCUS_SPACE;
+  const summaryHeight = window.matchMedia(SUMMARY_SIDE_QUERY).matches
     ? 0
     : parseFloat(
         getComputedStyle(button).getPropertyValue('--seat-summary-height'),
       ) || 0;
-  const bottom = window.innerHeight - summaryHeight - focusSpace;
+  const bottom = window.innerHeight - summaryHeight - FOCUS_SPACE;
   if (seat.left < left) viewport.scrollBy(seat.left - left, 0);
   else if (seat.right > right) viewport.scrollBy(seat.right - right, 0);
   if (seat.bottom > bottom) window.scrollBy(0, seat.bottom - bottom);
   else if (seat.top < top) window.scrollBy(0, seat.top - top);
 }
 
-export function SeatGrid({ seats, ...state }: { seats: Seat[] } & SeatState) {
-  const { sections, lines, positions, grades, colors } = useMemo(() => {
+export function SeatGrid({
+  seats,
+  grades,
+  colors,
+  ...state
+}: {
+  seats: Seat[];
+  /** 범례용 등급·가격·색. 요약과 같은 값을 쓰도록 호출처가 한 번만 계산해 넘긴다. */
+  grades: SeatGradeColor[];
+  colors: SeatColors;
+} & SeatState) {
+  const { sections, lines, positions } = useMemo(() => {
     const sections: SeatSectionLayout[] = [];
     for (const seat of seats) {
       let section = sections.find((item) => item.section === seat.section);
@@ -165,9 +192,7 @@ export function SeatGrid({ seats, ...state }: { seats: Seat[] } & SeatState) {
         positions.set(seat.seatId, { line, column }),
       );
     });
-    const grades = seatGradeColors(seats);
-    const colors = new Map(grades.map(({ grade, color }) => [grade, color]));
-    return { sections, lines, positions, grades, colors };
+    return { sections, lines, positions };
   }, [seats]);
   const availableCounts = useMemo(
     () =>
@@ -405,7 +430,7 @@ function SeatSection({
       aria-label={`${section}구역`}
       className="min-w-0 rounded-control border border-line px-3 pb-3 motion-safe:animate-fade-in"
     >
-      <div className="sticky top-[57px] z-20 -mx-3 rounded-t-control border-b border-line bg-surface px-3 py-2 md:top-[65px]">
+      <div className="sticky top-(--header-height) z-20 -mx-3 rounded-t-control border-b border-line bg-surface px-3 py-2">
         <p className="text-body font-semibold text-fg">{section}구역</p>
         {scroll !== 'none' && (
           <p className="text-caption text-fg-muted">

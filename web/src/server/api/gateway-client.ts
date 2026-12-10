@@ -13,6 +13,16 @@ import {
   zTokenResponse,
 } from './generated/core/zod.gen';
 
+/** 모든 Gateway 호출의 기본 타임아웃. 부가 데이터는 호출처에서 더 짧게 줄 수 있다. */
+const DEFAULT_TIMEOUT_MS = 3000;
+/** access 만료 이 시간 전부터 미리 갱신한다. */
+const REFRESH_MARGIN_MS = 30000;
+/** 갱신 락 TTL. 갱신 호출이 멈춰도 락이 영원히 남지 않게 한다. */
+const REFRESH_LOCK_TTL_MS = 10000;
+/** 락을 잡지 못한 요청이 다른 요청의 갱신 결과를 기다리는 최대 시간. */
+const REFRESH_WAIT_MS = 5000;
+const REFRESH_WAIT_POLL_MS = 50;
+
 export class SessionExpiredError extends Error {}
 export { zMemberResponse as memberSchema };
 export type CallOptions<T> = {
@@ -37,12 +47,20 @@ type Dependencies = {
 
 type GatewayRequestInit = RequestInit & { next?: { revalidate: number } };
 
+/** 다른 요청이 이미 토큰을 갱신했는지. 갱신은 세션당 한 번만 해야 해서 이 경우 그 결과를 쓴다. */
+function tokensRotated(latest: SessionData, old: SessionData) {
+  return (
+    latest.accessToken !== old.accessToken ||
+    latest.refreshToken !== old.refreshToken
+  );
+}
+
 export function createGatewayClient(deps: Dependencies) {
   const flights = new Map<string, Promise<SessionData>>();
   async function request(
     path: string,
     init: GatewayRequestInit,
-    timeoutMs = 3000,
+    timeoutMs = DEFAULT_TIMEOUT_MS,
   ) {
     const headers = new Headers(init.headers);
     const ingress = headers.has('Authorization')
@@ -85,15 +103,11 @@ export function createGatewayClient(deps: Dependencies) {
     const existing = flights.get(id);
     if (existing) return existing;
     const work = (async () => {
-      if (await deps.sessions.tryLock(id, 10000)) {
+      if (await deps.sessions.tryLock(id, REFRESH_LOCK_TTL_MS)) {
         try {
           const latest = await deps.sessions.get(id);
           if (!latest) throw new SessionExpiredError();
-          if (
-            latest.accessToken !== old.accessToken ||
-            latest.refreshToken !== old.refreshToken
-          )
-            return latest;
+          if (tokensRotated(latest, old)) return latest;
           const response = await request('/api/v1/auth/tokens/refresh', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -125,16 +139,14 @@ export function createGatewayClient(deps: Dependencies) {
           await deps.sessions.unlock(id);
         }
       }
-      const deadline = Date.now() + 5000;
+      const deadline = Date.now() + REFRESH_WAIT_MS;
       while (Date.now() < deadline) {
-        await new Promise((resolve) => setTimeout(resolve, 50));
+        await new Promise((resolve) =>
+          setTimeout(resolve, REFRESH_WAIT_POLL_MS),
+        );
         const latest = await deps.sessions.get(id);
         if (!latest) throw new SessionExpiredError();
-        if (
-          latest.accessToken !== old.accessToken ||
-          latest.refreshToken !== old.refreshToken
-        )
-          return latest;
+        if (tokensRotated(latest, old)) return latest;
       }
       throw new ApiError(504, 'UPSTREAM_TIMEOUT');
     })();
@@ -154,7 +166,11 @@ export function createGatewayClient(deps: Dependencies) {
     if (!session && opts.auth === 'required') throw new SessionExpiredError();
     if (opts.bodySchema && !opts.bodySchema.safeParse(opts.body).success)
       throw new ApiError(400, 'INVALID_REQUEST');
-    if (session && id && session.accessExpiresAt <= deps.clock() + 30000)
+    if (
+      session &&
+      id &&
+      session.accessExpiresAt <= deps.clock() + REFRESH_MARGIN_MS
+    )
       session = await refresh(id, session);
     const send = (current: SessionData | null) => {
       const headers = new Headers();
@@ -207,7 +223,7 @@ export async function getMemberForLogin(token: string) {
   const response = await fetch(new URL('/api/v1/members/me', env.GATEWAY_URL), {
     headers: { Authorization: `Bearer ${token}` },
     cache: 'no-store',
-    signal: AbortSignal.timeout(3000),
+    signal: AbortSignal.timeout(DEFAULT_TIMEOUT_MS),
   });
   const result = zMemberResponse.safeParse(
     await response.json().catch(() => null),

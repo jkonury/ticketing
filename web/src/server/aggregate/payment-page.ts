@@ -5,6 +5,8 @@ import { optional } from './section';
 
 const OPTIONAL_TIMEOUT_MS = 1500;
 
+export type PaymentPageView = Awaited<ReturnType<typeof getPaymentPage>>;
+
 export async function getPaymentPage(id: number) {
   const booking = await getBooking(id);
   const schedule = await optional(

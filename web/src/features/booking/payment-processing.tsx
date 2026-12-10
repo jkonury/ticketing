@@ -9,6 +9,7 @@ import { LoadingState } from '@/components/ui/feedback';
 import { buttonClassName } from '@/components/ui/button';
 import { cx } from '@/lib/cx';
 import { call, codeOf } from './booking-shared';
+import { POLL_INTERVAL_MS } from './coupon-shared';
 
 const paymentResultSchema = z.object({
   status: z.enum(['PENDING', 'CONFIRMED', 'EXPIRED', 'CANCELLED']),
@@ -17,7 +18,6 @@ const paymentResultSchema = z.object({
 export type PaymentResult = z.infer<typeof paymentResultSchema>;
 
 const MAX_ATTEMPTS = 30;
-const POLL_INTERVAL_MS = 1000;
 
 export function PaymentProcessing({
   bookingId,
