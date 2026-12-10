@@ -11,7 +11,10 @@ import { formatSeoul } from '@/lib/datetime';
 import { InlineError, LoadingState } from '@/components/ui/feedback';
 import { bffErrorCode } from '@/features/bff/client';
 import { useBffCall } from '@/features/bff/use-bff-call';
-import { useEventStream } from '@/features/stream/use-event-stream';
+import {
+  useEventStream,
+  type StreamState,
+} from '@/features/stream/use-event-stream';
 import {
   admissionSchema,
   queueSchema,
@@ -35,6 +38,40 @@ export function progressOf(initial: number, position: number) {
 }
 
 const ANNOUNCE_INTERVAL_MS = 10_000;
+const SHOW_QUEUE_DELAY_MS = 1600;
+
+/** 대기열 화면의 단계. 한 번에 하나만 가능하다. */
+type QueueFlow =
+  | { phase: 'registering' }
+  | { phase: 'waiting'; showQueue: boolean }
+  | { phase: 'removed' }
+  | { phase: 'error'; message: string };
+
+function ConnectionNotice({
+  state,
+  onRestart,
+}: {
+  state: StreamState;
+  onRestart: () => void;
+}) {
+  if (state === 'open') return null;
+  if (state === 'failed')
+    return (
+      <InlineError role="alert">
+        대기열 연결에 실패했어요.{' '}
+        <Button variant="secondary" onClick={onRestart}>
+          다시 연결
+        </Button>
+      </InlineError>
+    );
+  return (
+    <p role="status" className="text-caption text-fg-muted">
+      {state === 'reconnecting'
+        ? '대기열에 다시 연결하고 있어요. 순번이 오래되었을 수 있어요.'
+        : '대기열에 연결하고 있어요.'}
+    </p>
+  );
+}
 
 export function Queue({
   schedule,
@@ -46,11 +83,8 @@ export function Queue({
   returnReason?: AdmissionResetReason;
 }) {
   const scheduleId = schedule.id;
-  const [waiting, setWaiting] = useState(false);
-  const [showQueue, setShowQueue] = useState(false);
-  const [removed, setRemoved] = useState(false);
+  const [flow, setFlow] = useState<QueueFlow>({ phase: 'registering' });
   const [position, setPosition] = useState<number | null>(null);
-  const [error, setError] = useState('');
   const [initial, setInitial] = useState<number | null>(null);
   const [announced, setAnnounced] = useState<number | null>(null);
   const latest = useRef<number | null>(null);
@@ -76,21 +110,32 @@ export function Queue({
           return;
         }
         updatePosition(entry.position ?? null);
-        setWaiting(true);
+        setFlow({ phase: 'waiting', showQueue: false });
         setAnnounced(latest.current);
         stopWaitingTimers.current?.();
         const announce = setInterval(
           () => setAnnounced(latest.current),
           ANNOUNCE_INTERVAL_MS,
         );
-        const show = setTimeout(() => setShowQueue(true), 1600);
+        const show = setTimeout(
+          () =>
+            setFlow((current) =>
+              current.phase === 'waiting'
+                ? { phase: 'waiting', showQueue: true }
+                : current,
+            ),
+          SHOW_QUEUE_DELAY_MS,
+        );
         stopWaitingTimers.current = () => {
           clearInterval(announce);
           clearTimeout(show);
         };
       } catch (failure) {
         if (signal.aborted) return;
-        setError(bookingError(bffErrorCode(failure)));
+        setFlow({
+          phase: 'error',
+          message: bookingError(bffErrorCode(failure)),
+        });
       }
     },
     [scheduleId, call, onAdmitted, updatePosition],
@@ -110,13 +155,11 @@ export function Queue({
   function showRemoved() {
     close();
     stopWaitingTimers.current?.();
-    setWaiting(false);
-    setShowQueue(false);
-    setRemoved(true);
+    setFlow({ phase: 'removed' });
   }
   const { state, close, restart } = useEventStream({
     request: { kind: 'queue', scheduleId },
-    enabled: waiting,
+    enabled: flow.phase === 'waiting',
     async beforeReconnect(signal) {
       try {
         const data = await call(`/api/queues/${scheduleId}/entries/me`, 'GET');
@@ -153,6 +196,10 @@ export function Queue({
     },
   });
   const connected = state === 'open';
+  const showQueue = flow.phase === 'waiting' && flow.showQueue;
+  const checking =
+    flow.phase === 'registering' ||
+    (flow.phase === 'waiting' && !flow.showQueue);
   const percent =
     position !== null && initial !== null ? progressOf(initial, position) : 0;
   return (
@@ -192,11 +239,12 @@ export function Queue({
         </p>
       )}
       <p role="status" className="sr-only">
-        {showQueue && waiting && announced !== null
+        {showQueue && announced !== null
           ? `현재 대기 순번은 ${announced}번이에요. 내 앞에 ${aheadOf(announced)}명이 있어요.`
           : ''}
       </p>
-      {showQueue && waiting ? (
+      {checking && <LoadingState label="입장을 확인하고 있어요." />}
+      {showQueue && (
         <>
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-heading font-bold text-fg">대기열</h2>
@@ -239,32 +287,17 @@ export function Queue({
             새로고침하면 순번이 뒤로 밀릴 수 있어요.
           </p>
         </>
-      ) : (
-        !removed && !error && <LoadingState label="입장을 확인하고 있어요." />
       )}
-      {waiting &&
-        state !== 'open' &&
-        (state === 'failed' ? (
-          <InlineError role="alert">
-            대기열 연결에 실패했어요.{' '}
-            <Button variant="secondary" onClick={restart}>
-              다시 연결
-            </Button>
-          </InlineError>
-        ) : (
-          <p role="status" className="text-caption text-fg-muted">
-            {state === 'reconnecting'
-              ? '대기열에 다시 연결하고 있어요. 순번이 오래되었을 수 있어요.'
-              : '대기열에 연결하고 있어요.'}
-          </p>
-        ))}
-      {removed && (
+      {flow.phase === 'waiting' && (
+        <ConnectionNotice state={state} onRestart={restart} />
+      )}
+      {flow.phase === 'removed' && (
         <>
           <p>대기열에서 제외되었어요.</p>
           <div>
             <Button
               onClick={() => {
-                setRemoved(false);
+                setFlow({ phase: 'registering' });
                 registerAgain();
               }}
             >
@@ -273,7 +306,9 @@ export function Queue({
           </div>
         </>
       )}
-      {error && <InlineError role="alert">{error}</InlineError>}
+      {flow.phase === 'error' && (
+        <InlineError role="alert">{flow.message}</InlineError>
+      )}
     </Card>
   );
 }

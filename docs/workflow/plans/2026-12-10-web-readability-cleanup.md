@@ -154,7 +154,7 @@ approved_at: 2026-12-10T16:39:46+09:00
 
 ### T9. 대기열 상태 모델과 중첩 삼항 정리
 
-- [ ] 완료
+- [x] 완료
 - Blocked by: T8
 - 변경 범위와 제약: `queue.tsx`의 `waiting`, `showQueue`, `removed`, `error` 조합을 `phase`(`registering`, `waiting`, `removed`, `error`)가 있는 판별 유니온으로 바꾼다. 순번 표시 지연(1.6초)과 10초 간격 낭독은 유지한다. `seat-grid.tsx`의 `statusText`, `seats.tsx`의 `connectionStatus`, `queue.tsx`의 연결 안내 같은 중첩 삼항은 매핑 객체나 `switch`로 바꾼다. 문구와 `role`, 알림 횟수는 보존한다.
 - 테스트 경계와 선례: `booking-flow.test.tsx`의 대기열 사례(대기 → 입장, 제외 → 다시 줄 서기, 재연결 중 입장, 등록 실패 오류, 순번 낭독)가 그대로 통과한다. 상태 전이에서 빠진 경우가 있으면 `booking-flow.test.tsx`에 추가한다.

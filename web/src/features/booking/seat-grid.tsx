@@ -19,14 +19,14 @@ import { formatWon } from '@/lib/money';
 
 const rowOrder = new Intl.Collator('ko-KR', { numeric: true });
 
+const STATUS_TEXT: Record<SeatStatus, string> = {
+  AVAILABLE: '선택 가능',
+  HELD: '선점됨',
+  SOLD: '판매됨',
+};
+
 export function statusText(status: SeatStatus | undefined) {
-  return status === 'AVAILABLE'
-    ? '선택 가능'
-    : status === 'HELD'
-      ? '선점됨'
-      : status === 'SOLD'
-        ? '판매됨'
-        : '확인 중';
+  return status ? STATUS_TEXT[status] : '확인 중';
 }
 
 export function seatLabel(

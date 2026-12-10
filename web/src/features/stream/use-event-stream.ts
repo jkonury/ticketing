@@ -4,7 +4,8 @@ import { useMemo, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import { z } from 'zod';
 
-type State = 'connecting' | 'open' | 'reconnecting' | 'closed' | 'failed';
+export type StreamState =
+  'connecting' | 'open' | 'reconnecting' | 'closed' | 'failed';
 type Options = {
   request: { kind: 'queue' | 'seats'; scheduleId: number };
   handlers: Record<string, (data: unknown, id: string | null) => void>;
@@ -22,11 +23,11 @@ function createEventStream(
   onSessionExpired: () => void,
 ) {
   let options: Options | undefined;
-  let state: State = 'connecting';
+  let state: StreamState = 'connecting';
   let notify: (() => void) | undefined;
   let stopConnection: (() => void) | undefined;
 
-  function setState(next: State) {
+  function setState(next: StreamState) {
     state = next;
     notify?.();
   }
@@ -165,7 +166,7 @@ function createEventStream(
   };
 }
 
-const initialSnapshot = (): State => 'connecting';
+const initialSnapshot = (): StreamState => 'connecting';
 
 export function useEventStream(options: Options) {
   const { kind, scheduleId } = options.request;

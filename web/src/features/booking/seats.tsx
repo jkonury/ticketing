@@ -7,7 +7,10 @@ import { MAX_SEATS_PER_BOOKING } from '@/lib/booking-contract';
 import { seatGradeColors } from '@/lib/seat-grade';
 import { BffError, bffErrorCode } from '@/features/bff/client';
 import { useBffCall } from '@/features/bff/use-bff-call';
-import { useEventStream } from '@/features/stream/use-event-stream';
+import {
+  useEventStream,
+  type StreamState,
+} from '@/features/stream/use-event-stream';
 import {
   bookingSchema,
   changeSchema,
@@ -26,6 +29,14 @@ import { SeatSummary } from './seat-summary';
 import { useTimeouts } from './use-timeouts';
 
 const FLASH_MS = 1500;
+
+function connectionStatusText(ready: boolean, state: StreamState) {
+  if (ready) return '실시간 좌석 현황';
+  if (state === 'failed') return '실시간 좌석 현황을 연결하지 못했어요.';
+  if (state === 'reconnecting')
+    return '실시간 좌석 현황에 다시 연결하고 있어요.';
+  return '좌석 현황을 확인하고 있어요.';
+}
 
 function conflictNotice(seats: Seat[], ids: ReadonlySet<number>) {
   const names = seats.filter((seat) => ids.has(seat.seatId)).map(seatName);
@@ -137,13 +148,7 @@ export function Seats({
     },
   });
   const ready = state === 'open' && hasSnapshot;
-  const connectionStatus = ready
-    ? '실시간 좌석 현황'
-    : state === 'failed'
-      ? '실시간 좌석 현황을 연결하지 못했어요.'
-      : state === 'reconnecting'
-        ? '실시간 좌석 현황에 다시 연결하고 있어요.'
-        : '좌석 현황을 확인하고 있어요.';
+  const connectionStatus = connectionStatusText(ready, state);
   async function submit() {
     const requested = selection.current;
     if (!ready || requested.length === 0 || submitting.current) return;

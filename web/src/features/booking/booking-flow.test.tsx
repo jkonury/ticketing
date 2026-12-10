@@ -684,6 +684,101 @@ describe('예매 흐름', () => {
     expect(stream.close).toHaveBeenCalled();
     expect(onAdmitted).toHaveBeenCalledWith(admission);
   });
+  it('제외된 뒤 다시 줄 서기를 누르면 다시 등록하고 확인 중 상태로 돌아간다', async () => {
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(
+        response({ status: 'WAITING', position: 2 }) as Response,
+      )
+      .mockResolvedValueOnce(
+        response({ code: 'QUEUE_ENTRY_NOT_FOUND' }, 404) as Response,
+      )
+      .mockResolvedValueOnce(
+        response({ status: 'WAITING', position: 3 }) as Response,
+      );
+    stream.state = 'reconnecting';
+    render(<Queue schedule={schedule} onAdmitted={vi.fn()} />);
+    await screen.findByText(/대기열에 다시 연결하고 있어요/);
+    await act(() => stream.beforeReconnect(new AbortController().signal));
+    expect(screen.getByText('대기열에서 제외되었어요.')).toBeInTheDocument();
+    expect(
+      screen.queryByText('입장을 확인하고 있어요.'),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/대기열에 다시 연결하고 있어요/),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '다시 줄 서기' }));
+
+    expect(screen.getByText('입장을 확인하고 있어요.')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: '다시 줄 서기' }),
+    ).not.toBeInTheDocument();
+    expect(
+      await screen.findByText('내 앞에 2명이 있어요', {}, { timeout: 3000 }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('입장을 확인하고 있어요.')).toBeNull();
+    expect(
+      vi
+        .mocked(fetch)
+        .mock.calls.filter(
+          ([path, init]) =>
+            path === '/api/queues/1/entries' &&
+            (init as RequestInit).method === 'POST',
+        ),
+    ).toHaveLength(2);
+  });
+  it('대기열 등록에 실패하면 확인 중 표시를 거두고 오류만 알린다', async () => {
+    vi.mocked(fetch).mockResolvedValue(response({}, 500) as Response);
+    render(<Queue schedule={schedule} onAdmitted={vi.fn()} />);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '요청을 처리하지 못했어요. 다시 시도해 주세요.',
+    );
+    expect(screen.queryByText('입장을 확인하고 있어요.')).toBeNull();
+    expect(screen.queryByText('대기열에서 제외되었어요.')).toBeNull();
+    expect(router.push).not.toHaveBeenCalled();
+  });
+  it('순번 화면은 등록 뒤 1.6초가 지나야 보이고 안내 문구는 10초마다 갱신한다', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.mocked(fetch)
+        .mockResolvedValueOnce(
+          response({ status: 'WAITING', position: 5 }) as Response,
+        )
+        .mockResolvedValueOnce(
+          response({ status: 'WAITING', position: 3 }) as Response,
+        );
+      stream.state = 'open';
+      const view = render(<Queue schedule={schedule} onAdmitted={vi.fn()} />);
+      const announcement = view.container.querySelector('p.sr-only');
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      expect(screen.getByText('입장을 확인하고 있어요.')).toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: '대기열' })).toBeNull();
+      expect(announcement).toHaveTextContent('');
+
+      await act(() => vi.advanceTimersByTimeAsync(1599));
+      expect(screen.queryByRole('heading', { name: '대기열' })).toBeNull();
+      await act(() => vi.advanceTimersByTimeAsync(1));
+      expect(
+        screen.getByRole('heading', { name: '대기열' }),
+      ).toBeInTheDocument();
+      expect(screen.queryByText('입장을 확인하고 있어요.')).toBeNull();
+      expect(announcement).toHaveTextContent(
+        '현재 대기 순번은 5번이에요. 내 앞에 4명이 있어요.',
+      );
+
+      await act(() => stream.beforeReconnect(new AbortController().signal));
+      expect(screen.getByTestId('queue-position')).toHaveTextContent('3');
+      expect(announcement).toHaveTextContent('현재 대기 순번은 5번이에요.');
+      await act(() => vi.advanceTimersByTimeAsync(10_000));
+      expect(announcement).toHaveTextContent(
+        '현재 대기 순번은 3번이에요. 내 앞에 2명이 있어요.',
+      );
+      view.unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it('앞 인원과 진행 바 값을 계산한다', () => {
     expect(aheadOf(1)).toBe(0);
     expect(aheadOf(20)).toBe(19);
