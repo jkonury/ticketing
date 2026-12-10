@@ -1,23 +1,22 @@
 'use client';
 
-import {
-  memo,
-  useCallback,
-  useId,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type KeyboardEvent,
-} from 'react';
+import { memo, useCallback, useId, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { cx } from '@/lib/cx';
 import type { SeatGradeColor } from '@/lib/seat-grade';
 import { seatName, type Seat, type SeatStatus } from './booking-shared';
 import { useDragScroll } from './use-drag-scroll';
+import {
+  useSeatLayout,
+  type SeatRow,
+  type SeatSectionLayout,
+} from './use-seat-layout';
+import {
+  moveTabFocus,
+  useSeatNavigation,
+  type SeatNavigationHandlers,
+} from './use-seat-navigation';
 import { formatWon } from '@/lib/money';
-
-const rowOrder = new Intl.Collator('ko-KR', { numeric: true });
 
 const STATUS_TEXT: Record<SeatStatus, string> = {
   AVAILABLE: '선택 가능',
@@ -82,18 +81,6 @@ function chipClass(
   return 'cursor-not-allowed border-line bg-disabled text-on-disabled';
 }
 
-type Move = 'left' | 'right' | 'up' | 'down' | 'home' | 'end';
-const keyMoves: Record<string, Move> = {
-  ArrowLeft: 'left',
-  ArrowRight: 'right',
-  ArrowUp: 'up',
-  ArrowDown: 'down',
-  Home: 'home',
-  End: 'end',
-};
-
-type SeatRow = { row: string; seats: Seat[] };
-type SeatSectionLayout = { section: string; rows: SeatRow[] };
 type SeatState = {
   statuses: Record<number, SeatStatus>;
   selected: number[];
@@ -102,57 +89,10 @@ type SeatState = {
   interactive: boolean;
   onToggle: (seat: Seat) => void;
 };
-type SeatNavigation = {
+type SeatNavigation = SeatNavigationHandlers & {
   firstId: number | undefined;
-  registerSeat: (id: number, element: HTMLButtonElement | null) => void;
-  focusSeat: (element: HTMLButtonElement) => void;
-  moveSeat: (event: KeyboardEvent<HTMLButtonElement>, id: number) => void;
 };
 type SeatColors = ReadonlyMap<string, string>;
-
-/** 포커스한 좌석과 화면 가장자리·고정 요소 사이에 남기는 여백(px). */
-const FOCUS_SPACE = 5;
-/** 행 이름표와 좌석 사이의 여백(px). */
-const LABEL_GAP = 4;
-/** 오른쪽에 좌석이 더 있을 때 가장자리를 덮는 그라데이션의 폭(px, `w-6`). */
-const MORE_SEATS_FADE_WIDTH = 24;
-/** 예매 요약이 하단 고정에서 옆 칸으로 바뀌는 폭. 표준 `lg` 브레이크포인트와 같다. */
-const SUMMARY_SIDE_QUERY = '(min-width: 64rem)';
-
-function revealSeat(button: HTMLButtonElement) {
-  const viewport = button.closest<HTMLElement>('[data-seat-viewport]');
-  const label = button.parentElement?.previousElementSibling;
-  const header = viewport?.parentElement?.previousElementSibling;
-  if (!viewport || !label || !header) return;
-
-  const seat = button.getBoundingClientRect();
-  if (seat.width === 0) return;
-  const left = label.getBoundingClientRect().right + LABEL_GAP;
-  const remaining =
-    viewport.scrollWidth - viewport.clientWidth - viewport.scrollLeft;
-  const right =
-    viewport.getBoundingClientRect().right -
-    (remaining > 1 ? MORE_SEATS_FADE_WIDTH : FOCUS_SPACE);
-  const siteHeaderHeight =
-    parseFloat(
-      getComputedStyle(document.documentElement).getPropertyValue(
-        '--header-height',
-      ),
-    ) || 0;
-  const top =
-    Math.max(siteHeaderHeight, header.getBoundingClientRect().bottom) +
-    FOCUS_SPACE;
-  const summaryHeight = window.matchMedia(SUMMARY_SIDE_QUERY).matches
-    ? 0
-    : parseFloat(
-        getComputedStyle(button).getPropertyValue('--seat-summary-height'),
-      ) || 0;
-  const bottom = window.innerHeight - summaryHeight - FOCUS_SPACE;
-  if (seat.left < left) viewport.scrollBy(seat.left - left, 0);
-  else if (seat.right > right) viewport.scrollBy(seat.right - right, 0);
-  if (seat.bottom > bottom) window.scrollBy(0, seat.bottom - bottom);
-  else if (seat.top < top) window.scrollBy(0, seat.top - top);
-}
 
 export function SeatGrid({
   seats,
@@ -165,35 +105,7 @@ export function SeatGrid({
   grades: SeatGradeColor[];
   colors: SeatColors;
 } & SeatState) {
-  const { sections, lines, positions } = useMemo(() => {
-    const sections: SeatSectionLayout[] = [];
-    for (const seat of seats) {
-      let section = sections.find((item) => item.section === seat.section);
-      if (!section) {
-        section = { section: seat.section, rows: [] };
-        sections.push(section);
-      }
-      let row = section.rows.find((item) => item.row === seat.row);
-      if (!row) {
-        row = { row: seat.row, seats: [] };
-        section.rows.push(row);
-      }
-      row.seats.push(seat);
-    }
-    for (const section of sections) {
-      section.rows.sort((a, b) => rowOrder.compare(a.row, b.row));
-    }
-    const lines = sections.flatMap((section) =>
-      section.rows.map((row) => row.seats),
-    );
-    const positions = new Map<number, { line: number; column: number }>();
-    lines.forEach((row, line) => {
-      row.forEach((seat, column) =>
-        positions.set(seat.seatId, { line, column }),
-      );
-    });
-    return { sections, lines, positions };
-  }, [seats]);
+  const { sections, lines, positions } = useSeatLayout(seats);
   const availableCounts = useMemo(
     () =>
       sections.map(({ rows }) => {
@@ -210,103 +122,17 @@ export function SeatGrid({
       }),
     [sections, state.statuses],
   );
-  const refs = useRef(new Map<number, HTMLButtonElement>());
-  const tabStop = useRef<HTMLButtonElement | null>(null);
-  const pendingFocus = useRef<number | null>(null);
   const [section, setSection] = useState<string>();
   const tabId = useId();
   const active =
     sections.find((layout) => layout.section === section) ?? sections[0];
   const firstId = active?.rows[0]?.seats[0]?.seatId;
-
-  const focusSeat = useCallback((element: HTMLButtonElement) => {
-    if (element === tabStop.current) return;
-    // 키 반복 중에는 나가는 좌석과 들어오는 좌석의 탭 순서만 갱신한다.
-    if (tabStop.current) tabStop.current.tabIndex = -1;
-    element.tabIndex = 0;
-    tabStop.current = element;
-  }, []);
-  const registerSeat = useCallback(
-    (id: number, element: HTMLButtonElement | null) => {
-      if (element) refs.current.set(id, element);
-      else refs.current.delete(id);
-    },
-    [],
-  );
-  useLayoutEffect(() => {
-    const pending = pendingFocus.current;
-    pendingFocus.current = null;
-    const target = pending === null ? undefined : refs.current.get(pending);
-    if (target) {
-      target.focus({ preventScroll: true });
-      revealSeat(target);
-      return;
-    }
-    const first = firstId === undefined ? undefined : refs.current.get(firstId);
-    if (tabStop.current?.isConnected) {
-      tabStop.current.tabIndex = 0;
-      if (first && first !== tabStop.current) first.tabIndex = -1;
-    } else if (first) {
-      focusSeat(first);
-    }
-  }, [positions, firstId, focusSeat]);
-
-  const moveSeat = useCallback(
-    (event: KeyboardEvent<HTMLButtonElement>, id: number) => {
-      const action = keyMoves[event.key];
-      const position = positions.get(id);
-      if (!action || !position) return;
-      event.preventDefault();
-      const { line: lineIndex, column } = position;
-      const line = lines[lineIndex];
-      let next: Seat | undefined;
-      if (action === 'left') next = line[column - 1];
-      else if (action === 'right') next = line[column + 1];
-      else if (action === 'home') next = line[0];
-      else if (action === 'end') next = line[line.length - 1];
-      else {
-        const target = lines[lineIndex + (action === 'up' ? -1 : 1)];
-        next = target?.[Math.min(column, target.length - 1)];
-      }
-      if (!next || next.seatId === id) return;
-      const button = refs.current.get(next.seatId);
-      if (button) {
-        button.focus({ preventScroll: true });
-        revealSeat(button);
-      } else {
-        pendingFocus.current = next.seatId;
-        setSection(next.section);
-      }
-    },
-    [lines, positions],
-  );
-
-  function moveTab(event: KeyboardEvent<HTMLButtonElement>, index: number) {
-    const count = sections.length;
-    let next: number;
-    switch (event.key) {
-      case 'ArrowLeft':
-        next = (index + count - 1) % count;
-        break;
-      case 'ArrowRight':
-        next = (index + 1) % count;
-        break;
-      case 'Home':
-        next = 0;
-        break;
-      case 'End':
-        next = count - 1;
-        break;
-      default:
-        return;
-    }
-    event.preventDefault();
-    const tabs =
-      event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>(
-        '[role="tab"]',
-      );
-    tabs?.[next]?.focus();
-  }
+  const { registerSeat, focusSeat, moveSeat } = useSeatNavigation({
+    lines,
+    positions,
+    firstId,
+    onSectionChange: setSection,
+  });
 
   return (
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
@@ -338,7 +164,9 @@ export function SeatGrid({
                 className="min-w-24 px-3! py-1! text-caption wrap-anywhere"
                 onFocus={() => setSection(layout.section)}
                 onClick={() => setSection(layout.section)}
-                onKeyDown={(event) => moveTab(event, index)}
+                onKeyDown={(event) =>
+                  moveTabFocus(event, index, sections.length)
+                }
               >
                 <span className="grid min-w-0 justify-items-center">
                   <span id={labelId}>{layout.section}구역</span>{' '}
@@ -562,7 +390,7 @@ const SeatChip = memo(function SeatChip({
   entryPoint: boolean;
   onTip: (seat: Seat) => void;
   onToggle: (seat: Seat) => void;
-} & Pick<SeatNavigation, 'registerSeat' | 'focusSeat' | 'moveSeat'>) {
+} & SeatNavigationHandlers) {
   const enabled = interactive && (selected || status === 'AVAILABLE');
   return (
     <button

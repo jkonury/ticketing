@@ -138,3 +138,15 @@ web 화면 개편 트랙이다. 서비스 로드맵 [docs/roadmap.md](../roadmap
 - [x] 예매 완료 티켓 진입 연출
 
 감소된 모션 설정에서는 모두 꺼진다. 시각 회귀 테스트는 애니메이션을 끄고 찍으므로 기준 이미지는 바뀌지 않는다.
+
+### web 코드 가독성 정리
+
+범위와 완료 기준은 [실행 계획](../workflow/plans/2026-12-10-web-readability-cleanup.md)에 있다. 화면 동작과 BFF 보안 경계는 그대로 두고 반복 코드를 한곳에 모았다.
+
+- [x] 화면 문구 해요체 통일, 관리자 Server Action 오류의 `(CODE)` 표기, 금액·건수 표기 함수(`lib/money.ts`)
+- [x] 클라이언트 BFF 호출기(`bffFetch`, `useBffCall`)와 예매 금액 응답 계약, 좌석 한도 상수
+- [x] 변경 Route Handler와 관리자 Server Action의 CSRF·권한·오류 처리 래퍼
+- [x] 콜백 ref 마운트 작업의 이름 있는 훅, 대기열 상태의 판별 유니온, 중첩 삼항 정리
+- [x] 좌석 그리드의 레이아웃 계산(`use-seat-layout`)과 키보드 이동(`use-seat-navigation`) 분리
+
+시각 회귀 기준 이미지는 바뀌지 않아야 하며, 좌석 그리드 분리 뒤 세 화면 폭의 캡처로 확인했다.
