@@ -3,10 +3,10 @@ import { ChevronUp } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { InlineError } from '@/components/ui/feedback';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
+import { MAX_SEATS_PER_BOOKING } from '@/lib/booking-contract';
 import { cx } from '@/lib/cx';
 import { formatSeoul } from '@/lib/datetime';
 import {
-  SEAT_LIMIT,
   SEAT_LIMIT_MESSAGE,
   seatName,
   type Schedule,
@@ -66,7 +66,7 @@ function SelectedSeatList({
 
 /** 더 고를 수 있는 좌석 수만큼 빈 슬롯을 보여 준다. 장식이라 보조기술에는 알리지 않는다. */
 function EmptySlots({ taken }: { taken: number }) {
-  const rest = Math.max(SEAT_LIMIT - taken, 0);
+  const rest = Math.max(MAX_SEATS_PER_BOOKING - taken, 0);
   if (rest === 0 || taken === 0) return null;
   return (
     <div aria-hidden="true" className="mt-1 grid gap-1">
@@ -104,7 +104,7 @@ export function SeatSummary({
   summaryRef?: Ref<HTMLElement>;
 }) {
   const count = seats.length;
-  const countText = `${count} / ${SEAT_LIMIT}석`;
+  const countText = `${count} / ${MAX_SEATS_PER_BOOKING}석`;
   const total = formatWon(seats.reduce((sum, seat) => sum + seat.price, 0));
   const canEdit = ready && !pending;
   const action = pending
@@ -233,7 +233,7 @@ export function SeatSummary({
           {total}
         </span>
       </p>
-      {count === SEAT_LIMIT && notice !== SEAT_LIMIT_MESSAGE && (
+      {count === MAX_SEATS_PER_BOOKING && notice !== SEAT_LIMIT_MESSAGE && (
         <p className="col-span-full text-caption text-fg-muted lg:hidden">
           {SEAT_LIMIT_MESSAGE}
         </p>

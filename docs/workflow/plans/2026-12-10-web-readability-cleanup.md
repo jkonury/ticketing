@@ -106,7 +106,7 @@ approved_at: 2026-12-10T16:39:46+09:00
 
 ### T6. 예매 금액 응답 계약과 좌석 한도 통일
 
-- [ ] 완료
+- [x] 완료
 - Blocked by: T5
 - 변경 범위와 제약:
   - `lib/booking-contract.ts`에 `MAX_SEATS_PER_BOOKING = 4`, 금액 응답 스키마 `bookingAmountSchema`(`status`, `listAmount`, `discountAmount`, `payableAmount`, `coupon`이 모두 필수, `coupon`만 nullable)와 타입을 둔다.

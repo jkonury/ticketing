@@ -3,6 +3,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { MAX_SEATS_PER_BOOKING } from '@/lib/booking-contract';
 import { seatGradeColors } from '@/lib/seat-grade';
 import { BffError, bffErrorCode } from '@/features/bff/client';
 import { useBffCall } from '@/features/bff/use-bff-call';
@@ -12,7 +13,6 @@ import {
   changeSchema,
   snapshotSchema,
   seatName,
-  SEAT_LIMIT,
   SEAT_LIMIT_MESSAGE,
   type Admission,
   type AdmissionResetReason,
@@ -201,7 +201,7 @@ export function Seats({
       if (submitting.current) return;
       const current = selection.current;
       const isSelected = current.includes(seat.seatId);
-      if (!isSelected && current.length >= SEAT_LIMIT) {
+      if (!isSelected && current.length >= MAX_SEATS_PER_BOOKING) {
         setNotice(SEAT_LIMIT_MESSAGE);
         return;
       }

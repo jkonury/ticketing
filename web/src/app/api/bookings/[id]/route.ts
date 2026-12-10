@@ -1,4 +1,5 @@
 import { getBooking } from '@/server/api/booking';
+import { toBookingAmount } from '@/server/api/booking-view';
 import { errorResponse, positiveId } from '@/server/api/route-utils';
 export async function GET(
   _request: Request,
@@ -11,12 +12,8 @@ export async function GET(
       bookingId: booking.bookingId,
       scheduleId: booking.scheduleId,
       paymentRequestedAt: booking.paymentRequestedAt ?? null,
-      status: booking.status,
       expiresAt: booking.expiresAt,
-      listAmount: booking.listAmount ?? booking.totalAmount,
-      discountAmount: booking.discountAmount ?? 0,
-      payableAmount: booking.payableAmount ?? booking.totalAmount,
-      coupon: booking.coupon ?? null,
+      ...toBookingAmount(booking),
     });
   } catch (error) {
     return errorResponse(error);

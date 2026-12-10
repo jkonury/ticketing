@@ -8,6 +8,7 @@ import {
 } from '@testing-library/react';
 import { Activity, StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { BookingAmount } from '@/lib/booking-contract';
 import { BookingFlow } from './booking-flow';
 import { Payment } from './payment';
 import { Seats } from './seats';
@@ -57,6 +58,13 @@ const seats = Array.from({ length: 5 }, (_, index) => ({
   grade: 'R',
   price: 10000,
 }));
+const initialAmount: BookingAmount = {
+  status: 'PENDING',
+  listAmount: 1,
+  discountAmount: 0,
+  payableAmount: 1,
+  coupon: null,
+};
 const schedule = {
   id: 1,
   performanceTitle: '공연',
@@ -483,6 +491,7 @@ describe('예매 흐름', () => {
             totalAmount: 1,
             seats: [],
           }}
+          initialAmount={initialAmount}
           onRequested={vi.fn()}
           onReset={onReset}
         />,
@@ -517,6 +526,7 @@ describe('예매 흐름', () => {
           totalAmount: 1,
           seats: [],
         }}
+        initialAmount={initialAmount}
         onRequested={vi.fn()}
         onReset={vi.fn()}
       />,

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MAX_SEATS_PER_BOOKING } from '@/lib/booking-contract';
 
 export type Seat = {
   seatId: number;
@@ -8,8 +9,7 @@ export type Seat = {
   grade: string;
   price: number;
 };
-export const SEAT_LIMIT = 4;
-export const SEAT_LIMIT_MESSAGE = '최대 4석까지 선택할 수 있어요.';
+export const SEAT_LIMIT_MESSAGE = `최대 ${MAX_SEATS_PER_BOOKING}석까지 선택할 수 있어요.`;
 
 export function seatName(seat: Seat) {
   return `${seat.section}구역 ${seat.row}열 ${seat.number}번`;

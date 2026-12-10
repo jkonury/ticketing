@@ -8,16 +8,18 @@ import {
   InlineError,
   Skeleton,
 } from '@/components/ui/feedback';
+import {
+  bookingAmountSchema,
+  type BookingAmount,
+} from '@/lib/booking-contract';
 import { cx } from '@/lib/cx';
 import { bffErrorCode } from '@/features/bff/client';
 import { useBffCall } from '@/features/bff/use-bff-call';
 import { couponError, couponRejectReason } from './error-messages';
 import {
-  amountSchema,
   myCouponsSchema,
   POLL_INTERVAL_MS,
   POLL_MAX_ATTEMPTS,
-  type AmountView,
   type MyCoupon,
 } from './coupon-shared';
 import { formatWon } from '@/lib/money';
@@ -67,8 +69,8 @@ export function CouponPanel({
   disabled,
 }: {
   bookingId: number;
-  amount: AmountView;
-  onAmount: (amount: AmountView) => void;
+  amount: BookingAmount;
+  onAmount: (amount: BookingAmount) => void;
   disabled: boolean;
 }) {
   const [coupons, setCoupons] = useState<MyCoupon[]>([]);
@@ -115,7 +117,7 @@ export function CouponPanel({
         for (let attempt = 0; attempt < POLL_MAX_ATTEMPTS; attempt++) {
           await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
           if (pollGeneration.current !== generation) return;
-          const next = amountSchema.parse(
+          const next = bookingAmountSchema.parse(
             await call(`/api/bookings/${bookingId}`, 'GET'),
           );
           if (pollGeneration.current !== generation) return;
@@ -150,7 +152,7 @@ export function CouponPanel({
     setBusy(true);
     setMessage('');
     try {
-      const next = amountSchema.parse(
+      const next = bookingAmountSchema.parse(
         await call(`/api/bookings/${bookingId}/coupon`, 'PUT', {
           issuedCouponId,
         }),
@@ -171,7 +173,7 @@ export function CouponPanel({
     setBusy(true);
     setMessage('');
     try {
-      const next = amountSchema.parse(
+      const next = bookingAmountSchema.parse(
         await call(`/api/bookings/${bookingId}/coupon`, 'DELETE'),
       );
       pollGeneration.current++;

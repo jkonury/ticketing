@@ -33,11 +33,7 @@ export function PaymentScreen({
         <BookingDone
           booking={booking}
           schedule={schedule}
-          payableAmount={
-            result?.payableAmount ??
-            initialAmount.payableAmount ??
-            booking.totalAmount
-          }
+          payableAmount={result?.payableAmount ?? initialAmount.payableAmount}
         />
       </Page>
     );

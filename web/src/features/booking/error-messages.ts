@@ -1,3 +1,5 @@
+import { MAX_SEATS_PER_BOOKING } from '@/lib/booking-contract';
+
 export function bookingError(code: string): string {
   switch (code) {
     case 'SEAT_ALREADY_HELD':
@@ -20,7 +22,7 @@ export function bookingError(code: string): string {
     case 'INVALID_BOOKING_STATE':
       return '현재 상태에서는 처리할 수 없어요.';
     case 'TOO_MANY_SEATS':
-      return '좌석은 최대 4개까지 선택할 수 있어요.';
+      return `좌석은 최대 ${MAX_SEATS_PER_BOOKING}개까지 선택할 수 있어요.`;
     case 'COUPON_PENDING':
       return '쿠폰 적용을 확인하는 중이에요. 잠시 후 다시 시도해 주세요.';
     case 'COUPON_CHANGE_NOT_ALLOWED':

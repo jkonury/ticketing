@@ -12,7 +12,7 @@ import { useBffCall } from '@/features/bff/use-bff-call';
 import type { Booking } from './booking-shared';
 import { bookingError } from './error-messages';
 import { CouponPanel } from './coupon-panel';
-import type { AmountView } from './coupon-shared';
+import type { BookingAmount } from '@/lib/booking-contract';
 import { formatWon } from '@/lib/money';
 
 const WARNING_SECONDS = 60;
@@ -25,12 +25,12 @@ export function formatRemaining(seconds: number): string {
 
 export function Payment({
   booking,
-  initialAmount = {},
+  initialAmount,
   onRequested,
   onReset,
 }: {
   booking: Booking;
-  initialAmount?: AmountView;
+  initialAmount: BookingAmount;
   onRequested: () => void;
   onReset: () => void;
 }) {
@@ -99,13 +99,6 @@ export function Payment({
   const percent =
     total > 0 ? Math.round((displayedRemaining / total) * 100) : 0;
   const tone = warning || expired;
-  const listAmount = amount.listAmount ?? booking.totalAmount;
-  const payable = amount.payableAmount ?? booking.totalAmount;
-  const discount =
-    amount.discountAmount ??
-    (amount.coupon?.state === 'RESERVED'
-      ? (amount.coupon.discountAmount ?? 0)
-      : 0);
   return (
     <div className="grid gap-5 max-lg:pb-28">
       <section
@@ -186,12 +179,14 @@ export function Payment({
             <dl className="grid gap-2 text-body">
               <div className="flex justify-between gap-2">
                 <dt className="text-fg-muted">정가</dt>
-                <dd>{formatWon(listAmount)}</dd>
+                <dd>{formatWon(amount.listAmount)}</dd>
               </div>
-              {discount > 0 && (
+              {amount.discountAmount > 0 && (
                 <div className="flex justify-between gap-2">
                   <dt className="text-fg-muted">쿠폰 할인</dt>
-                  <dd className="text-danger-strong">-{formatWon(discount)}</dd>
+                  <dd className="text-danger-strong">
+                    -{formatWon(amount.discountAmount)}
+                  </dd>
                 </div>
               )}
               <div className="flex items-baseline justify-between gap-2 border-t border-line pt-3">
@@ -201,7 +196,7 @@ export function Payment({
                     data-testid="payable-amount"
                     className="text-title font-bold text-brand"
                   >
-                    {formatWon(payable)}
+                    {formatWon(amount.payableAmount)}
                   </strong>
                 </dd>
               </div>
