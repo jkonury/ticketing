@@ -46,7 +46,6 @@ vi.mock('@/features/stream/use-event-stream', () => ({
       state: stream.state,
       close: stream.close,
       restart: stream.restart,
-      attach: vi.fn(),
     };
   },
 }));
@@ -185,6 +184,20 @@ describe('예매 흐름', () => {
     expect(
       screen.getByRole('button', { name: /A구역 3열 2번.*내 선택/ }),
     ).toHaveAttribute('aria-pressed', 'true');
+  });
+  it('다른 사용자가 선점한 좌석은 1.5초 동안만 강조한다', async () => {
+    await openSeats();
+    vi.useFakeTimers();
+    const seat = () => screen.getByRole('button', { name: /A구역 3열 3번/ });
+
+    act(() => stream.handlers.seat({ seatIds: [3], status: 'HELD' }, null));
+    expect(seat()).toHaveClass('ring-warning');
+    act(() => vi.advanceTimersByTime(1499));
+    expect(seat()).toHaveClass('ring-warning');
+    act(() => vi.advanceTimersByTime(1));
+
+    expect(seat()).not.toHaveClass('ring-warning');
+    vi.useRealTimers();
   });
   it('좌석을 고르고 풀 때 합계 알림 문구가 선택마다 한 번만 바뀐다', async () => {
     await openSeats();

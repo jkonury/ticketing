@@ -26,7 +26,7 @@ function renderStream(useStream: () => ReturnType<typeof useEventStream>) {
   let stream!: ReturnType<typeof useEventStream>;
   function Stream() {
     stream = useStream();
-    return <div ref={stream.attach} />;
+    return <div />;
   }
   const view = render(<Stream />);
   return {
@@ -101,11 +101,11 @@ describe('useEventStream', () => {
     const first = vi.fn();
     const next = vi.fn();
     function Stream({ onPosition }: { onPosition: typeof first }) {
-      const { attach } = useEventStream({
+      useEventStream({
         request: { kind: 'queue', scheduleId: 1 },
         handlers: { position: onPosition },
       });
-      return <div ref={attach} />;
+      return <div />;
     }
     const view = render(<Stream onPosition={first} />);
     await waitFor(() => expect(FakeSource.instances).toHaveLength(1));
@@ -114,6 +114,30 @@ describe('useEventStream', () => {
     expect(first).not.toHaveBeenCalled();
     expect(next).toHaveBeenCalledWith({ position: 2 }, null);
     expect(fetch).toHaveBeenCalledTimes(1);
+  });
+  it('재연결 전에 부르는 beforeReconnect도 다시 렌더링한 최신 함수를 쓴다', async () => {
+    const first = vi.fn(async () => {});
+    const next = vi.fn(async () => {});
+    function Stream({ before }: { before: () => Promise<void> }) {
+      useEventStream({
+        request: { kind: 'queue', scheduleId: 1 },
+        handlers: {},
+        beforeReconnect: before,
+      });
+      return <div />;
+    }
+    const view = render(<Stream before={first} />);
+    await waitFor(() => expect(FakeSource.instances).toHaveLength(1));
+    view.rerender(<Stream before={next} />);
+    vi.useFakeTimers();
+    act(() => FakeSource.instances[0].onerror?.());
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+
+    expect(first).not.toHaveBeenCalled();
+    expect(next).toHaveBeenCalledTimes(1);
   });
   it.each([400, 403])(
     '%i 오류는 재시도를 중단하고 다시 연결할 수 있다',

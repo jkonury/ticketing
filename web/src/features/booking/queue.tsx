@@ -20,6 +20,7 @@ import {
   type Schedule,
 } from './booking-shared';
 import { bookingError } from './error-messages';
+import { useAbortableLoad } from './use-abortable-load';
 
 /** 내 앞에 남은 인원. 순번은 1부터 시작한다. */
 export function aheadOf(position: number) {
@@ -53,7 +54,6 @@ export function Queue({
   const [initial, setInitial] = useState<number | null>(null);
   const [announced, setAnnounced] = useState<number | null>(null);
   const latest = useRef<number | null>(null);
-  const registration = useRef<AbortController | null>(null);
   const stopWaitingTimers = useRef<(() => void) | null>(null);
   const call = useBffCall();
   if (initial === null && position !== null) setInitial(position);
@@ -63,7 +63,6 @@ export function Queue({
   }, []);
   const register = useCallback(
     async (signal: AbortSignal) => {
-      if (signal.aborted) return;
       try {
         const data = await call(`/api/queues/${scheduleId}/entries`, 'POST');
         if (signal.aborted) return;
@@ -96,19 +95,18 @@ export function Queue({
     },
     [scheduleId, call, onAdmitted, updatePosition],
   );
-  const queueRef = useCallback(
-    (element: HTMLDivElement | null) => {
-      if (!element) return;
-      const controller = new AbortController();
-      registration.current = controller;
-      queueMicrotask(() => void register(controller.signal));
-      return () => {
-        controller.abort();
-        stopWaitingTimers.current?.();
-      };
+  const load = useCallback(
+    (signal: AbortSignal, reason: 'mount' | 'retry') => {
+      // 화면을 떠나면 순번 안내 타이머도 멈춘다. 다시 줄 설 때는 register가 먼저 멈춘다.
+      if (reason === 'mount')
+        signal.addEventListener('abort', () => stopWaitingTimers.current?.(), {
+          once: true,
+        });
+      return register(signal);
     },
     [register],
   );
+  const { ref: queueRef, retry: registerAgain } = useAbortableLoad(load);
   function showRemoved() {
     close();
     stopWaitingTimers.current?.();
@@ -116,7 +114,7 @@ export function Queue({
     setShowQueue(false);
     setRemoved(true);
   }
-  const { state, close, restart, attach } = useEventStream({
+  const { state, close, restart } = useEventStream({
     request: { kind: 'queue', scheduleId },
     enabled: waiting,
     async beforeReconnect(signal) {
@@ -193,7 +191,7 @@ export function Queue({
             : '입장이 필요해 대기열로 돌아왔어요'}
         </p>
       )}
-      <p ref={(element) => attach(element)} role="status" className="sr-only">
+      <p role="status" className="sr-only">
         {showQueue && waiting && announced !== null
           ? `현재 대기 순번은 ${announced}번이에요. 내 앞에 ${aheadOf(announced)}명이 있어요.`
           : ''}
@@ -267,8 +265,7 @@ export function Queue({
             <Button
               onClick={() => {
                 setRemoved(false);
-                if (registration.current)
-                  void register(registration.current.signal);
+                registerAgain();
               }}
             >
               다시 줄 서기

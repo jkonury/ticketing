@@ -23,6 +23,9 @@ import {
 import { bookingError } from './error-messages';
 import { SeatGrid } from './seat-grid';
 import { SeatSummary } from './seat-summary';
+import { useTimeouts } from './use-timeouts';
+
+const FLASH_MS = 1500;
 
 function conflictNotice(seats: Seat[], ids: ReadonlySet<number>) {
   const names = seats.filter((seat) => ids.has(seat.seatId)).map(seatName);
@@ -92,29 +95,22 @@ export function Seats({
     },
     [removeConflicts, seats],
   );
-  const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
-  const clearFlashTimersRef = useCallback((element: HTMLDivElement | null) => {
-    if (!element) return;
-    const active = timers.current;
-    return () => {
-      active.forEach(clearTimeout);
-      active.clear();
-    };
-  }, []);
+  const after = useTimeouts();
   // 다른 사용자가 선점한 좌석을 잠깐 강조한다. 움직임은 CSS의 motion-safe가 맡는다.
-  const flash = useCallback((ids: number[]) => {
-    setFlashing((current) => new Set([...current, ...ids]));
-    const timer = setTimeout(() => {
-      timers.current.delete(timer);
-      setFlashing((current) => {
-        const next = new Set(current);
-        ids.forEach((id) => next.delete(id));
-        return next;
-      });
-    }, 1500);
-    timers.current.add(timer);
-  }, []);
-  const { state, restart, attach } = useEventStream({
+  const flash = useCallback(
+    (ids: number[]) => {
+      setFlashing((current) => new Set([...current, ...ids]));
+      after(() => {
+        setFlashing((current) => {
+          const next = new Set(current);
+          ids.forEach((id) => next.delete(id));
+          return next;
+        });
+      }, FLASH_MS);
+    },
+    [after],
+  );
+  const { state, restart } = useEventStream({
     request: { kind: 'seats', scheduleId },
     freshSnapshot: true,
     onDisconnect: () => setHasSnapshot(false),
@@ -239,12 +235,8 @@ export function Seats({
     toggle(seat);
   };
   return (
-    <div
-      ref={clearFlashTimersRef}
-      className="grid grid-cols-[minmax(0,1fr)] gap-4 pb-[calc(var(--seat-summary-height,8rem)+1rem)] lg:grid-cols-[minmax(0,7fr)_minmax(18rem,3fr)] lg:items-start lg:pb-0"
-    >
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 pb-[calc(var(--seat-summary-height,8rem)+1rem)] lg:grid-cols-[minmax(0,7fr)_minmax(18rem,3fr)] lg:items-start lg:pb-0">
       <Card
-        ref={(element) => attach(element)}
         padding="none"
         className="grid grid-cols-[minmax(0,1fr)] gap-4 overflow-visible! p-4 lg:p-6"
       >

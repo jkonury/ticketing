@@ -16,6 +16,7 @@ import { cx } from '@/lib/cx';
 import { bffErrorCode } from '@/features/bff/client';
 import { useBffCall } from '@/features/bff/use-bff-call';
 import { couponError, couponRejectReason } from './error-messages';
+import { useAbortableLoad } from './use-abortable-load';
 import {
   myCouponsSchema,
   POLL_INTERVAL_MS,
@@ -82,11 +83,9 @@ export function CouponPanel({
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>(
     'loading',
   );
-  const couponLoad = useRef<AbortController | null>(null);
   const call = useBffCall();
   const loadCoupons = useCallback(
     async (signal: AbortSignal) => {
-      if (signal.aborted) return;
       try {
         const data = await call('/api/me/coupons', 'GET');
         if (signal.aborted) return;
@@ -133,20 +132,20 @@ export function CouponPanel({
     },
     [bookingId, call, fail, onAmount],
   );
-  const couponPanelRef = useCallback(
-    (element: HTMLFieldSetElement | null) => {
-      if (!element) return;
-      const controller = new AbortController();
-      couponLoad.current = controller;
-      queueMicrotask(() => void loadCoupons(controller.signal));
-      if (resumeReservation) void pollResult(++pollGeneration.current);
-      return () => {
-        controller.abort();
-        pollGeneration.current++;
-      };
+  const load = useCallback(
+    (signal: AbortSignal, reason: 'mount' | 'retry') => {
+      // 쿠폰 목록을 다시 불러와도 진행 중인 쿠폰 적용 조회는 그대로 둔다. 화면을 떠나면 멈춘다.
+      if (reason === 'mount') {
+        signal.addEventListener('abort', () => pollGeneration.current++, {
+          once: true,
+        });
+        if (resumeReservation) void pollResult(++pollGeneration.current);
+      }
+      return loadCoupons(signal);
     },
     [loadCoupons, pollResult, resumeReservation],
   );
+  const { ref: couponPanelRef, retry: reloadCoupons } = useAbortableLoad(load);
   async function apply(issuedCouponId: number) {
     setPicking(issuedCouponId);
     setBusy(true);
@@ -230,8 +229,7 @@ export function CouponPanel({
               variant="secondary"
               onClick={() => {
                 setLoadState('loading');
-                if (couponLoad.current)
-                  void loadCoupons(couponLoad.current.signal);
+                reloadCoupons();
               }}
             >
               다시 시도
