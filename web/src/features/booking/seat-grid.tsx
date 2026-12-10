@@ -15,8 +15,8 @@ import { cx } from '@/lib/cx';
 import { seatGradeColors } from '@/lib/seat-grade';
 import { seatName, type Seat, type SeatStatus } from './booking-shared';
 import { useDragScroll } from './use-drag-scroll';
+import { formatWon } from '@/lib/money';
 
-export const won = (value: number) => `${value.toLocaleString('ko-KR')}원`;
 const rowOrder = new Intl.Collator('ko-KR', { numeric: true });
 
 export function statusText(status: SeatStatus | undefined) {
@@ -35,11 +35,11 @@ export function seatLabel(
   selected = false,
 ) {
   const label = selected ? '내 선택' : statusText(status);
-  return `${seatName(seat)}, ${seat.grade}석 ${won(seat.price)}, ${label}`;
+  return `${seatName(seat)}, ${seat.grade}석 ${formatWon(seat.price)}, ${label}`;
 }
 
 function seatTip(seat: Seat) {
-  return `${seatName(seat)} · ${seat.grade} ${won(seat.price)}`;
+  return `${seatName(seat)} · ${seat.grade} ${formatWon(seat.price)}`;
 }
 
 function Mark({ kind }: { kind: 'check' | 'x' }) {
@@ -336,7 +336,7 @@ export function SeatGrid({ seats, ...state }: { seats: Seat[] } & SeatState) {
           {grades.map(({ grade, price, color }) => (
             <Legend
               key={grade}
-              name={`${grade} ${won(price)}`}
+              name={`${grade} ${formatWon(price)}`}
               status="AVAILABLE"
               color={color}
             />

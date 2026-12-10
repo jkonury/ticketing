@@ -19,6 +19,7 @@ import {
 import { formatSeoul } from '@/lib/datetime';
 import { listAdminBookings } from '@/server/api/admin';
 import { withSessionRedirect } from '@/server/auth/require-user';
+import { formatWon } from '@/lib/money';
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -189,8 +190,7 @@ async function Bookings({ searchParams }: { searchParams: SearchParams }) {
                 },
                 {
                   label: '금액',
-                  cell: (booking) =>
-                    `${booking.totalAmount.toLocaleString('ko-KR')}원`,
+                  cell: (booking) => formatWon(booking.totalAmount),
                 },
                 {
                   label: '생성일',

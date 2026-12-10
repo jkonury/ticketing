@@ -3,6 +3,7 @@ import { Poster } from '@/components/ui/poster';
 import { dDayLabel, formatSeoulParts } from '@/lib/datetime';
 import { genreLabels } from '@/lib/performance-genre';
 import type { getPerformances } from '@/server/api/catalog';
+import { formatWon } from '@/lib/money';
 
 export type CatalogItem = Awaited<
   ReturnType<typeof getPerformances>
@@ -62,7 +63,7 @@ export function PerformanceCard({
         </p>
         {item.minimumPrice != null && (
           <p className="text-caption font-bold tabular-nums sm:text-body">
-            {item.minimumPrice.toLocaleString('ko-KR')}원
+            {formatWon(item.minimumPrice)}
             {item.minimumPrice > 0 && (
               <span className="font-normal text-fg-muted">부터</span>
             )}

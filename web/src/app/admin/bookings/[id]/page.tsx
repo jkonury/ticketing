@@ -16,6 +16,7 @@ import { formatSeoul } from '@/lib/datetime';
 import { ApiError } from '@/lib/problem';
 import { getAdminBookingDetail } from '@/server/aggregate/admin-booking-detail';
 import { withSessionRedirect } from '@/server/auth/require-user';
+import { formatWon } from '@/lib/money';
 
 type Params = Promise<{ id: string }>;
 
@@ -32,10 +33,6 @@ const paymentLabels = new Map([
   ['REFUND_REQUESTED', '환불 요청'],
   ['REFUNDED', '환불 완료'],
 ]);
-
-function won(amount: number) {
-  return `${amount.toLocaleString('ko-KR')}원`;
-}
 
 function time(value: string | null | undefined) {
   return value ? formatSeoul(value) : '—';
@@ -119,9 +116,9 @@ async function BookingDetail({ params }: { params: Params }) {
               ['공연 시작', time(booking.startsAt)],
               ['예매 생성', time(booking.createdAt)],
               ['결제 기한', time(booking.expiresAt)],
-              ['좌석 정가', won(booking.listAmount)],
-              ['할인 금액', won(booking.discountAmount)],
-              ['결제 대상 금액', won(booking.payableAmount)],
+              ['좌석 정가', formatWon(booking.listAmount)],
+              ['할인 금액', formatWon(booking.discountAmount)],
+              ['결제 대상 금액', formatWon(booking.payableAmount)],
             ]}
           />
           {booking.cancelReason && (
@@ -146,7 +143,7 @@ async function BookingDetail({ params }: { params: Params }) {
                   '결제 상태',
                   paymentLabels.get(details.status) ?? details.status,
                 ],
-                ['결제 금액', won(details.amount)],
+                ['결제 금액', formatWon(details.amount)],
                 ['요청 시각', time(details.requestedAt)],
                 ['승인 시각', time(details.approvedAt)],
                 ['환불 요청 시각', time(details.refundRequestedAt)],
@@ -178,7 +175,7 @@ async function BookingDetail({ params }: { params: Params }) {
                   '쿠폰 할인 금액',
                   coupon.discountAmount == null
                     ? '—'
-                    : won(coupon.discountAmount),
+                    : formatWon(coupon.discountAmount),
                 ],
                 ['거절 사유', coupon.rejectReason ?? '—'],
               ]}
@@ -198,7 +195,7 @@ async function BookingDetail({ params }: { params: Params }) {
             rowHeading={{ label: '좌석', cell: (seat) => seat.label }}
             columns={[
               { label: '좌석 ID', cell: (seat) => seat.seatId },
-              { label: '금액', cell: (seat) => won(seat.price) },
+              { label: '금액', cell: (seat) => formatWon(seat.price) },
             ]}
           />
         </section>

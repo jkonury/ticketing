@@ -7,6 +7,7 @@ import { RecordTable } from '@/components/ui/record-table';
 import { formatSeoul } from '@/lib/datetime';
 import { listAdminCoupons } from '@/server/api/admin-coupons';
 import { withSessionRedirect } from '@/server/auth/require-user';
+import { formatWon } from '@/lib/money';
 
 type SearchParams = Promise<{ cursor?: string }>;
 
@@ -60,7 +61,7 @@ async function Coupons({ searchParams }: { searchParams: SearchParams }) {
             cell: (coupon) =>
               coupon.discountType === 'RATE'
                 ? `${coupon.discountValue}%`
-                : `${coupon.discountValue.toLocaleString('ko-KR')}원`,
+                : formatWon(coupon.discountValue),
           },
           { label: '발급 방식', cell: (coupon) => coupon.issueMode },
           {

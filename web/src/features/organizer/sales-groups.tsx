@@ -2,8 +2,7 @@ import { Badge } from '@/components/ui/badge';
 import { RecordTable } from '@/components/ui/record-table';
 import { formatSeoul } from '@/lib/datetime';
 import type { OrganizerDashboardView } from '@/server/aggregate/organizer-dashboard';
-
-const won = (value: number) => `${value.toLocaleString('ko-KR')}원`;
+import { formatWon } from '@/lib/money';
 
 type Schedules = OrganizerDashboardView['schedules'];
 
@@ -58,7 +57,7 @@ export function SalesGroups({ schedules }: { schedules: Schedules }) {
                 </span>
               </span>
               <span className="flex items-center justify-between gap-3 font-bold tabular-nums sm:justify-end">
-                {won(amount)}
+                {formatWon(amount)}
                 <span
                   aria-hidden="true"
                   className="text-fg-muted transition-transform motion-reduce:transition-none group-open:rotate-180"
@@ -83,7 +82,7 @@ export function SalesGroups({ schedules }: { schedules: Schedules }) {
                   },
                   {
                     label: '확정 금액',
-                    cell: (item) => won(item.confirmedAmount),
+                    cell: (item) => formatWon(item.confirmedAmount),
                   },
                 ]}
               />

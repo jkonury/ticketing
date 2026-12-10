@@ -51,7 +51,7 @@ approved_at: 2026-12-10T16:39:46+09:00
 
 ### T2. 금액·건수 표기 통일
 
-- [ ] 완료
+- [x] 완료
 - Blocked by: 없음
 - 변경 범위와 제약: `lib/money.ts`에 `formatCount`(`1,234건`)를 추가한다. `seat-grid.tsx:19`의 `won`, `app/organizer/page.tsx:17`, `app/admin/bookings/[id]/page.tsx:36`의 지역 정의를 지우고 `formatWon`을 쓴다. 인라인 `toLocaleString('ko-KR')` 금액·건수를 모두 `formatWon`/`formatCount`로 바꾼다. `app/admin/sales/page.tsx:202`와 `app/admin/settlements/page.tsx:223`의 `AmountAndCount`를 `features/admin/amount-and-count.tsx` 하나로 합친다(건수는 선택값). `seat-grid.tsx`의 `won` export를 쓰는 테스트는 `formatWon`으로 옮긴다. 표시 문자열은 바꾸지 않는다.
 - 테스트 경계와 선례: `lib/datetime.test.ts`처럼 `lib/money.test.ts`를 새로 만들어 `formatWon`, `formatCount`, `priceRange`를 검사한다. 화면은 기존 테스트(`seat-grid.test.tsx`, `payment-page.test.tsx`, `coupon-panel.test.tsx`, `server/aggregate/admin-*.test.ts`)가 그대로 통과해야 한다.

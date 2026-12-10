@@ -8,6 +8,7 @@ import { EmptyState, InlineError } from '@/components/ui/feedback';
 import { formatSeoul } from '@/lib/datetime';
 import { call, codeOf } from '@/features/booking/booking-shared';
 import { couponError } from '@/features/booking/error-messages';
+import { formatWon } from '@/lib/money';
 
 export type ClaimableCoupon = {
   id: number;
@@ -61,12 +62,12 @@ export function ClaimList({ coupons }: { coupons: ClaimableCoupon[] }) {
                   <span className="text-heading font-bold text-brand-strong">
                     {coupon.discountType === 'RATE'
                       ? `${coupon.discountValue}% 할인`
-                      : `${coupon.discountValue.toLocaleString('ko-KR')}원 할인`}
+                      : `${formatWon(coupon.discountValue)} 할인`}
                   </span>
                   <span className="text-caption text-fg-muted">
                     {formatSeoul(coupon.validUntil)}까지
                     {coupon.minOrderAmount > 0 &&
-                      ` · ${coupon.minOrderAmount.toLocaleString('ko-KR')}원 이상 주문`}
+                      ` · ${formatWon(coupon.minOrderAmount)} 이상 주문`}
                   </span>
                   {coupon.description && (
                     <p className="m-0 text-caption text-fg-muted">

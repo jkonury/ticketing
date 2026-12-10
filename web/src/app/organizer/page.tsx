@@ -13,8 +13,7 @@ import { ApiError } from '@/lib/problem';
 import { seoulDate } from '@/lib/datetime';
 import { getOrganizerDashboard } from '@/server/aggregate/organizer-dashboard';
 import { requireUser, withSessionRedirect } from '@/server/auth/require-user';
-
-const won = (value: number) => `${value.toLocaleString('ko-KR')}원`;
+import { formatNumber, formatWon } from '@/lib/money';
 
 function Metric({
   label,
@@ -153,20 +152,20 @@ export default async function Route({
                   />
                 </div>
               </Metric>
-              <Metric label="확정 매출" value={won(amount)}>
+              <Metric label="확정 매출" value={formatWon(amount)}>
                 <span className="text-caption text-fg-muted">
                   {recentPayout === null
                     ? '최근 7일 정산을 불러오지 못했어요'
-                    : `최근 7일 정산 ${won(recentPayout)}`}
+                    : `최근 7일 정산 ${formatWon(recentPayout)}`}
                 </span>
               </Metric>
               <Metric
                 label="판매 좌석"
-                value={`${soldSeats.toLocaleString('ko-KR')}석`}
+                value={`${formatNumber(soldSeats)}석`}
               />
               <Metric
                 label="잔여석"
-                value={`${(totalSeats - soldSeats).toLocaleString('ko-KR')}석`}
+                value={`${formatNumber(totalSeats - soldSeats)}석`}
               />
             </dl>
             <SalesGroups schedules={schedules} />
@@ -207,9 +206,15 @@ export default async function Route({
               rowHeading={{ label: '날짜', cell: (item) => item.date }}
               columns={[
                 { label: '공연 ID', cell: (item) => item.performanceId },
-                { label: '판매액', cell: (item) => won(item.saleAmount) },
-                { label: '환불액', cell: (item) => won(item.refundAmount) },
-                { label: '정산액', cell: (item) => won(item.payoutAmount) },
+                { label: '판매액', cell: (item) => formatWon(item.saleAmount) },
+                {
+                  label: '환불액',
+                  cell: (item) => formatWon(item.refundAmount),
+                },
+                {
+                  label: '정산액',
+                  cell: (item) => formatWon(item.payoutAmount),
+                },
               ]}
             />
           </>

@@ -12,6 +12,7 @@ import { call, codeOf, type Booking } from './booking-shared';
 import { bookingError } from './error-messages';
 import { CouponPanel } from './coupon-panel';
 import type { AmountView } from './coupon-shared';
+import { formatWon } from '@/lib/money';
 
 const WARNING_SECONDS = 60;
 
@@ -187,14 +188,12 @@ export function Payment({
             <dl className="grid gap-2 text-body">
               <div className="flex justify-between gap-2">
                 <dt className="text-fg-muted">정가</dt>
-                <dd>{listAmount.toLocaleString('ko-KR')}원</dd>
+                <dd>{formatWon(listAmount)}</dd>
               </div>
               {discount > 0 && (
                 <div className="flex justify-between gap-2">
                   <dt className="text-fg-muted">쿠폰 할인</dt>
-                  <dd className="text-danger-strong">
-                    -{discount.toLocaleString('ko-KR')}원
-                  </dd>
+                  <dd className="text-danger-strong">-{formatWon(discount)}</dd>
                 </div>
               )}
               <div className="flex items-baseline justify-between gap-2 border-t border-line pt-3">
@@ -204,7 +203,7 @@ export function Payment({
                     data-testid="payable-amount"
                     className="text-title font-bold text-brand"
                   >
-                    {payable.toLocaleString('ko-KR')}원
+                    {formatWon(payable)}
                   </strong>
                 </dd>
               </div>

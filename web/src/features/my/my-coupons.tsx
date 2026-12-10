@@ -3,6 +3,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { EmptyState, InlineError } from '@/components/ui/feedback';
 import { formatSeoul } from '@/lib/datetime';
+import { formatWon } from '@/lib/money';
 
 const statusLabels: Record<string, string> = {
   ISSUED: '사용 가능',
@@ -17,7 +18,7 @@ export function discountText(definition: {
 }) {
   return definition.discountType === 'RATE'
     ? `${definition.discountValue}% 할인`
-    : `${definition.discountValue.toLocaleString('ko-KR')}원 할인`;
+    : `${formatWon(definition.discountValue)} 할인`;
 }
 export function MyCoupons({ view }: { view: MyPageView }) {
   return (

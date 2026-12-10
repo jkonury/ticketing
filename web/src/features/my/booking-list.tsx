@@ -11,6 +11,7 @@ import { myTabHref, myTabs } from '@/lib/my-tabs';
 import { cx } from '@/lib/cx';
 import { canResumePayment } from '@/lib/payment-resume';
 import { CancelButton } from './cancel-button';
+import { formatWon } from '@/lib/money';
 
 const bookingTones: Record<string, BadgeTone> = {
   PENDING: 'warning',
@@ -147,7 +148,7 @@ function BookingCard({
         </h3>
         <p className="m-0 text-body text-fg-muted">
           {formatSeoul(booking.startsAt)} · 좌석 {booking.seatCount}석 ·{' '}
-          {booking.amount.toLocaleString('ko-KR')}원
+          {formatWon(booking.amount)}
         </p>
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone={bookingTones[booking.status] ?? 'neutral'}>

@@ -10,6 +10,7 @@ import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { RecordTable } from '@/components/ui/record-table';
 import { readSettlementFilters } from '@/features/admin/admin-filters';
+import { AmountAndCount } from '@/features/admin/amount-and-count';
 import { formatWon } from '@/lib/money';
 import { ApiError } from '@/lib/problem';
 import { listAdminSettlements } from '@/server/api/admin';
@@ -217,18 +218,5 @@ function SettlementTotals({ totals }: { totals: SettlementPage['totals'] }) {
         </Card>
       ))}
     </dl>
-  );
-}
-
-function AmountAndCount({ amount, count }: { amount: number; count?: number }) {
-  return (
-    <>
-      <div>{formatWon(amount)}</div>
-      {count !== undefined && (
-        <div className="text-caption font-normal text-fg-muted">
-          {count.toLocaleString('ko-KR')}건
-        </div>
-      )}
-    </>
   );
 }

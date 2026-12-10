@@ -12,7 +12,7 @@ import {
   type Schedule,
   type Seat,
 } from './booking-shared';
-import { won } from './seat-grid';
+import { formatWon } from '@/lib/money';
 
 const holdMessage = '좌석을 확보한 뒤 선점 시간이 끝나기 전에 결제해 주세요.';
 
@@ -46,7 +46,7 @@ function SelectedSeatList({
           <div className="min-w-0 flex-1 wrap-anywhere">
             <p className="font-semibold text-fg">{seatName(seat)}</p>
             <p className="text-fg-muted tabular-nums">
-              {seat.grade}석 · {won(seat.price)}
+              {seat.grade}석 · {formatWon(seat.price)}
             </p>
           </div>
           <Button
@@ -105,7 +105,7 @@ export function SeatSummary({
 }) {
   const count = seats.length;
   const countText = `${count} / ${SEAT_LIMIT}석`;
-  const total = won(seats.reduce((sum, seat) => sum + seat.price, 0));
+  const total = formatWon(seats.reduce((sum, seat) => sum + seat.price, 0));
   const canEdit = ready && !pending;
   const action = pending
     ? '좌석을 확보하고 있어요'

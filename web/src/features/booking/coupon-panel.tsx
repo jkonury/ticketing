@@ -19,6 +19,7 @@ import {
   type AmountView,
   type MyCoupon,
 } from './coupon-shared';
+import { formatWon } from '@/lib/money';
 
 function CouponOption({
   name,
@@ -207,9 +208,7 @@ export function CouponPanel({
       <legend className="px-1 text-body font-semibold text-fg">쿠폰</legend>
       {coupon?.state === 'RESERVING' && <p>쿠폰을 적용하고 있어요.</p>}
       {coupon?.state === 'RESERVED' && (
-        <p>
-          쿠폰 적용됨: -{(coupon.discountAmount ?? 0).toLocaleString('ko-KR')}원
-        </p>
+        <p>쿠폰 적용됨: -{formatWon(coupon.discountAmount ?? 0)}</p>
       )}
       {coupon?.state === 'REJECTED' && (
         <InlineError role="alert">

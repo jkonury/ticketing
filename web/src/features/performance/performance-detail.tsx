@@ -5,7 +5,7 @@ import { ArrowLeft, MapPin } from 'lucide-react';
 import type { PerformanceDetailView } from '@/server/aggregate/performance-detail';
 import { bookingLabel } from '@/lib/labels';
 import { formatSeoulMonthDay } from '@/lib/datetime';
-import { formatWon, priceRange } from '@/lib/money';
+import { formatNumber, formatWon, priceRange } from '@/lib/money';
 import { seatGradeColors } from '@/lib/seat-grade';
 import { cx } from '@/lib/cx';
 import { Poster } from '@/components/ui/poster';
@@ -224,7 +224,7 @@ export function PerformanceDetail({ view }: { view: PerformanceDetailView }) {
               <p className="font-bold wrap-anywhere">{view.venue.name}</p>
               <p className="text-caption text-fg-muted tabular-nums">
                 {view.layout?.status === 'ok'
-                  ? `${view.layout.data.sectionCount}개 구역 · ${view.layout.data.seatCount.toLocaleString('ko-KR')}석`
+                  ? `${view.layout.data.sectionCount}개 구역 · ${formatNumber(view.layout.data.seatCount)}석`
                   : view.layout?.status === 'unavailable'
                     ? '좌석 배치 조회 실패'
                     : '회차가 생기면 좌석 배치를 보여 드려요'}
