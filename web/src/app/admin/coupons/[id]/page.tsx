@@ -16,6 +16,7 @@ import {
   RevokeForm,
   StopForm,
 } from '@/features/admin/coupon-forms';
+import { NextPageLink } from '@/features/admin/next-page-link';
 import { getAdminCoupon, listIssuedCoupons } from '@/server/api/admin-coupons';
 import { withSessionRedirect } from '@/server/auth/require-user';
 
@@ -59,9 +60,6 @@ async function CouponDetail({ params, searchParams }: Props) {
     throw error;
   }
   const locked = coupon.issueStartedAt !== null;
-  const next = new URLSearchParams();
-  if (status) next.set('status', status);
-  if (issued.nextCursor !== null) next.set('cursor', String(issued.nextCursor));
   return (
     <Page>
       <PageHeader
@@ -160,14 +158,11 @@ async function CouponDetail({ params, searchParams }: Props) {
           },
         ]}
       />
-      {issued.nextCursor !== null && (
-        <Link
-          href={`/admin/coupons/${id}?${next}`}
-          className={buttonClassName({ variant: 'secondary' })}
-        >
-          다음 페이지
-        </Link>
-      )}
+      <NextPageLink
+        path={`/admin/coupons/${id}`}
+        filters={{ status }}
+        cursor={issued.nextCursor}
+      />
     </Page>
   );
 }

@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { RouteLoading } from '@/components/route-loading';
 import { Page, PageHeader } from '@/components/layout/page';
 import { Badge } from '@/components/ui/badge';
-import { Button, buttonClassName } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Input, Select } from '@/components/ui/input';
 import { RecordTable } from '@/components/ui/record-table';
@@ -16,6 +16,7 @@ import {
   bookingStatuses,
   parseBookingStatus,
 } from '@/features/admin/booking-status';
+import { NextPageLink } from '@/features/admin/next-page-link';
 import { formatSeoul } from '@/lib/datetime';
 import { listAdminBookings } from '@/server/api/admin';
 import { withSessionRedirect } from '@/server/auth/require-user';
@@ -63,16 +64,6 @@ async function Bookings({ searchParams }: { searchParams: SearchParams }) {
           cursor: parsePositiveId(params.cursor),
         }),
       );
-  const next = new URLSearchParams();
-  if (memberId !== undefined) next.set('memberId', String(memberId));
-  if (scheduleId !== undefined) next.set('scheduleId', String(scheduleId));
-  if (performanceId !== undefined)
-    next.set('performanceId', String(performanceId));
-  if (status) next.set('status', status);
-  if (from) next.set('createdFrom', from);
-  if (to) next.set('createdTo', to);
-  if (page && page.nextCursor != null)
-    next.set('cursor', String(page.nextCursor));
 
   return (
     <Page>
@@ -199,14 +190,18 @@ async function Bookings({ searchParams }: { searchParams: SearchParams }) {
               ]}
             />
           )}
-          {page.nextCursor != null && (
-            <Link
-              href={`/admin/bookings?${next}`}
-              className={buttonClassName({ variant: 'secondary' })}
-            >
-              다음 페이지
-            </Link>
-          )}
+          <NextPageLink
+            path="/admin/bookings"
+            filters={{
+              memberId,
+              scheduleId,
+              performanceId,
+              status,
+              createdFrom: from,
+              createdTo: to,
+            }}
+            cursor={page.nextCursor}
+          />
         </>
       ) : (
         <p role="alert" className="my-6 text-body text-danger">

@@ -9,12 +9,12 @@ import { SessionExpiredError } from '@/server/api/gateway-client';
 import { assertSameOrigin } from '@/server/auth/csrf';
 import { ForbiddenError, requireAdmin } from '@/server/auth/require-admin';
 import { withSessionRedirect } from '@/server/auth/require-user';
-import { parsePositiveId } from './admin-filters';
+import { positiveIdField } from './admin-filters';
 
 export type CancellationState = { message: string; ok?: boolean };
 
 const input = z.object({
-  id: z.string().transform(parsePositiveId).pipe(z.int().positive()),
+  id: positiveIdField,
   reason: z.string().trim().min(1).max(200),
 });
 

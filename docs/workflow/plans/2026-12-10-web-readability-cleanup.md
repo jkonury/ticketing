@@ -61,7 +61,7 @@ approved_at: 2026-12-10T16:39:46+09:00
 
 ### T3. 관리자 화면의 ID 파서와 다음 페이지 링크 공통화
 
-- [ ] 완료
+- [x] 완료
 - Blocked by: 없음
 - 변경 범위와 제약: `features/admin/admin-filters.ts`에 폼·검색 파라미터용 Zod 필드 `positiveIdField`(`parsePositiveId`를 감싼 것)를 두고, 각자 재정의한 `suspension-actions.ts:21`, `queue-window-actions.ts:16`, `cancellation-actions.ts:201`, `coupon-actions.ts`의 `idOf`를 이것으로 바꾼다. `server/api/route-utils.ts`의 `positiveId`는 JSON 본문의 숫자도 받으므로 그대로 둔다. `nextPageHref(path, filters, cursor)`와 `NextPageLink` 컴포넌트를 `features/admin/`에 만들고 `app/admin/{bookings,members,audit-logs,performances,coupons,settlements}/page.tsx`와 `app/admin/coupons/[id]/page.tsx`의 검색 파라미터 재구성과 "다음 페이지" 링크를 옮긴다. 쿼리 키 이름과 순서, `nextCursor`가 없을 때 링크를 숨기는 동작은 보존한다.
 - 테스트 경계와 선례: `admin-filters.test.ts`에 `nextPageHref`(빈 필터 생략, 커서 포함)와 `positiveIdField`(공백·음수·지수 표기 거부) 사례를 추가한다. 액션 테스트는 그대로 통과한다.

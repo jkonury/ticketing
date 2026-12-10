@@ -2,6 +2,7 @@
 import { headers } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { z } from 'zod';
 import { ApiError } from '@/lib/problem';
 import {
   createCoupon,
@@ -13,6 +14,7 @@ import {
 import { assertSameOrigin } from '@/server/auth/csrf';
 import { ForbiddenError, requireAdmin } from '@/server/auth/require-admin';
 import { withSessionRedirect } from '@/server/auth/require-user';
+import { positiveIdField } from './admin-filters';
 import { buildCouponBody, parseMemberIds } from './coupon-input';
 
 export type CouponActionState = { message: string };
@@ -52,10 +54,11 @@ async function guard(): Promise<CouponActionState | null> {
   return null;
 }
 
-function idOf(form: FormData, key: string) {
-  const id = Number(form.get(key));
-  return Number.isSafeInteger(id) && id > 0 ? id : null;
-}
+const couponTarget = z.object({ id: positiveIdField });
+const issuedCouponTarget = z.object({
+  issuedCouponId: positiveIdField,
+  definitionId: positiveIdField,
+});
 
 export async function createCouponAction(
   _state: CouponActionState,
@@ -81,9 +84,10 @@ export async function updateCouponAction(
 ): Promise<CouponActionState> {
   const denied = await guard();
   if (denied) return denied;
-  const id = idOf(form, 'id');
+  const target = couponTarget.safeParse(Object.fromEntries(form));
   const built = buildCouponBody(form);
-  if (!id || !built.ok) return { message: INVALID };
+  if (!target.success || !built.ok) return { message: INVALID };
+  const { id } = target.data;
   try {
     // PATCH의 null은 "변경 없음"이라 비워서 보낼 수 없는 필드는 뺀다.
     const body = Object.fromEntries(
@@ -104,8 +108,9 @@ export async function stopCouponAction(
 ): Promise<CouponActionState> {
   const denied = await guard();
   if (denied) return denied;
-  const id = idOf(form, 'id');
-  if (!id) return { message: INVALID };
+  const target = couponTarget.safeParse(Object.fromEntries(form));
+  if (!target.success) return { message: INVALID };
+  const { id } = target.data;
   try {
     await withSessionRedirect(() => stopCoupon(id));
   } catch (error) {
@@ -122,9 +127,10 @@ export async function grantCouponsAction(
 ): Promise<CouponActionState> {
   const denied = await guard();
   if (denied) return denied;
-  const id = idOf(form, 'id');
+  const target = couponTarget.safeParse(Object.fromEntries(form));
   const parsed = parseMemberIds(String(form.get('memberIds') ?? ''));
-  if (!id) return { message: INVALID };
+  if (!target.success) return { message: INVALID };
+  const { id } = target.data;
   if (!parsed.ok)
     return {
       message:
@@ -154,11 +160,11 @@ export async function revokeCouponAction(
 ): Promise<CouponActionState> {
   const denied = await guard();
   if (denied) return denied;
-  const issuedId = idOf(form, 'issuedCouponId');
-  const definitionId = idOf(form, 'definitionId');
-  if (!issuedId || !definitionId) return { message: INVALID };
+  const target = issuedCouponTarget.safeParse(Object.fromEntries(form));
+  if (!target.success) return { message: INVALID };
+  const { issuedCouponId, definitionId } = target.data;
   try {
-    await withSessionRedirect(() => revokeIssuedCoupon(issuedId));
+    await withSessionRedirect(() => revokeIssuedCoupon(issuedCouponId));
   } catch (error) {
     return { message: couponErrorMessage(error) };
   }

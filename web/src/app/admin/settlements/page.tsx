@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { connection } from 'next/server';
 import { Page, PageHeader } from '@/components/layout/page';
 import { RouteLoading } from '@/components/route-loading';
-import { Button, buttonClassName } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { InlineError } from '@/components/ui/feedback';
 import { Field } from '@/components/ui/field';
@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { RecordTable } from '@/components/ui/record-table';
 import { readSettlementFilters } from '@/features/admin/admin-filters';
 import { AmountAndCount } from '@/features/admin/amount-and-count';
+import { NextPageLink } from '@/features/admin/next-page-link';
 import { formatWon } from '@/lib/money';
 import { ApiError } from '@/lib/problem';
 import { listAdminSettlements } from '@/server/api/admin';
@@ -51,12 +52,6 @@ async function Settlements({ searchParams }: { searchParams: SearchParams }) {
         ? '페이지 정보가 올바르지 않아요. 다시 조회해 주세요.'
         : '시작일과 종료일을 확인해 주세요. 날짜를 포함해 최대 31일까지 조회할 수 있어요.';
   }
-
-  const next = new URLSearchParams({ from, to });
-  if (organizerId !== undefined) next.set('organizerId', String(organizerId));
-  if (performanceId !== undefined)
-    next.set('performanceId', String(performanceId));
-  if (page?.nextCursor) next.set('cursor', page.nextCursor);
 
   return (
     <Page>
@@ -184,14 +179,11 @@ async function Settlements({ searchParams }: { searchParams: SearchParams }) {
                 },
               ]}
             />
-            {page.nextCursor && (
-              <Link
-                href={`/admin/settlements?${next}`}
-                className={buttonClassName({ variant: 'secondary' })}
-              >
-                다음 페이지
-              </Link>
-            )}
+            <NextPageLink
+              path="/admin/settlements"
+              filters={{ from, to, organizerId, performanceId }}
+              cursor={page.nextCursor}
+            />
           </section>
         </>
       )}

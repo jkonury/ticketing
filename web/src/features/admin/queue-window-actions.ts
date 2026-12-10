@@ -9,15 +9,11 @@ import { SessionExpiredError } from '@/server/api/gateway-client';
 import { assertSameOrigin } from '@/server/auth/csrf';
 import { ForbiddenError, requireAdmin } from '@/server/auth/require-admin';
 import { withSessionRedirect } from '@/server/auth/require-user';
-import { parsePositiveId, readDateFilter } from './admin-filters';
+import { positiveIdField, readDateFilter } from './admin-filters';
 
 export type QueueWindowState = { message: string; ok?: boolean };
 
-const positiveId = z
-  .string()
-  .transform(parsePositiveId)
-  .pipe(z.int().positive());
-const target = { performanceId: positiveId, scheduleId: positiveId };
+const target = { performanceId: positiveIdField, scheduleId: positiveIdField };
 const seoulTime = z.string().transform(readDateFilter).pipe(z.iso.datetime());
 const input = z.discriminatedUnion('intent', [
   z.object({

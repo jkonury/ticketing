@@ -13,23 +13,18 @@ import {
 import { assertSameOrigin } from '@/server/auth/csrf';
 import { ForbiddenError, requireAdmin } from '@/server/auth/require-admin';
 import { SessionExpiredError } from '@/server/api/gateway-client';
-import { parsePositiveId } from './admin-filters';
+import { positiveIdField } from './admin-filters';
 import { withSessionRedirect } from '@/server/auth/require-user';
 
 export type SuspensionState = { message: string; ok?: boolean };
 
-const positiveId = z
-  .string()
-  .transform(parsePositiveId)
-  .pipe(z.int().positive());
-
 const input = z.discriminatedUnion('intent', [
   z.object({
-    id: positiveId,
+    id: positiveIdField,
     intent: z.literal('suspend'),
     reason: z.string().max(200).trim().min(1),
   }),
-  z.object({ id: positiveId, intent: z.literal('resume') }),
+  z.object({ id: positiveIdField, intent: z.literal('resume') }),
 ]);
 
 const forbidden = '관리자만 변경할 수 있어요. (FORBIDDEN)';
